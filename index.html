@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ระบบ POS ร้านก๋วยเตี๋ยว (Noodle POS - Checkout Split + Merge + KDS + Bitmap BT)</title>
+  <title>ระบบ POS ร้านก๋วยเตี๋ยว (Noodle POS - Checkout Split + Skip Print + KDS + Bitmap BT)</title>
   <style>
     :root {
       --bg: #f6f4f0;
@@ -622,6 +622,7 @@
               promptPayId: parsed.promptPayId || "0812345678",
               slipSize: ["58", "80", "a4"].includes(parsed.slipSize) ? parsed.slipSize : "58",
               printMenuImages: Boolean(parsed.printMenuImages),
+              skipPrintOnCheckout: Boolean(parsed.skipPrintOnCheckout),
               baseUrl: sanitizeBaseUrl(parsed.baseUrl || DEFAULT_BASE_URL),
               firebaseUrl: sanitizeDbUrl(urlDb || parsed.firebaseUrl || ""),
               categories: Array.isArray(parsed.categories) && parsed.categories.length ? parsed.categories : [...DEFAULT_CATEGORIES],
@@ -648,6 +649,7 @@
           promptPayId: "0812345678",
           slipSize: "58",
           printMenuImages: false,
+          skipPrintOnCheckout: false,
           baseUrl: DEFAULT_BASE_URL,
           firebaseUrl: sanitizeDbUrl(urlDb),
           categories: [...DEFAULT_CATEGORIES],
@@ -1378,7 +1380,7 @@
         const typeLabel = order.orderType === "takeaway" ? "กลับบ้าน" : order.orderType === "delivery" ? "เดลิเวอรี่" : "ทานที่ร้าน";
         blocks.push({ kind: "center", text: state.shopName || "Noodle POS", bold: true, size: 30 });
         blocks.push({ kind: "center", text: docType === "receipt" ? "ใบเสร็จรับเงิน" : "บิลสั่งอาหาร", bold: true, size: 23 });
-        blocks.push({ kind: "center", text: `โต๊ะ ${order.table} · ${typeLabel}`, size: 21 });
+        blocks.push({ kind: "center", text: `โต๊ะ ${order.table} · ${typeLabel}${order.splitLabel ? ` · ${order.splitLabel}` : ""}`, size: 21 });
         blocks.push({ kind: "center", text: `#${String(order.id || "").slice(-6)} · ${order.approvedAt || order.createdAt || ""}`, size: 19 });
         blocks.push({ kind: "hr" });
 
@@ -1655,6 +1657,7 @@
               <option value="a4" ${state.slipSize === "a4" ? "selected" : ""}>A4</option>
             </select>
             ${docType === "receipt" ? `<button type="button" id="btnToggleSlipImgs">${state.printMenuImages ? "ซ่อนรูปอาหาร" : "พิมพ์รูปอาหาร"}</button>` : ""}
+            <button type="button" id="btnSkipPrintClose">ไม่พิมพ์บิล</button>
             <button type="button" class="primary" id="btnDoPrint">สั่งพิมพ์</button>
             <button type="button" class="ok" id="btnPrintBtBitmap">BT ภาพไทยชัด</button>
           </div>
@@ -1676,6 +1679,7 @@
             openSlipModal(docType, order);
           };
         }
+        document.getElementById("btnSkipPrintClose").onclick = () => closeModal();
         document.getElementById("btnDoPrint").onclick = () => window.print();
         document.getElementById("btnPrintBtBitmap").onclick = () => printSlipBluetooth(docType, order);
       }
@@ -1777,7 +1781,7 @@
         });
       }
 
-      function openPromptPayModal(order, onPaid) {
+      function openPromptPayModal(order, onPaid, skipPrint = false) {
         const amount = Number(order.total || 0);
         const payload = buildPromptPayPayload(state.promptPayId, amount);
         const qrUrl = getQrImageUrl(payload, 230);
@@ -1789,7 +1793,7 @@
             <div class="muted" style="margin-top:8px; word-break:break-all; font-size:11px;">${escapeHtml(payload)}</div>
             <div class="row" style="justify-content:center; margin-top:14px;">
               <button type="button" class="ok" id="btnConfirmPaid">ยืนยันรับเงินโอนแล้ว</button>
-              <button type="button" id="btnPrintReceiptFromQr">พิมพ์ใบเสร็จ</button>
+              ${skipPrint ? "" : `<button type="button" id="btnPrintReceiptFromQr">พิมพ์ใบเสร็จ</button>`}
             </div>
           </div>
         `);
@@ -1797,9 +1801,12 @@
           if (onPaid) await onPaid();
           closeModal();
         };
-        document.getElementById("btnPrintReceiptFromQr").onclick = () => {
-          openSlipModal("receipt", { ...order, paymentMethod: "promptpay" });
-        };
+        const printBtn = document.getElementById("btnPrintReceiptFromQr");
+        if (printBtn) {
+          printBtn.onclick = () => {
+            openSlipModal("receipt", { ...order, paymentMethod: "promptpay" });
+          };
+        }
       }
 
       async function closeOpenBill(billId, paymentMethod = "promptpay") {
@@ -1824,6 +1831,7 @@
 
         let mode = initialMode === "split" ? "split" : "full";
         let payMethod = initialPayMethod === "promptpay" ? "promptpay" : "cash";
+        let skipPrint = Boolean(state.skipPrintOnCheckout);
         const items = bill.items || [];
 
         const renderCheckout = () => {
@@ -1902,23 +1910,31 @@
             </div>
             ${mode === "full" ? fullSummaryHtml : splitSummaryHtml}
             <div class="row" style="justify-content:space-between; margin-top:14px;">
-              <select id="checkoutPayMethod" style="padding:8px;">
-                <option value="cash" ${payMethod === "cash" ? "selected" : ""}>เงินสด</option>
-                <option value="promptpay" ${payMethod === "promptpay" ? "selected" : ""}>QR PromptPay</option>
-              </select>
+              <div class="row">
+                <select id="checkoutPayMethod" style="padding:8px;">
+                  <option value="cash" ${payMethod === "cash" ? "selected" : ""}>เงินสด</option>
+                  <option value="promptpay" ${payMethod === "promptpay" ? "selected" : ""}>QR PromptPay</option>
+                </select>
+                <label class="row" style="cursor:pointer; font-size:14px;">
+                  <input type="checkbox" id="checkoutSkipPrint" ${skipPrint ? "checked" : ""} />
+                  <span>ไม่พิมพ์บิล</span>
+                </label>
+              </div>
               <button type="button" class="ok" id="btnConfirmCheckout">
-                ${mode === "full" ? "ยืนยันปิดบิล & พิมพ์ใบเสร็จ" : "ยืนยันแยกจ่าย & พิมพ์ใบเสร็จ"}
+                ${mode === "full" ? "ยืนยันปิดบิล" : "ยืนยันแยกจ่าย"}
               </button>
             </div>
           `);
 
           document.getElementById("btnModeFull").onclick = () => {
             payMethod = document.getElementById("checkoutPayMethod")?.value || payMethod;
+            skipPrint = Boolean(document.getElementById("checkoutSkipPrint")?.checked);
             mode = "full";
             renderCheckout();
           };
           document.getElementById("btnModeSplit").onclick = () => {
             payMethod = document.getElementById("checkoutPayMethod")?.value || payMethod;
+            skipPrint = Boolean(document.getElementById("checkoutSkipPrint")?.checked);
             mode = "split";
             renderCheckout();
           };
@@ -1973,13 +1989,18 @@
 
           document.getElementById("btnConfirmCheckout").onclick = async () => {
             const method = document.getElementById("checkoutPayMethod").value || "cash";
+            const noPrint = Boolean(document.getElementById("checkoutSkipPrint")?.checked);
 
             if (mode === "full") {
               const finishFull = async () => {
                 const done = await closeOpenBill(bill.id, method);
-                if (done) openSlipModal("receipt", done);
+                if (noPrint) {
+                  closeModal();
+                } else if (done) {
+                  openSlipModal("receipt", done);
+                }
               };
-              if (method === "promptpay") openPromptPayModal(bill, finishFull);
+              if (method === "promptpay") openPromptPayModal(bill, finishFull, noPrint);
               else await finishFull();
               return;
             }
@@ -2048,10 +2069,14 @@
 
               saveState(true);
               renderOpenBills();
-              openSlipModal("receipt", splitReceipt);
+              if (noPrint) {
+                closeModal();
+              } else {
+                openSlipModal("receipt", splitReceipt);
+              }
             };
 
-            if (method === "promptpay") openPromptPayModal({ table: bill.table, total: splitTotal }, finishSplit);
+            if (method === "promptpay") openPromptPayModal({ table: bill.table, total: splitTotal }, finishSplit, noPrint);
             else await finishSplit();
           };
         };
@@ -2096,8 +2121,8 @@
             if (!bill) return;
             openPromptPayModal(bill, async () => {
               const done = await closeOpenBill(bill.id, "promptpay");
-              if (done) openSlipModal("receipt", done);
-            });
+              if (done && !state.skipPrintOnCheckout) openSlipModal("receipt", done);
+            }, Boolean(state.skipPrintOnCheckout));
           };
         });
         box.querySelectorAll("[data-bill-checkout]").forEach((btn) => {
@@ -2167,7 +2192,7 @@
         box.querySelectorAll("[data-approve]").forEach((btn) => {
           btn.onclick = async () => {
             const done = await approveAndMerge(btn.getAttribute("data-approve"), true, "cash");
-            if (done) openSlipModal("receipt", done);
+            if (done && !state.skipPrintOnCheckout) openSlipModal("receipt", done);
           };
         });
       }
@@ -2432,7 +2457,13 @@
           ${state.shopLogo ? `<div style="margin-bottom:10px;"><img src="${escapeHtml(state.shopLogo)}" class="slip-logo" /></div>` : ""}
           <div class="row" style="margin-bottom:10px;"><label style="width:140px;">PromptPay</label><input id="cfgPp" value="${escapeHtml(state.promptPayId)}" style="flex:1; padding:8px;" /></div>
           <div class="row" style="margin-bottom:10px;"><label style="width:140px;">Base URL</label><input id="cfgBase" value="${escapeHtml(state.baseUrl)}" style="flex:1; padding:8px;" /></div>
-          <div class="row" style="margin-bottom:12px;"><label style="width:140px;">Firebase DB URL</label><input id="cfgDb" placeholder="https://xxx.firebasedatabase.app" value="${escapeHtml(state.firebaseUrl)}" style="flex:1; padding:8px;" /></div>
+          <div class="row" style="margin-bottom:10px;"><label style="width:140px;">Firebase DB URL</label><input id="cfgDb" placeholder="https://xxx.firebasedatabase.app" value="${escapeHtml(state.firebaseUrl)}" style="flex:1; padding:8px;" /></div>
+          <div class="row" style="margin-bottom:12px;">
+            <label class="row" style="cursor:pointer;">
+              <input type="checkbox" id="cfgSkipPrint" ${state.skipPrintOnCheckout ? "checked" : ""} />
+              <span>ไม่พิมพ์บิลอัตโนมัติตอนปิดบิล / แยกจ่าย</span>
+            </label>
+          </div>
           <div class="row"><button type="button" class="primary" id="btnSaveCfg">บันทึกการตั้งค่า</button><button type="button" id="btnResetBaseUrl">รีเซ็ต Base URL</button></div>
         `);
         document.getElementById("cfgLogoFile").onchange = async (e) => {
@@ -2451,6 +2482,7 @@
           state.promptPayId = document.getElementById("cfgPp").value.trim();
           state.baseUrl = sanitizeBaseUrl(document.getElementById("cfgBase").value);
           state.firebaseUrl = cleanDb;
+          state.skipPrintOnCheckout = Boolean(document.getElementById("cfgSkipPrint")?.checked);
           saveState(true); renderHeader(); startPolling(); closeModal();
         };
         document.getElementById("btnResetBaseUrl").onclick = () => { forceResetBaseUrl(); showSettingsModal(); };
@@ -2464,6 +2496,7 @@
           <div class="check-item">✓ เมนูพร้อมใช้งาน (${state.menu.length} รายการ)</div>
           <div class="check-item">✓ โต๊ะ 1–15 ครบถ้วน</div>
           <div class="check-item">✓ บิลเปิดโต๊ะ (เช็กบิล + แยกจ่ายในตัว): ${(state.openBills || []).length} โต๊ะ</div>
+          <div class="check-item">✓ ตัวเลือกไม่พิมพ์บิล: ${state.skipPrintOnCheckout ? "เปิดอัตโนมัติ" : "เลือกได้ตอนเช็กบิล"}</div>
           <div class="check-item">✓ คิวครัว (KDS): ${(state.kitchenQueue || []).length} บิลรอทำ</div>
           <div class="check-item">✓ EMVCo PromptPay QR (CRC16) ถูกต้อง (${escapeHtml(payload.slice(-8))})</div>
           <div class="check-item">✓ ลิงก์ QR โต๊ะ 1 ไม่ซ้อน (${noDup ? "ผ่าน" : "ตรวจซ้ำ"})</div>
@@ -2540,9 +2573,9 @@
             const done = await closeOpenBill(bill.id, paymentMethod);
             cart = []; document.getElementById("orderNote").value = ""; document.getElementById("discountInput").value = "0";
             renderCart(); renderPendingQueue(); renderOpenBills();
-            if (done) openSlipModal("receipt", done);
+            if (done && !state.skipPrintOnCheckout) openSlipModal("receipt", done);
           };
-          if (paymentMethod === "promptpay") openPromptPayModal(record, finalizePosOrder);
+          if (paymentMethod === "promptpay") openPromptPayModal(record, finalizePosOrder, Boolean(state.skipPrintOnCheckout));
           else await finalizePosOrder();
         }
       };

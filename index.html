@@ -990,6 +990,21 @@
         return lines.join("\n");
       }
 
+      function encodeThaiTis620(str) {
+        const out = [];
+        for (let i = 0; i < str.length; i++) {
+          const code = str.charCodeAt(i);
+          if (code < 0x80) {
+            out.push(code);
+          } else if (code >= 0x0e01 && code <= 0x0e5b) {
+            out.push(code - 0x0e01 + 0xa1);
+          } else {
+            out.push(0x3f);
+          }
+        }
+        return new Uint8Array(out);
+      }
+
       async function printSlipBluetooth(docType, order) {
         if (!navigator.bluetooth) {
           alert("เบราว์เซอร์นี้ไม่รองรับ Web Bluetooth ให้ใช้ปุ่ม 'สั่งพิมพ์' หรือแอปของเครื่องพิมพ์แทนครับ");
@@ -1016,13 +1031,14 @@
             throw new Error("ไม่พบช่องส่งข้อมูล (Write characteristic) ของเครื่องพิมพ์");
           }
 
-          const encoder = new TextEncoder();
           const initCmd = new Uint8Array([0x1b, 0x40]);
-          const textBytes = encoder.encode(buildPlainSlipText(docType, order));
-          const feedCmd = new Uint8Array([0x1b, 0x64, 0x03]);
+          const cancelCn = new Uint8Array([0x1c, 0x2e]);
+          const cpThai = new Uint8Array([0x1b, 0x74, 0x1a]);
+          const textBytes = encodeThaiTis620(buildPlainSlipText(docType, order));
+          const feedCmd = new Uint8Array([0x1b, 0x64, 0x04]);
 
           const sendChunked = async (bytes) => {
-            const chunkSize = 180;
+            const chunkSize = 160;
             for (let i = 0; i < bytes.length; i += chunkSize) {
               const part = bytes.slice(i, i + chunkSize);
               if (writeChar.properties.writeWithoutResponse) {
@@ -1034,9 +1050,11 @@
           };
 
           await sendChunked(initCmd);
+          await sendChunked(cancelCn);
+          await sendChunked(cpThai);
           await sendChunked(textBytes);
           await sendChunked(feedCmd);
-          alert("ส่งข้อความสลิปไปที่เครื่องพิมพ์ Bluetooth แล้ว");
+          alert("ส่งข้อความสลิป (TIS-620) ไปที่เครื่องพิมพ์ Bluetooth แล้ว");
         } catch (err) {
           alert(`พิมพ์ Bluetooth ไม่สำเร็จ: ${err && err.message ? err.message : err}`);
         }

@@ -128,7 +128,7 @@
     .modal {
       background: var(--surface);
       border-radius: 14px;
-      max-width: 680px;
+      max-width: 720px;
       width: 100%;
       max-height: 88vh;
       overflow: auto;
@@ -154,6 +154,7 @@
       background: var(--surface-2);
       font-size: 12px;
       word-break: break-all;
+      text-align: center;
     }
     .check-item {
       padding: 10px 12px;
@@ -178,6 +179,11 @@
       font-size: 13px;
     }
     .hidden { display: none !important; }
+    @media print {
+      body * { visibility: hidden; }
+      #modalBody, #modalBody * { visibility: visible; }
+      #modalBody { position: fixed; inset: 0; background: #fff; padding: 16px; }
+    }
   </style>
 </head>
 <body>
@@ -320,6 +326,13 @@
         if (broadcast && channel) {
           channel.postMessage({ type: "STATE_UPDATED", at: Date.now() });
         }
+      }
+
+      function forceResetBaseUrl() {
+        state.baseUrl = DEFAULT_BASE_URL;
+        localStorage.removeItem("noodle_pos_base_url_override");
+        saveState(true);
+        renderHeader();
       }
 
       function getTableOrderUrl(tableNo) {
@@ -494,10 +507,14 @@
         const cards = [];
         for (let t = 1; t <= 15; t++) {
           const url = getTableOrderUrl(t);
+          const qrSrc = `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(url)}`;
           cards.push(`
             <div class="qr-box">
               <strong>โต๊ะ ${t}</strong>
-              <div style="margin:6px 0;">${url}</div>
+              <div style="margin:8px auto;">
+                <img src="${qrSrc}" alt="QR โต๊ะ ${t}" width="140" height="140" loading="lazy" style="border-radius:8px; background:#fff; padding:4px;" />
+              </div>
+              <div style="margin:6px 0; font-size:11px;">${url}</div>
               <button type="button" data-copy="${url}">คัดลอกลิงก์</button>
             </div>
           `);
@@ -506,6 +523,8 @@
           <div class="row">
             <input id="qrBaseInput" value="${state.baseUrl}" style="flex:1; padding:8px;" />
             <button type="button" class="primary" id="btnSaveQrBase">บันทึก Base URL</button>
+            <button type="button" id="btnResetQrBase">รีเซ็ต</button>
+            <button type="button" id="btnPrintQr">พิมพ์ QR</button>
           </div>
           <div class="table-qr-grid">${cards.join("")}</div>
         `);
@@ -515,6 +534,11 @@
           saveState(true);
           showQrModal();
         };
+        document.getElementById("btnResetQrBase").onclick = () => {
+          forceResetBaseUrl();
+          showQrModal();
+        };
+        document.getElementById("btnPrintQr").onclick = () => window.print();
         document.querySelectorAll("[data-copy]").forEach((btn) => {
           btn.onclick = async () => {
             const val = btn.getAttribute("data-copy");
@@ -575,7 +599,10 @@
             <label style="width:130px;">Base URL</label>
             <input id="cfgBase" value="${state.baseUrl}" style="flex:1; padding:8px;" />
           </div>
-          <button type="button" class="primary" id="btnSaveCfg">บันทึกการตั้งค่า</button>
+          <div class="row" style="margin-bottom:12px;">
+            <button type="button" class="primary" id="btnSaveCfg">บันทึกการตั้งค่า</button>
+            <button type="button" id="btnResetBaseUrl">รีเซ็ตเป็น GitHub Pages</button>
+          </div>
           <div style="margin-top:16px;">
             <strong>ประวัติลิงก์ที่คัดลอกล่าสุด</strong>
             ${state.inputHistory.length
@@ -588,6 +615,7 @@
               : `<div class="muted">ยังไม่มีประวัติ</div>`}
           </div>
         `);
+
         document.getElementById("btnSaveCfg").onclick = () => {
           state.shopName = document.getElementById("cfgShop").value.trim() || "ก๋วยเตี๋ยวเรือรสเด็ด";
           state.promptPayId = document.getElementById("cfgPp").value.trim();
@@ -596,6 +624,12 @@
           renderHeader();
           closeModal();
         };
+
+        document.getElementById("btnResetBaseUrl").onclick = () => {
+          forceResetBaseUrl();
+          showSettingsModal();
+        };
+
         document.querySelectorAll("[data-paste]").forEach((btn) => {
           btn.onclick = () => {
             document.getElementById("cfgBase").value = btn.getAttribute("data-paste");

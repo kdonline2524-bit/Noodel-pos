@@ -308,14 +308,16 @@
       function sanitizeDbUrl(raw) {
         let s = String(raw || "").trim();
         if (!s) return "";
-        try { s = decodeURIComponent(s); } catch {}
-        const match = s.match(/https?:\/\/[^\s&?#]+firebasedatabase\.app/i);
-        if (match) s = match[0];
+        try {
+          const decoded = decodeURIComponent(s);
+          if (decoded.startsWith("http")) s = decoded.trim();
+        } catch {}
         s = s.replace(/\/+$/, "");
         try {
           const u = new URL(s);
-          if (!/^https?:$/.test(u.protocol)) return "";
-          return u.origin + u.pathname.replace(/\/+$/, "");
+          if (u.protocol !== "https:") return "";
+          if (!u.hostname.endsWith(".firebasedatabase.app")) return "";
+          return `${u.origin}${u.pathname.replace(/\/+$/, "")}`;
         } catch {
           return "";
         }

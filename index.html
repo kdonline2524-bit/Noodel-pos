@@ -306,8 +306,12 @@
       }
 
       function sanitizeDbUrl(raw) {
-        const s = String(raw || "").trim().replace(/\/+$/, "");
+        let s = String(raw || "").trim();
         if (!s) return "";
+        try { s = decodeURIComponent(s); } catch {}
+        const match = s.match(/https?:\/\/[^\s&?#]+firebasedatabase\.app/i);
+        if (match) s = match[0];
+        s = s.replace(/\/+$/, "");
         try {
           const u = new URL(s);
           if (!/^https?:$/.test(u.protocol)) return "";
@@ -736,10 +740,16 @@
         `);
 
         document.getElementById("btnSaveCfg").onclick = () => {
+          const rawDb = document.getElementById("cfgDb").value.trim();
+          const cleanDb = sanitizeDbUrl(rawDb);
+          if (rawDb && !cleanDb) {
+            alert("รูปแบบ Firebase DB URL ไม่ถูกต้อง กรุณาใช้ https://...firebasedatabase.app");
+            return;
+          }
           state.shopName = document.getElementById("cfgShop").value.trim() || "ก๋วยเตี๋ยวเรือรสเด็ด";
           state.promptPayId = document.getElementById("cfgPp").value.trim();
           state.baseUrl = sanitizeBaseUrl(document.getElementById("cfgBase").value);
-          state.firebaseUrl = sanitizeDbUrl(document.getElementById("cfgDb").value);
+          state.firebaseUrl = cleanDb;
           saveState(true);
           renderHeader();
           startPolling();

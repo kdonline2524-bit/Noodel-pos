@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ระบบ POS ร้านก๋วยเตี๋ยว (Noodle POS - Checkout Split Fix + Skip Print + KDS + Bitmap BT)</title>
+  <title>ระบบ POS ร้านก๋วยเตี๋ยว (Noodle POS - Daily/Monthly Sales + Split Fix + Skip Print)</title>
   <style>
     :root {
       --bg: #f6f4f0;
@@ -275,6 +275,18 @@
       border-radius: 8px;
       margin-bottom: 6px;
       font-size: 13px;
+    }
+    .summary-kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .kpi-card {
+      border: 1px solid var(--border);
+      background: #faf8f5;
+      border-radius: 10px;
+      padding: 10px;
     }
     .pending-card {
       background: #fffbeb;
@@ -557,6 +569,19 @@
       const urlTable = Math.min(15, Math.max(1, parseInt(params.get("table") || "1", 10) || 1));
       const urlDb = params.get("db") || "";
 
+      function getTodayKey() {
+        const d = new Date();
+        const yyyy = d.getFullYear();
+        const mm = String(d.getMonth() + 1).padStart(2, "0");
+        const dd = String(d.getDate()).padStart(2, "0");
+        return `${yyyy}-${mm}-${dd}`;
+      }
+
+      function normalizeDateKey(raw) {
+        if (typeof raw === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
+        return getTodayKey();
+      }
+
       function escapeHtml(str) {
         return String(str || "")
           .replace(/&/g, "&amp;")
@@ -638,7 +663,10 @@
               openBills: Array.isArray(parsed.openBills) ? parsed.openBills : [],
               pendingOrders: Array.isArray(parsed.pendingOrders) ? parsed.pendingOrders : [],
               kitchenQueue: Array.isArray(parsed.kitchenQueue) ? parsed.kitchenQueue : [],
-              salesHistory: Array.isArray(parsed.salesHistory) ? parsed.salesHistory : [],
+              salesHistory: Array.isArray(parsed.salesHistory) ? parsed.salesHistory.map((s) => ({
+                ...s,
+                dateKey: normalizeDateKey(s.dateKey)
+              })) : [],
               inputHistory: Array.isArray(parsed.inputHistory) ? parsed.inputHistory : []
             };
           }
@@ -673,6 +701,8 @@
       let lastPendingIds = new Set(state.pendingOrders.map((o) => o.id));
       let pollTimer = null;
       let kdsTab = "bills";
+      let historyTab = "all";
+      let historyDateFilter = "";
 
       const channel = "BroadcastChannel" in window ? new BroadcastChannel(CHANNEL_NAME) : null;
 
@@ -1644,7 +1674,7 @@
               <div style="font-size:1.25em;"><strong>${escapeHtml(state.shopName)}</strong></div>
               <div>${docType === "receipt" ? "ใบเสร็จรับเงิน / RECEIPT" : "บิลสั่งอาหาร / KITCHEN"}</div>
               <div class="muted">โต๊ะ ${order.table} · ${typeLabel}${order.splitLabel ? ` · ${escapeHtml(order.splitLabel)}` : ""} · #${escapeHtml(String(order.id || "").slice(-6))}</div>
-              <div class="muted">${escapeHtml(order.approvedAt || order.createdAt || "")}</div>
+              <div class="muted">${escapeHtml(order.dateKey ? `${order.dateKey} ` : "")}${escapeHtml(order.approvedAt || order.createdAt || "")}</div>
             </div>
             <hr class="slip-hr" />
             ${itemsHtml}
@@ -1826,6 +1856,7 @@
         const done = {
           ...bill,
           paymentMethod,
+          dateKey: getTodayKey(),
           approvedAt: new Date().toLocaleTimeString("th-TH")
         };
         state.salesHistory.unshift(done);
@@ -2016,11 +2047,8 @@
             if (mode === "full") {
               const finishFull = async () => {
                 const done = await closeOpenBill(bill.id, method);
-                if (noPrint) {
-                  closeModal();
-                } else if (done) {
-                  openSlipModal("receipt", done);
-                }
+                if (noPrint) closeModal();
+                else if (done) openSlipModal("receipt", done);
               };
               if (method === "promptpay") openPromptPayModal(bill, finishFull, noPrint);
               else await finishFull();
@@ -2063,6 +2091,7 @@
                 note: bill.note || "",
                 paymentMethod: method,
                 splitLabel: "แยกจ่าย",
+                dateKey: getTodayKey(),
                 approvedAt: new Date().toLocaleTimeString("th-TH")
               };
 
@@ -2082,11 +2111,8 @@
 
               saveState(true);
               renderOpenBills();
-              if (noPrint) {
-                closeModal();
-              } else {
-                openSlipModal("receipt", splitReceipt);
-              }
+              if (noPrint) closeModal();
+              else openSlipModal("receipt", splitReceipt);
             };
 
             if (method === "promptpay") openPromptPayModal({ table: bill.table, total: splitTotal }, finishSplit, noPrint);
@@ -2441,21 +2467,134 @@
         renderInner();
       }
 
+      function aggregateSales(rows, keyFn) {
+        const map = new Map();
+        for (const s of rows) {
+          const k = keyFn(s);
+          const cur = map.get(k) || { key: k, bills: 0, total: 0, cash: 0, promptpay: 0 };
+          const amt = Number(s.total || 0);
+          cur.bills += 1;
+          cur.total += amt;
+          if (s.paymentMethod === "cash") cur.cash += amt;
+          else cur.promptpay += amt;
+          map.set(k, cur);
+        }
+        return Array.from(map.values()).sort((a, b) => b.key.localeCompare(a.key));
+      }
+
+      function exportSalesCsv(rows) {
+        const lines = ["dateKey,time,table,splitLabel,paymentMethod,total"];
+        for (const s of rows) {
+          lines.push([
+            normalizeDateKey(s.dateKey),
+            s.approvedAt || s.createdAt || "",
+            s.table || "",
+            s.splitLabel || "เต็มบิล",
+            s.paymentMethod || "promptpay",
+            Number(s.total || 0)
+          ].map((v) => `"${String(v).replace(/"/g, '""')}"`).join(","));
+        }
+        const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `sales_history_${getTodayKey()}.csv`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
       function showHistoryModal() {
-        const sum = state.salesHistory.reduce((acc, s) => acc + Number(s.total || 0), 0);
-        openModal("ประวัติการขาย", `
-          <div style="margin-bottom:10px;">ยอดขายรวม: <strong>${sum} ฿</strong> (${state.salesHistory.length} บิล)</div>
-          ${state.salesHistory.length
-            ? state.salesHistory.map((s, idx) => `
+        const allRows = (state.salesHistory || []).map((s) => ({ ...s, dateKey: normalizeDateKey(s.dateKey) }));
+        const filteredRows = historyDateFilter ? allRows.filter((s) => s.dateKey === historyDateFilter) : allRows;
+
+        const sumTotal = filteredRows.reduce((acc, s) => acc + Number(s.total || 0), 0);
+        const sumCash = filteredRows.filter((s) => s.paymentMethod === "cash").reduce((acc, s) => acc + Number(s.total || 0), 0);
+        const sumPp = filteredRows.filter((s) => s.paymentMethod !== "cash").reduce((acc, s) => acc + Number(s.total || 0), 0);
+
+        const dailyRows = aggregateSales(allRows, (s) => s.dateKey);
+        const monthlyRows = aggregateSales(allRows, (s) => s.dateKey.slice(0, 7));
+
+        let bodyHtml = "";
+        if (historyTab === "daily") {
+          bodyHtml = dailyRows.length
+            ? dailyRows.map((d) => `
               <div class="history-entry">
-                <span>โต๊ะ ${s.table}${s.splitLabel ? ` (${escapeHtml(s.splitLabel)})` : ""} · ${escapeHtml(s.approvedAt || s.createdAt || "")} · ${s.paymentMethod === "cash" ? "เงินสด" : "PromptPay"}</span>
-                <div class="row"><strong>${s.total} ฿</strong><button type="button" class="small" data-receipt="${idx}">พิมพ์ใบเสร็จ</button></div>
+                <div>
+                  <strong>${escapeHtml(d.key)}</strong>
+                  <span class="muted">· ${d.bills} บิล · เงินสด ${d.cash} ฿ · PromptPay ${d.promptpay} ฿</span>
+                </div>
+                <div class="row">
+                  <strong class="price">${d.total} ฿</strong>
+                  <button type="button" class="small" data-view-day="${escapeHtml(d.key)}">ดูบิล</button>
+                </div>
               </div>
             `).join("")
-            : `<div class="muted">ยังไม่มีประวัติการขาย</div>`}
+            : `<div class="muted">ยังไม่มีสรุปรายวัน</div>`;
+        } else if (historyTab === "monthly") {
+          bodyHtml = monthlyRows.length
+            ? monthlyRows.map((m) => `
+              <div class="history-entry">
+                <div>
+                  <strong>${escapeHtml(m.key)}</strong>
+                  <span class="muted">· ${m.bills} บิล · เงินสด ${m.cash} ฿ · PromptPay ${m.promptpay} ฿</span>
+                </div>
+                <strong class="price">${m.total} ฿</strong>
+              </div>
+            `).join("")
+            : `<div class="muted">ยังไม่มีสรุปรายเดือน</div>`;
+        } else {
+          bodyHtml = filteredRows.length
+            ? filteredRows.map((s) => {
+                const realIdx = state.salesHistory.indexOf(state.salesHistory.find((x) => x.id === s.id) || s);
+                return `
+                  <div class="history-entry">
+                    <span><strong>${escapeHtml(s.dateKey)}</strong> · โต๊ะ ${s.table}${s.splitLabel ? ` (${escapeHtml(s.splitLabel)})` : ""} · ${escapeHtml(s.approvedAt || s.createdAt || "")} · ${s.paymentMethod === "cash" ? "เงินสด" : "PromptPay"}</span>
+                    <div class="row"><strong>${s.total} ฿</strong><button type="button" class="small" data-receipt="${realIdx}">พิมพ์ใบเสร็จ</button></div>
+                  </div>
+                `;
+              }).join("")
+            : `<div class="muted">ยังไม่มีประวัติการขาย</div>`;
+        }
+
+        openModal("ประวัติการขาย & สรุปยอด", `
+          <div class="row" style="justify-content:space-between; margin-bottom:10px;">
+            <div class="cats">
+              <button type="button" class="${historyTab === "all" ? "active" : ""}" id="btnHistAll">ทั้งหมด (${filteredRows.length})</button>
+              <button type="button" class="${historyTab === "daily" ? "active" : ""}" id="btnHistDaily">รายวัน (${dailyRows.length})</button>
+              <button type="button" class="${historyTab === "monthly" ? "active" : ""}" id="btnHistMonthly">รายเดือน (${monthlyRows.length})</button>
+            </div>
+            <div class="row">
+              ${historyDateFilter ? `<button type="button" class="small" id="btnClearDateFilter">ล้างกรอง ${escapeHtml(historyDateFilter)}</button>` : ""}
+              <button type="button" class="small" id="btnExportCsv">ส่งออก CSV</button>
+            </div>
+          </div>
+          <div class="summary-kpi-grid">
+            <div class="kpi-card"><div class="muted">ยอดรวม</div><strong class="price" style="font-size:17px;">${sumTotal} ฿</strong></div>
+            <div class="kpi-card"><div class="muted">เงินสด</div><strong style="font-size:17px;">${sumCash} ฿</strong></div>
+            <div class="kpi-card"><div class="muted">QR PromptPay</div><strong style="font-size:17px;">${sumPp} ฿</strong></div>
+            <div class="kpi-card"><div class="muted">จำนวนบิล</div><strong style="font-size:17px;">${filteredRows.length} บิล</strong></div>
+          </div>
+          ${bodyHtml}
         `);
+
+        document.getElementById("btnHistAll").onclick = () => { historyTab = "all"; showHistoryModal(); };
+        document.getElementById("btnHistDaily").onclick = () => { historyTab = "daily"; showHistoryModal(); };
+        document.getElementById("btnHistMonthly").onclick = () => { historyTab = "monthly"; showHistoryModal(); };
+        document.getElementById("btnClearDateFilter")?.addEventListener("click", () => { historyDateFilter = ""; showHistoryModal(); });
+        document.getElementById("btnExportCsv").onclick = () => exportSalesCsv(filteredRows);
+
+        document.querySelectorAll("[data-view-day]").forEach((btn) => {
+          btn.onclick = () => {
+            historyDateFilter = btn.dataset.viewDay;
+            historyTab = "all";
+            showHistoryModal();
+          };
+        });
         document.querySelectorAll("[data-receipt]").forEach((btn) => {
-          btn.onclick = () => { const ord = state.salesHistory[Number(btn.dataset.receipt)]; if (ord) openSlipModal("receipt", ord); };
+          btn.onclick = () => {
+            const ord = state.salesHistory[Number(btn.dataset.receipt)];
+            if (ord) openSlipModal("receipt", ord);
+          };
         });
       }
 
@@ -2509,6 +2648,7 @@
           <div class="check-item">✓ เมนูพร้อมใช้งาน (${state.menu.length} รายการ)</div>
           <div class="check-item">✓ โต๊ะ 1–15 ครบถ้วน</div>
           <div class="check-item">✓ บิลเปิดโต๊ะ (เช็กบิล + แยกจ่ายในตัว): ${(state.openBills || []).length} โต๊ะ</div>
+          <div class="check-item">✓ ประวัติการขาย: ${(state.salesHistory || []).length} บิล (สรุปรายวัน/รายเดือน + CSV)</div>
           <div class="check-item">✓ ตัวเลือกไม่พิมพ์บิล: ${state.skipPrintOnCheckout ? "เปิดอัตโนมัติ" : "เลือกได้ตอนเช็กบิล"}</div>
           <div class="check-item">✓ คิวครัว (KDS): ${(state.kitchenQueue || []).length} บิลรอทำ</div>
           <div class="check-item">✓ EMVCo PromptPay QR (CRC16) ถูกต้อง (${escapeHtml(payload.slice(-8))})</div>
@@ -2595,7 +2735,7 @@
 
       document.getElementById("btnQrModal").onclick = showQrModal;
       document.getElementById("btnMenuModal").onclick = () => showMenuModal(null);
-      document.getElementById("btnHistoryModal").onclick = showHistoryModal;
+      document.getElementById("btnHistoryModal").onclick = () => { historyTab = "all"; historyDateFilter = ""; showHistoryModal(); };
       document.getElementById("btnSettingsModal").onclick = showSettingsModal;
       document.getElementById("btnSelfTest").onclick = showSelfTest;
 

@@ -106,6 +106,7 @@
       flex-direction: column;
       justify-content: space-between;
       gap: 8px;
+      cursor: pointer;
     }
     .menu-thumb {
       width: 100%;
@@ -758,11 +759,6 @@
         const initialQty = existingCartItem?.qty || 1;
         const initialNote = existingCartItem?.itemNote || "";
 
-        if (!groups.length && !existingCartItem) {
-          addCartEntry(menuItem, [], menuItem.price, 1, "");
-          return;
-        }
-
         const groupsHtml = groups.map((g, gi) => {
           const isSingle = g.type === "single";
           const choicesHtml = (g.choices || []).map((c, ci) => {
@@ -789,7 +785,7 @@
         openModal(`ตัวเลือก: ${menuItem.name}`, `
           ${menuItem.image ? `<img src="${escapeHtml(menuItem.image)}" class="menu-thumb" style="height:150px;" onerror="this.style.display='none'" />` : ""}
           <div class="muted" style="margin-bottom:8px;">ราคาฐาน ${menuItem.price} ฿</div>
-          ${groupsHtml || `<div class="muted" style="margin-bottom:10px;">เมนูนี้ไม่มีกลุ่มตัวเลือกเพิ่มเติม</div>`}
+          ${groupsHtml || `<div class="muted" style="margin-bottom:10px;">เมนูนี้ไม่มีกลุ่มตัวเลือกเพิ่มเติม (กรอกหมายเหตุหรือจำนวนด้านล่างได้)</div>`}
           <div style="margin-bottom:10px;">
             <input id="optItemNote" placeholder="หมายเหตุเฉพาะรายการนี้ (ถ้ามี)" value="${escapeHtml(initialNote)}" style="width:100%; padding:8px;" />
           </div>
@@ -800,7 +796,7 @@
             </div>
             <div class="row">
               <strong id="optPreviewPrice">รวม ${menuItem.price * initialQty} ฿</strong>
-              <button type="button" class="primary" id="btnConfirmOption">ยืนยัน</button>
+              <button type="button" class="primary" id="btnConfirmOption">${existingCartItem ? "บันทึกตัวเลือก" : "เพิ่มลงตะกร้า"}</button>
             </div>
           </div>
         `);
@@ -877,7 +873,7 @@
         grid.innerHTML = list.map((item) => {
           const optCount = (item.optionGroups || []).length;
           return `
-            <div class="card">
+            <div class="card" data-card="${item.id}">
               <div>
                 ${item.image ? `<img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.name)}" class="menu-thumb" loading="lazy" onerror="this.style.display='none'" />` : ""}
                 <div><strong>${escapeHtml(item.name)}</strong></div>
@@ -885,32 +881,26 @@
               </div>
               <div class="row" style="justify-content:space-between;">
                 <span class="price">${item.price} ฿</span>
-                <div class="row">
-                  ${optCount ? `<button type="button" class="small" data-opt="${item.id}">ตัวเลือก</button>` : ""}
-                  <button type="button" class="small" data-add="${item.id}">+ เพิ่ม</button>
-                </div>
+                <button type="button" class="small primary" data-add="${item.id}">เลือก / เพิ่ม</button>
               </div>
             </div>
           `;
         }).join("");
 
+        const openForId = (rawId) => {
+          const id = Number(rawId);
+          const found = state.menu.find((m) => m.id === id);
+          if (found) openOptionPicker(found);
+        };
+
         grid.querySelectorAll("[data-add]").forEach((btn) => {
-          btn.onclick = () => {
-            const id = Number(btn.getAttribute("data-add"));
-            const found = state.menu.find((m) => m.id === id);
-            if (!found) return;
-            openOptionPicker(found);
+          btn.onclick = (e) => {
+            e.stopPropagation();
+            openForId(btn.getAttribute("data-add"));
           };
         });
-        grid.querySelectorAll("[data-opt]").forEach((btn) => {
-          btn.onclick = () => {
-            const id = Number(btn.getAttribute("data-opt"));
-            const found = state.menu.find((m) => m.id === id);
-            if (!found) return;
-            openOptionPicker(found, null, (res) => {
-              addCartEntry(found, res.selectedOptions, res.unitPrice, res.qty, res.itemNote);
-            });
-          };
+        grid.querySelectorAll("[data-card]").forEach((card) => {
+          card.onclick = () => openForId(card.getAttribute("data-card"));
         });
       }
 
@@ -1026,23 +1016,20 @@
 
       function openSlipModal(docType, order) {
         openModal(docType === "receipt" ? "ตัวอย่างใบเสร็จ" : "ตัวอย่างบิลสั่งอาหาร", buildSlipHtml(docType, order));
-        const bind = () => {
-          document.getElementById("slipSizeSelect").onchange = (e) => {
-            state.slipSize = e.target.value;
+        document.getElementById("slipSizeSelect").onchange = (e) => {
+          state.slipSize = e.target.value;
+          saveState(false);
+          openSlipModal(docType, order);
+        };
+        const toggleImgBtn = document.getElementById("btnToggleSlipImgs");
+        if (toggleImgBtn) {
+          toggleImgBtn.onclick = () => {
+            state.printMenuImages = !state.printMenuImages;
             saveState(false);
             openSlipModal(docType, order);
           };
-          const toggleImgBtn = document.getElementById("btnToggleSlipImgs");
-          if (toggleImgBtn) {
-            toggleImgBtn.onclick = () => {
-              state.printMenuImages = !state.printMenuImages;
-              saveState(false);
-              openSlipModal(docType, order);
-            };
-          }
-          document.getElementById("btnDoPrint").onclick = () => window.print();
-        };
-        bind();
+        }
+        document.getElementById("btnDoPrint").onclick = () => window.print();
       }
 
       function openPromptPayModal(order, onPaid) {

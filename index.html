@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ระบบ POS ร้านก๋วยเตี๋ยว (Noodle POS - Daily/Monthly Sales + Split Fix + Skip Print)</title>
+  <title>ระบบ POS ร้านก๋วยเตี๋ยว (Noodle POS - Reset Tools + Daily/Monthly Sales + Split Fix)</title>
   <style>
     :root {
       --bg: #f6f4f0;
@@ -98,6 +98,12 @@
       background: var(--ok);
       color: #fff;
       border-color: var(--ok);
+      font-weight: 600;
+    }
+    button.danger {
+      background: #fef2f2;
+      color: var(--danger);
+      border-color: #fca5a5;
       font-weight: 600;
     }
     button.small { padding: 4px 8px; font-size: 12px; }
@@ -287,6 +293,13 @@
       background: #faf8f5;
       border-radius: 10px;
       padding: 10px;
+    }
+    .danger-zone {
+      border: 1px solid #fecaca;
+      background: #fff5f5;
+      border-radius: 12px;
+      padding: 12px;
+      margin-top: 14px;
     }
     .pending-card {
       background: #fffbeb;
@@ -636,6 +649,26 @@
         return "";
       }
 
+      function createDefaultState(keepFirebaseUrl = "") {
+        return {
+          shopName: "ก๋วยเตี๋ยวเรือรสเด็ด",
+          shopLogo: "",
+          promptPayId: "0812345678",
+          slipSize: "58",
+          printMenuImages: false,
+          skipPrintOnCheckout: false,
+          baseUrl: DEFAULT_BASE_URL,
+          firebaseUrl: sanitizeDbUrl(keepFirebaseUrl || urlDb),
+          categories: [...DEFAULT_CATEGORIES],
+          menu: cloneOptions(DEFAULT_MENU),
+          openBills: [],
+          pendingOrders: [],
+          kitchenQueue: [],
+          salesHistory: [],
+          inputHistory: []
+        };
+      }
+
       function loadState() {
         try {
           const raw = localStorage.getItem(STORAGE_KEY);
@@ -671,23 +704,7 @@
             };
           }
         } catch {}
-        return {
-          shopName: "ก๋วยเตี๋ยวเรือรสเด็ด",
-          shopLogo: "",
-          promptPayId: "0812345678",
-          slipSize: "58",
-          printMenuImages: false,
-          skipPrintOnCheckout: false,
-          baseUrl: DEFAULT_BASE_URL,
-          firebaseUrl: sanitizeDbUrl(urlDb),
-          categories: [...DEFAULT_CATEGORIES],
-          menu: cloneOptions(DEFAULT_MENU),
-          openBills: [],
-          pendingOrders: [],
-          kitchenQueue: [],
-          salesHistory: [],
-          inputHistory: []
-        };
+        return createDefaultState(urlDb);
       }
 
       let state = loadState();
@@ -960,6 +977,17 @@
         if (!state.firebaseUrl) return;
         try {
           await fetch(`${state.firebaseUrl}/kitchenQueue/${id}.json`, { method: "DELETE" });
+        } catch {}
+      }
+
+      async function clearCloudQueues() {
+        if (!state.firebaseUrl) return;
+        try {
+          await Promise.all([
+            fetch(`${state.firebaseUrl}/openBills.json`, { method: "DELETE" }),
+            fetch(`${state.firebaseUrl}/pendingOrders.json`, { method: "DELETE" }),
+            fetch(`${state.firebaseUrl}/kitchenQueue.json`, { method: "DELETE" })
+          ]);
         } catch {}
       }
 
@@ -2504,6 +2532,7 @@
       }
 
       function showHistoryModal() {
+        pausePolling();
         const allRows = (state.salesHistory || []).map((s) => ({ ...s, dateKey: normalizeDateKey(s.dateKey) }));
         const filteredRows = historyDateFilter ? allRows.filter((s) => s.dateKey === historyDateFilter) : allRows;
 
@@ -2513,6 +2542,7 @@
 
         const dailyRows = aggregateSales(allRows, (s) => s.dateKey);
         const monthlyRows = aggregateSales(allRows, (s) => s.dateKey.slice(0, 7));
+        const monthOptions = monthlyRows.map((m) => `<option value="${escapeHtml(m.key)}">เฉพาะเดือน ${escapeHtml(m.key)}</option>`).join("");
 
         let bodyHtml = "";
         if (historyTab === "daily") {
@@ -2575,6 +2605,21 @@
             <div class="kpi-card"><div class="muted">จำนวนบิล</div><strong style="font-size:17px;">${filteredRows.length} บิล</strong></div>
           </div>
           ${bodyHtml}
+          <div class="danger-zone">
+            <div class="row" style="justify-content:space-between;">
+              <div>
+                <strong style="color:var(--danger);">รีเซ็ตประวัติการขาย</strong>
+                <div class="muted">แนะนำให้ส่งออก CSV สำรองก่อนลบ</div>
+              </div>
+              <div class="row">
+                <select id="resetHistoryScope" style="padding:6px;">
+                  <option value="all">ทั้งหมด (${allRows.length} บิล)</option>
+                  ${monthOptions}
+                </select>
+                <button type="button" class="small danger" id="btnResetHistory">ยืนยันรีเซ็ตประวัติ</button>
+              </div>
+            </div>
+          </div>
         `);
 
         document.getElementById("btnHistAll").onclick = () => { historyTab = "all"; showHistoryModal(); };
@@ -2582,6 +2627,21 @@
         document.getElementById("btnHistMonthly").onclick = () => { historyTab = "monthly"; showHistoryModal(); };
         document.getElementById("btnClearDateFilter")?.addEventListener("click", () => { historyDateFilter = ""; showHistoryModal(); });
         document.getElementById("btnExportCsv").onclick = () => exportSalesCsv(filteredRows);
+
+        document.getElementById("btnResetHistory").onclick = () => {
+          const scope = document.getElementById("resetHistoryScope")?.value || "all";
+          if (scope === "all") {
+            if (!confirm("ยืนยันลบประวัติการขายทั้งหมดใช่หรือไม่?")) return;
+            state.salesHistory = [];
+            historyDateFilter = "";
+          } else {
+            if (!confirm(`ยืนยันลบประวัติการขายของเดือน ${scope} ใช่หรือไม่?`)) return;
+            state.salesHistory = (state.salesHistory || []).filter((s) => normalizeDateKey(s.dateKey).slice(0, 7) !== scope);
+            if (historyDateFilter && historyDateFilter.startsWith(scope)) historyDateFilter = "";
+          }
+          saveState(true);
+          showHistoryModal();
+        };
 
         document.querySelectorAll("[data-view-day]").forEach((btn) => {
           btn.onclick = () => {
@@ -2599,6 +2659,7 @@
       }
 
       function showSettingsModal() {
+        pausePolling();
         openModal("ตั้งค่า & ซิงค์ข้ามเครื่อง", `
           <div class="row" style="margin-bottom:10px;"><label style="width:140px;">ชื่อร้าน</label><input id="cfgShop" value="${escapeHtml(state.shopName)}" style="flex:1; padding:8px;" /></div>
           <div class="row" style="margin-bottom:10px;">
@@ -2617,6 +2678,16 @@
             </label>
           </div>
           <div class="row"><button type="button" class="primary" id="btnSaveCfg">บันทึกการตั้งค่า</button><button type="button" id="btnResetBaseUrl">รีเซ็ต Base URL</button></div>
+
+          <div class="danger-zone">
+            <strong style="color:var(--danger);">เครื่องมือรีเซ็ตระบบ</strong>
+            <div class="muted" style="margin:4px 0 10px;">ใช้ล้างคิวค้างหลังปิดร้าน หรือคืนค่าเริ่มต้นของแอป</div>
+            <div class="row">
+              <button type="button" class="small danger" id="btnResetQueues">รีเซ็ตคิว/บิลค้างทั้งหมด</button>
+              <button type="button" class="small danger" id="btnFactoryResetKeepDb">รีเซ็ตระบบ (คง Firebase URL)</button>
+              <button type="button" class="small danger" id="btnFactoryResetAll">รีเซ็ตระบบทั้งหมด</button>
+            </div>
+          </div>
         `);
         document.getElementById("cfgLogoFile").onchange = async (e) => {
           const file = e.target.files?.[0];
@@ -2638,6 +2709,48 @@
           saveState(true); renderHeader(); startPolling(); closeModal();
         };
         document.getElementById("btnResetBaseUrl").onclick = () => { forceResetBaseUrl(); showSettingsModal(); };
+
+        document.getElementById("btnResetQueues").onclick = async () => {
+          if (!confirm("ยืนยันล้างบิลเปิดโต๊ะ คิว QR และคิวครัวทั้งหมดใช่หรือไม่?")) return;
+          state.openBills = [];
+          state.pendingOrders = [];
+          state.kitchenQueue = [];
+          lastPendingIds = new Set();
+          saveState(true);
+          renderOpenBills();
+          renderPendingQueue();
+          updateKdsBadge();
+          await clearCloudQueues();
+          alert("ล้างคิวและบิลค้างเรียบร้อยแล้ว");
+        };
+
+        const runFactoryReset = async (keepDb) => {
+          const msg = keepDb
+            ? "ยืนยันรีเซ็ตข้อมูลทั้งหมด (เมนู, ประวัติ, บิลค้าง) โดยเก็บ Firebase DB URL ไว้?"
+            : "ยืนยันรีเซ็ตระบบทั้งหมดกลับเป็นค่าเริ่มต้น (รวม Firebase DB URL)?";
+          if (!confirm(msg)) return;
+          const savedDb = keepDb ? state.firebaseUrl : "";
+          await clearCloudQueues();
+          state = createDefaultState(savedDb);
+          cart = [];
+          activeCategory = "ทั้งหมด";
+          searchQuery = "";
+          historyDateFilter = "";
+          localStorage.removeItem("noodle_pos_base_url_override");
+          saveState(true);
+          renderHeader();
+          renderTableSelect();
+          renderCategories();
+          renderMenu();
+          renderCart();
+          renderOpenBills();
+          renderPendingQueue();
+          startPolling();
+          closeModal();
+        };
+
+        document.getElementById("btnFactoryResetKeepDb").onclick = () => runFactoryReset(true);
+        document.getElementById("btnFactoryResetAll").onclick = () => runFactoryReset(false);
       }
 
       function showSelfTest() {
@@ -2648,7 +2761,7 @@
           <div class="check-item">✓ เมนูพร้อมใช้งาน (${state.menu.length} รายการ)</div>
           <div class="check-item">✓ โต๊ะ 1–15 ครบถ้วน</div>
           <div class="check-item">✓ บิลเปิดโต๊ะ (เช็กบิล + แยกจ่ายในตัว): ${(state.openBills || []).length} โต๊ะ</div>
-          <div class="check-item">✓ ประวัติการขาย: ${(state.salesHistory || []).length} บิล (สรุปรายวัน/รายเดือน + CSV)</div>
+          <div class="check-item">✓ ประวัติการขาย: ${(state.salesHistory || []).length} บิล (สรุปรายวัน/รายเดือน + CSV + รีเซ็ต)</div>
           <div class="check-item">✓ ตัวเลือกไม่พิมพ์บิล: ${state.skipPrintOnCheckout ? "เปิดอัตโนมัติ" : "เลือกได้ตอนเช็กบิล"}</div>
           <div class="check-item">✓ คิวครัว (KDS): ${(state.kitchenQueue || []).length} บิลรอทำ</div>
           <div class="check-item">✓ EMVCo PromptPay QR (CRC16) ถูกต้อง (${escapeHtml(payload.slice(-8))})</div>

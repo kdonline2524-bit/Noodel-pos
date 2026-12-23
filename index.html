@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ระบบ POS ร้านก๋วยเตี๋ยว (Noodle POS - Bitmap Bluetooth)</title>
+  <title>ระบบ POS ร้านก๋วยเตี๋ยว (Noodle POS - Banded Bitmap BT)</title>
   <style>
     :root {
       --bg: #f6f4f0;
@@ -17,7 +17,7 @@
       --ok-soft: #ccfbf1;
       --danger: #b91c1c;
       --border: #e7dfd6;
-      --slip-width: 80mm;
+      --slip-width: 58mm;
     }
     * { box-sizing: border-box; }
     body {
@@ -1153,49 +1153,49 @@
         return curY;
       }
 
-      async function renderSlipBitmapCommand(docType, order) {
+      async function renderSlipBitmapBands(docType, order) {
         const width = state.slipSize === "80" ? 576 : 384;
-        const pad = 12;
+        const pad = 18;
         const contentWidth = width - pad * 2;
         const lines = [];
 
         const typeLabel = order.orderType === "takeaway" ? "กลับบ้าน" : order.orderType === "delivery" ? "เดลิเวอรี่" : "ทานที่ร้าน";
-        lines.push({ text: state.shopName || "Noodle POS", align: "center", bold: true, size: 28 });
-        lines.push({ text: docType === "receipt" ? "ใบเสร็จรับเงิน / RECEIPT" : "บิลสั่งอาหาร / KITCHEN", align: "center", bold: false, size: 20 });
-        lines.push({ text: `โต๊ะ ${order.table} · ${typeLabel} · #${String(order.id || "").slice(-6)}`, align: "center", size: 18 });
-        lines.push({ text: order.approvedAt || order.createdAt || "", align: "center", size: 18 });
+        lines.push({ text: state.shopName || "Noodle POS", align: "center", bold: true, size: 26 });
+        lines.push({ text: docType === "receipt" ? "ใบเสร็จรับเงิน / RECEIPT" : "บิลสั่งอาหาร / KITCHEN", align: "center", bold: false, size: 19 });
+        lines.push({ text: `โต๊ะ ${order.table} · ${typeLabel} · #${String(order.id || "").slice(-6)}`, align: "center", size: 17 });
+        lines.push({ text: order.approvedAt || order.createdAt || "", align: "center", size: 17 });
         lines.push({ hr: true });
 
         for (const it of (order.items || [])) {
           const lineTotal = Number(it.price || 0) * Number(it.qty || 0);
-          lines.push({ left: `${it.name} x${it.qty}`, right: `${lineTotal} ฿`, bold: true, size: 22 });
+          lines.push({ left: `${it.name} x${it.qty}`, right: `${lineTotal} ฿`, bold: true, size: 21 });
           const opts = (it.selectedOptions || []).map((o) => `${o.label}${o.priceDelta ? ` (+${o.priceDelta})` : ""}`).join(", ");
-          if (opts) lines.push({ text: `  - ${opts}`, size: 18 });
-          if (it.itemNote) lines.push({ text: `  * ${it.itemNote}`, size: 18 });
+          if (opts) lines.push({ text: `  - ${opts}`, size: 17 });
+          if (it.itemNote) lines.push({ text: `  * ${it.itemNote}`, size: 17 });
         }
         lines.push({ hr: true });
-        if (order.discount) lines.push({ left: "ส่วนลด", right: `-${order.discount} ฿`, size: 20 });
-        lines.push({ left: "ยอดสุทธิ", right: `${order.total} ฿`, bold: true, size: 26 });
+        if (order.discount) lines.push({ left: "ส่วนลด", right: `-${order.discount} ฿`, size: 19 });
+        lines.push({ left: "ยอดสุทธิ", right: `${order.total} ฿`, bold: true, size: 24 });
         if (docType === "receipt") {
-          lines.push({ left: "วิธีชำระเงิน", right: order.paymentMethod === "cash" ? "เงินสด" : "QR PromptPay", size: 20 });
+          lines.push({ left: "วิธีชำระเงิน", right: order.paymentMethod === "cash" ? "เงินสด" : "QR PromptPay", size: 19 });
         }
-        if (order.note) lines.push({ text: `หมายเหตุ: ${order.note}`, size: 19 });
+        if (order.note) lines.push({ text: `หมายเหตุ: ${order.note}`, size: 18 });
         lines.push({ hr: true });
-        lines.push({ text: docType === "receipt" ? "ขอบคุณที่ใช้บริการครับ" : "เตรียมรายการตามบิล", align: "center", size: 20 });
+        lines.push({ text: docType === "receipt" ? "ขอบคุณที่ใช้บริการครับ" : "เตรียมรายการตามบิล", align: "center", size: 19 });
 
         const measureCanvas = document.createElement("canvas");
         measureCanvas.width = width;
-        measureCanvas.height = 1600;
+        measureCanvas.height = 2400;
         const mctx = measureCanvas.getContext("2d");
 
-        const estimateHeight = (fontSize) => fontSize + 10;
-        let totalH = pad * 2 + 24;
+        const estimateHeight = (fontSize) => fontSize + 12;
+        let totalH = pad * 2 + 48;
         for (const item of lines) {
-          if (item.hr) { totalH += 22; continue; }
+          if (item.hr) { totalH += 24; continue; }
           const fs = item.size || 20;
           mctx.font = `${item.bold ? "700 " : "400 "}${fs}px system-ui, "Noto Sans Thai", sans-serif`;
           if (item.left != null) {
-            const rightW = mctx.measureText(item.right || "").width + 12;
+            const rightW = mctx.measureText(item.right || "").width + 16;
             const leftLines = Math.max(1, Math.ceil(mctx.measureText(item.left).width / Math.max(60, contentWidth - rightW)));
             totalH += leftLines * estimateHeight(fs);
           } else {
@@ -1206,11 +1206,13 @@
 
         const canvas = document.createElement("canvas");
         canvas.width = width;
-        canvas.height = Math.max(240, totalH);
+        canvas.height = Math.max(260, totalH);
         const ctx = canvas.getContext("2d");
         ctx.fillStyle = "#ffffff";
         ctx.fillRect(0, 0, canvas.width, canvas.height);
         ctx.fillStyle = "#000000";
+        ctx.strokeStyle = "#000000";
+        ctx.lineWidth = 2;
         ctx.textBaseline = "top";
 
         let y = pad;
@@ -1240,7 +1242,7 @@
             ctx.lineTo(width - pad, y + 10);
             ctx.stroke();
             ctx.setLineDash([]);
-            y += 22;
+            y += 24;
             continue;
           }
           const fs = item.size || 20;
@@ -1252,7 +1254,7 @@
             ctx.textAlign = "right";
             ctx.fillText(rightText, width - pad, y);
             ctx.textAlign = "left";
-            y = wrapCanvasText(ctx, item.left, pad, y, Math.max(60, contentWidth - rightW - 14), lh);
+            y = wrapCanvasText(ctx, item.left, pad, y, Math.max(60, contentWidth - rightW - 16), lh);
           } else if (item.align === "center") {
             ctx.textAlign = "center";
             y = wrapCanvasText(ctx, item.text, width / 2, y, contentWidth, lh);
@@ -1263,33 +1265,35 @@
           }
         }
 
-        const finalH = Math.min(canvas.height, y + 20);
+        const finalH = Math.min(canvas.height, y + 28);
         const imgData = ctx.getImageData(0, 0, width, finalH).data;
         const bytesPerRow = Math.ceil(width / 8);
-        const raster = new Uint8Array(bytesPerRow * finalH);
+        const bandHeight = 140;
+        const bands = [];
 
-        for (let row = 0; row < finalH; row++) {
-          for (let col = 0; col < width; col++) {
-            const idx = (row * width + col) * 4;
-            const lum = 0.299 * imgData[idx] + 0.587 * imgData[idx + 1] + 0.114 * imgData[idx + 2];
-            if (lum < 175) {
-              raster[row * bytesPerRow + (col >> 3)] |= (0x80 >> (col & 7));
+        for (let startRow = 0; startRow < finalH; startRow += bandHeight) {
+          const h = Math.min(bandHeight, finalH - startRow);
+          const raster = new Uint8Array(bytesPerRow * h);
+          for (let r = 0; r < h; r++) {
+            const row = startRow + r;
+            for (let col = 0; col < width; col++) {
+              const idx = (row * width + col) * 4;
+              const lum = 0.299 * imgData[idx] + 0.587 * imgData[idx + 1] + 0.114 * imgData[idx + 2];
+              if (lum < 175) {
+                raster[r * bytesPerRow + (col >> 3)] |= (0x80 >> (col & 7));
+              }
             }
           }
+          const xL = bytesPerRow & 0xff;
+          const xH = (bytesPerRow >> 8) & 0xff;
+          const yL = h & 0xff;
+          const yH = (h >> 8) & 0xff;
+          const cmd = new Uint8Array(10 + raster.length);
+          cmd.set([0x1d, 0x76, 0x30, 0x00, xL, xH, yL, yH], 0);
+          cmd.set(raster, 8);
+          bands.push(cmd);
         }
-
-        const xL = bytesPerRow & 0xff;
-        const xH = (bytesPerRow >> 8) & 0xff;
-        const yL = finalH & 0xff;
-        const yH = (finalH >> 8) & 0xff;
-
-        const header = new Uint8Array([0x1b, 0x40, 0x1d, 0x76, 0x30, 0x00, xL, xH, yL, yH]);
-        const footer = new Uint8Array([0x1b, 0x64, 0x04]);
-        const combined = new Uint8Array(header.length + raster.length + footer.length);
-        combined.set(header, 0);
-        combined.set(raster, header.length);
-        combined.set(footer, header.length + raster.length);
-        return combined;
+        return bands;
       }
 
       async function connectBluetoothPrinter() {
@@ -1316,31 +1320,39 @@
         return writeChar;
       }
 
-      async function sendChunked(writeChar, bytes) {
-        const chunkSize = 140;
+      async function sendChunked(writeChar, bytes, delayMs = 25) {
+        const chunkSize = 128;
         for (let i = 0; i < bytes.length; i += chunkSize) {
           const part = bytes.slice(i, i + chunkSize);
           if (writeChar.properties.writeWithoutResponse) await writeChar.writeValueWithoutResponse(part);
           else await writeChar.writeValue(part);
+          if (delayMs > 0) await new Promise((r) => setTimeout(r, delayMs));
         }
       }
 
       async function printSlipBluetooth(docType, order, mode = "bitmap") {
         try {
           const writeChar = await connectBluetoothPrinter();
+          await sendChunked(writeChar, new Uint8Array([0x1b, 0x40]), 30);
+
           if (mode === "tis620") {
-            const initCmd = new Uint8Array([0x1b, 0x40, 0x1c, 0x2e, 0x1b, 0x74, 0x1a]);
+            const initCmd = new Uint8Array([0x1c, 0x2e, 0x1b, 0x74, 0x1a]);
             const textBytes = encodeThaiTis620(buildPlainSlipText(docType, order));
-            const feedCmd = new Uint8Array([0x1b, 0x64, 0x04]);
-            await sendChunked(writeChar, initCmd);
-            await sendChunked(writeChar, textBytes);
-            await sendChunked(writeChar, feedCmd);
+            const feedCmd = new Uint8Array([0x1b, 0x64, 0x06]);
+            await sendChunked(writeChar, initCmd, 20);
+            await sendChunked(writeChar, textBytes, 20);
+            await sendChunked(writeChar, feedCmd, 20);
             alert("ส่งข้อความสลิป (TIS-620) ไปที่เครื่องพิมพ์ Bluetooth แล้ว");
             return;
           }
-          const rasterCmd = await renderSlipBitmapCommand(docType, order);
-          await sendChunked(writeChar, rasterCmd);
-          alert("ส่งสลิปภาพขาว-ดำ (ภาษาไทยชัด) ไปที่เครื่องพิมพ์ Bluetooth แล้ว");
+
+          const bands = await renderSlipBitmapBands(docType, order);
+          for (const band of bands) {
+            await sendChunked(writeChar, band, 25);
+            await new Promise((r) => setTimeout(r, 80));
+          }
+          await sendChunked(writeChar, new Uint8Array([0x1b, 0x64, 0x06, 0x0a, 0x0a]), 30);
+          alert("ส่งสลิปภาพขาว-ดำ (ครบทุกบรรทัด) ไปที่เครื่องพิมพ์ Bluetooth แล้ว");
         } catch (err) {
           alert(`พิมพ์ Bluetooth ไม่สำเร็จ: ${err && err.message ? err.message : err}`);
         }

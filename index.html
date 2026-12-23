@@ -962,6 +962,86 @@
         });
       }
 
+      function buildPlainSlipText(docType, order) {
+        const lines = [];
+        lines.push(state.shopName || "Noodle POS");
+        lines.push(docType === "receipt" ? "RECEIPT / ใบเสร็จ" : "KITCHEN / บิลสั่งอาหาร");
+        lines.push(`Table ${order.table}  #${String(order.id || "").slice(-6)}`);
+        lines.push(order.approvedAt || order.createdAt || "");
+        lines.push("--------------------------------");
+        for (const it of (order.items || [])) {
+          const lineTotal = Number(it.price || 0) * Number(it.qty || 0);
+          lines.push(`${it.name} x${it.qty}   ${lineTotal}B`);
+          const opts = (it.selectedOptions || [])
+            .map((o) => `${o.label}${o.priceDelta ? `(+${o.priceDelta})` : ""}`)
+            .join(", ");
+          if (opts) lines.push(`  - ${opts}`);
+          if (it.itemNote) lines.push(`  * ${it.itemNote}`);
+        }
+        lines.push("--------------------------------");
+        lines.push(`TOTAL: ${order.total} THB`);
+        if (docType === "receipt") {
+          lines.push(`PAY: ${order.paymentMethod === "promptpay" ? "PromptPay" : "Cash"}`);
+        }
+        if (order.note) lines.push(`Note: ${order.note}`);
+        lines.push("--------------------------------");
+        lines.push(docType === "receipt" ? "Thank you!" : "Prepare order");
+        lines.push("\n\n\n");
+        return lines.join("\n");
+      }
+
+      async function printSlipBluetooth(docType, order) {
+        if (!navigator.bluetooth) {
+          alert("เบราว์เซอร์นี้ไม่รองรับ Web Bluetooth ให้ใช้ปุ่ม 'สั่งพิมพ์' หรือแอปของเครื่องพิมพ์แทนครับ");
+          return;
+        }
+        try {
+          const device = await navigator.bluetooth.requestDevice({
+            acceptAllDevices: true,
+            optionalServices: [
+              "000018f0-0000-1000-8000-00805f9b34fb",
+              "e7810a71-73ae-499d-8c15-faa9aef0c3f2",
+              "49535343-fe7d-4ae5-8fa9-9fafd205e455"
+            ]
+          });
+          const server = await device.gatt.connect();
+          const services = await server.getPrimaryServices();
+          let writeChar = null;
+          for (const svc of services) {
+            const chars = await svc.getCharacteristics();
+            writeChar = chars.find((c) => c.properties.writeWithoutResponse || c.properties.write);
+            if (writeChar) break;
+          }
+          if (!writeChar) {
+            throw new Error("ไม่พบช่องส่งข้อมูล (Write characteristic) ของเครื่องพิมพ์");
+          }
+
+          const encoder = new TextEncoder();
+          const initCmd = new Uint8Array([0x1b, 0x40]);
+          const textBytes = encoder.encode(buildPlainSlipText(docType, order));
+          const feedCmd = new Uint8Array([0x1b, 0x64, 0x03]);
+
+          const sendChunked = async (bytes) => {
+            const chunkSize = 180;
+            for (let i = 0; i < bytes.length; i += chunkSize) {
+              const part = bytes.slice(i, i + chunkSize);
+              if (writeChar.properties.writeWithoutResponse) {
+                await writeChar.writeValueWithoutResponse(part);
+              } else {
+                await writeChar.writeValue(part);
+              }
+            }
+          };
+
+          await sendChunked(initCmd);
+          await sendChunked(textBytes);
+          await sendChunked(feedCmd);
+          alert("ส่งข้อความสลิปไปที่เครื่องพิมพ์ Bluetooth แล้ว");
+        } catch (err) {
+          alert(`พิมพ์ Bluetooth ไม่สำเร็จ: ${err && err.message ? err.message : err}`);
+        }
+      }
+
       function buildSlipHtml(docType, order) {
         const sizeClass = `size-${state.slipSize || "80"}`;
         const showImgs = docType === "receipt" && state.printMenuImages;
@@ -1010,6 +1090,7 @@
             </select>
             ${docType === "receipt" ? `<button type="button" id="btnToggleSlipImgs">${state.printMenuImages ? "ซ่อนรูปอาหาร" : "พิมพ์รูปอาหาร"}</button>` : ""}
             <button type="button" class="primary" id="btnDoPrint">สั่งพิมพ์</button>
+            <button type="button" id="btnPrintBluetooth">พิมพ์ Bluetooth</button>
           </div>
         `;
       }
@@ -1030,6 +1111,7 @@
           };
         }
         document.getElementById("btnDoPrint").onclick = () => window.print();
+        document.getElementById("btnPrintBluetooth").onclick = () => printSlipBluetooth(docType, order);
       }
 
       function openPromptPayModal(order, onPaid) {

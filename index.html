@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Noodle POS - Ready to Deploy</title>
+  <title>Noodle POS - Live Sync</title>
   <style>
     :root {
       --bg: #f6f4f0;
@@ -15,6 +15,7 @@
       --accent-soft: #fef3c7;
       --ok: #15803d;
       --ok-soft: #dcfce7;
+      --danger: #b91c1c;
       --border: #e5e0d8;
     }
     * { box-sizing: border-box; }
@@ -46,6 +47,7 @@
       color: var(--ok);
       font-weight: 600;
     }
+    .badge.warn { background: var(--accent-soft); color: var(--accent); }
     .toolbar { display: flex; flex-wrap: wrap; gap: 8px; }
     button, input, select, textarea {
       font: inherit;
@@ -178,6 +180,22 @@
       margin-bottom: 6px;
       font-size: 13px;
     }
+    .pending-card {
+      background: #fffbeb;
+      border: 1px solid #f59e0b;
+      border-radius: 10px;
+      padding: 10px;
+      margin-bottom: 8px;
+    }
+    .count-pill {
+      display: inline-block;
+      background: var(--danger);
+      color: #fff;
+      font-size: 12px;
+      padding: 1px 7px;
+      border-radius: 999px;
+      margin-left: 4px;
+    }
     .hidden { display: none !important; }
     @media print {
       body * { visibility: hidden; }
@@ -191,9 +209,10 @@
     <div class="brand">
       <strong id="shopTitle">ก๋วยเตี๋ยวเรือรสเด็ด</strong>
       <span class="muted" id="modeBadge">NOODLE-001</span>
-      <span class="badge" id="syncBadge">Local พร้อมใช้งาน</span>
+      <span class="badge warn" id="syncBadge">Local (ยังไม่ได้ต่อ Cloud)</span>
     </div>
     <div class="toolbar" id="posToolbar">
+      <button type="button" id="btnSoundToggle">เปิดเสียงเตือน</button>
       <button type="button" id="btnQrModal">QR โต๊ะ 1–15</button>
       <button type="button" id="btnMenuModal">จัดการเมนู</button>
       <button type="button" id="btnHistoryModal">ประวัติการขาย</button>
@@ -226,7 +245,7 @@
         <button type="button" id="btnClearCart">ล้าง</button>
       </div>
       <div id="pendingQueueWrap" style="margin-top:16px;">
-        <strong>คิวรอรับจาก QR โต๊ะ</strong>
+        <strong>คิวรอรับจาก QR โต๊ะ <span id="pendingCount" class="count-pill hidden">0</span></strong>
         <div id="pendingQueue" class="muted" style="margin-top:6px;">ไม่มีออเดอร์ค้าง</div>
       </div>
     </aside>
@@ -244,7 +263,7 @@
 
   <script>
     (function () {
-      const STORAGE_KEY = "noodle_pos_state_v1";
+      const STORAGE_KEY = "noodle_pos_state_v2";
       const DEFAULT_BASE_URL = "https://kdonline2524-bit.github.io/Noodel-pos/";
       const CHANNEL_NAME = "noodle_pos_sync_channel";
 
@@ -267,6 +286,7 @@
       const params = new URLSearchParams(window.location.search);
       const isOrderMode = params.get("mode") === "order";
       const urlTable = Math.min(15, Math.max(1, parseInt(params.get("table") || "1", 10) || 1));
+      const urlDb = params.get("db") || "";
 
       function sanitizeBaseUrl(raw) {
         const fallback = DEFAULT_BASE_URL;
@@ -285,6 +305,18 @@
         }
       }
 
+      function sanitizeDbUrl(raw) {
+        const s = String(raw || "").trim().replace(/\/+$/, "");
+        if (!s) return "";
+        try {
+          const u = new URL(s);
+          if (!/^https?:$/.test(u.protocol)) return "";
+          return u.origin + u.pathname.replace(/\/+$/, "");
+        } catch {
+          return "";
+        }
+      }
+
       function loadState() {
         try {
           const raw = localStorage.getItem(STORAGE_KEY);
@@ -294,6 +326,7 @@
               shopName: parsed.shopName || "ก๋วยเตี๋ยวเรือรสเด็ด",
               promptPayId: parsed.promptPayId || "0812345678",
               baseUrl: sanitizeBaseUrl(parsed.baseUrl || DEFAULT_BASE_URL),
+              firebaseUrl: sanitizeDbUrl(urlDb || parsed.firebaseUrl || ""),
               categories: Array.isArray(parsed.categories) && parsed.categories.length ? parsed.categories : DEFAULT_CATEGORIES,
               menu: Array.isArray(parsed.menu) && parsed.menu.length ? parsed.menu : DEFAULT_MENU,
               pendingOrders: Array.isArray(parsed.pendingOrders) ? parsed.pendingOrders : [],
@@ -306,6 +339,7 @@
           shopName: "ก๋วยเตี๋ยวเรือรสเด็ด",
           promptPayId: "0812345678",
           baseUrl: DEFAULT_BASE_URL,
+          firebaseUrl: sanitizeDbUrl(urlDb),
           categories: [...DEFAULT_CATEGORIES],
           menu: [...DEFAULT_MENU],
           pendingOrders: [],
@@ -318,13 +352,94 @@
       let activeCategory = "ทั้งหมด";
       let currentTable = isOrderMode ? urlTable : 1;
       let cart = [];
+      let soundEnabled = false;
+      let audioCtx = null;
+      let lastPendingIds = new Set(state.pendingOrders.map((o) => o.id));
+      let pollTimer = null;
 
       const channel = "BroadcastChannel" in window ? new BroadcastChannel(CHANNEL_NAME) : null;
+
+      function playAlertSound() {
+        if (!soundEnabled || isOrderMode) return;
+        try {
+          if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          if (audioCtx.state === "suspended") audioCtx.resume();
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(880, audioCtx.currentTime);
+          osc.frequency.exponentialRampToValueAtTime(1320, audioCtx.currentTime + 0.12);
+          gain.gain.setValueAtTime(0.25, audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.35);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start();
+          osc.stop(audioCtx.currentTime + 0.36);
+        } catch {}
+      }
 
       function saveState(broadcast = true) {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
         if (broadcast && channel) {
           channel.postMessage({ type: "STATE_UPDATED", at: Date.now() });
+        }
+      }
+
+      function updateSyncBadge() {
+        const el = document.getElementById("syncBadge");
+        if (state.firebaseUrl) {
+          el.textContent = "Cloud พร้อมซิงค์ข้ามเครื่อง";
+          el.classList.remove("warn");
+        } else {
+          el.textContent = "Local (ยังไม่ได้ต่อ Cloud)";
+          el.classList.add("warn");
+        }
+      }
+
+      async function pushOrderToCloud(record) {
+        if (!state.firebaseUrl) return false;
+        const res = await fetch(`${state.firebaseUrl}/pendingOrders/${record.id}.json`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(record)
+        });
+        return res.ok;
+      }
+
+      async function removeOrderFromCloud(id) {
+        if (!state.firebaseUrl) return;
+        try {
+          await fetch(`${state.firebaseUrl}/pendingOrders/${id}.json`, { method: "DELETE" });
+        } catch {}
+      }
+
+      async function pollCloudOrders() {
+        if (isOrderMode || !state.firebaseUrl) return;
+        try {
+          const res = await fetch(`${state.firebaseUrl}/pendingOrders.json`);
+          if (!res.ok) return;
+          const data = await res.json();
+          const cloudList = data ? Object.values(data).sort((a, b) => Number(b.id) - Number(a.id)) : [];
+          let hasNew = false;
+          for (const o of cloudList) {
+            if (!lastPendingIds.has(o.id)) {
+              hasNew = true;
+              break;
+            }
+          }
+          state.pendingOrders = cloudList;
+          lastPendingIds = new Set(cloudList.map((o) => o.id));
+          saveState(false);
+          renderPendingQueue();
+          if (hasNew) playAlertSound();
+        } catch {}
+      }
+
+      function startPolling() {
+        if (pollTimer) clearInterval(pollTimer);
+        if (!isOrderMode && state.firebaseUrl) {
+          pollCloudOrders();
+          pollTimer = setInterval(pollCloudOrders, 3000);
         }
       }
 
@@ -340,6 +455,7 @@
         const u = new URL(base);
         u.searchParams.set("mode", "order");
         u.searchParams.set("table", String(tableNo));
+        if (state.firebaseUrl) u.searchParams.set("db", state.firebaseUrl);
         return u.toString();
       }
 
@@ -378,6 +494,7 @@
           layout.classList.remove("order-only");
           queueWrap.classList.remove("hidden");
         }
+        updateSyncBadge();
       }
 
       function renderTableSelect() {
@@ -476,28 +593,36 @@
 
       function renderPendingQueue() {
         const box = document.getElementById("pendingQueue");
+        const countEl = document.getElementById("pendingCount");
         if (!state.pendingOrders.length) {
           box.innerHTML = `<div class="muted">ไม่มีออเดอร์ค้าง</div>`;
+          countEl.classList.add("hidden");
           return;
         }
+        countEl.textContent = String(state.pendingOrders.length);
+        countEl.classList.remove("hidden");
+
         box.innerHTML = state.pendingOrders.map((o) => `
-          <div class="history-entry">
-            <div>
-              <strong>โต๊ะ ${o.table}</strong> · ${o.total} ฿
-              <div class="muted">${o.items.map((i) => `${i.name}×${i.qty}`).join(", ")}</div>
+          <div class="pending-card">
+            <div class="row" style="justify-content:space-between;">
+              <strong>โต๊ะ ${o.table} · ${o.total} ฿</strong>
+              <button type="button" class="primary" data-approve="${o.id}">รับบิล</button>
             </div>
-            <button type="button" class="primary" data-approve="${o.id}">รับบิล</button>
+            <div class="muted" style="margin-top:4px;">${o.items.map((i) => `${i.name}×${i.qty}`).join(", ")}</div>
+            ${o.note ? `<div style="font-size:12px; margin-top:4px;">หมายเหตุ: ${o.note}</div>` : ""}
           </div>
         `).join("");
 
         box.querySelectorAll("[data-approve]").forEach((btn) => {
-          btn.onclick = () => {
+          btn.onclick = async () => {
             const id = btn.getAttribute("data-approve");
             const idx = state.pendingOrders.findIndex((o) => o.id === id);
             if (idx === -1) return;
             const [order] = state.pendingOrders.splice(idx, 1);
+            lastPendingIds.delete(id);
             state.salesHistory.unshift({ ...order, approvedAt: new Date().toLocaleTimeString("th-TH") });
             saveState(true);
+            await removeOrderFromCloud(id);
             renderPendingQueue();
           };
         });
@@ -526,6 +651,7 @@
             <button type="button" id="btnResetQrBase">รีเซ็ต</button>
             <button type="button" id="btnPrintQr">พิมพ์ QR</button>
           </div>
+          ${!state.firebaseUrl ? `<div class="muted" style="color:var(--accent); margin-top:8px;">* แนะนำให้ใส่ Firebase URL ในเมนู <strong>ตั้งค่า &amp; ซิงค์</strong> ก่อนพิมพ์ QR เพื่อให้ลูกค้าสั่งข้ามเครื่องได้</div>` : ""}
           <div class="table-qr-grid">${cards.join("")}</div>
         `);
 
@@ -586,33 +712,26 @@
       }
 
       function showSettingsModal() {
-        openModal("ตั้งค่า & ซิงค์", `
+        openModal("ตั้งค่า & ซิงค์ข้ามเครื่อง", `
           <div class="row" style="margin-bottom:10px;">
-            <label style="width:130px;">ชื่อร้าน</label>
+            <label style="width:140px;">ชื่อร้าน</label>
             <input id="cfgShop" value="${state.shopName}" style="flex:1; padding:8px;" />
           </div>
           <div class="row" style="margin-bottom:10px;">
-            <label style="width:130px;">PromptPay</label>
+            <label style="width:140px;">PromptPay</label>
             <input id="cfgPp" value="${state.promptPayId}" style="flex:1; padding:8px;" />
           </div>
-          <div class="row" style="margin-bottom:12px;">
-            <label style="width:130px;">Base URL</label>
+          <div class="row" style="margin-bottom:10px;">
+            <label style="width:140px;">Base URL</label>
             <input id="cfgBase" value="${state.baseUrl}" style="flex:1; padding:8px;" />
           </div>
           <div class="row" style="margin-bottom:12px;">
-            <button type="button" class="primary" id="btnSaveCfg">บันทึกการตั้งค่า</button>
-            <button type="button" id="btnResetBaseUrl">รีเซ็ตเป็น GitHub Pages</button>
+            <label style="width:140px;">Firebase DB URL</label>
+            <input id="cfgDb" placeholder="https://xxx.firebasedatabase.app" value="${state.firebaseUrl}" style="flex:1; padding:8px;" />
           </div>
-          <div style="margin-top:16px;">
-            <strong>ประวัติลิงก์ที่คัดลอกล่าสุด</strong>
-            ${state.inputHistory.length
-              ? state.inputHistory.map((h) => `
-                  <div class="history-entry">
-                    <span style="word-break:break-all;">${h.value}</span>
-                    <button type="button" data-paste="${h.value}">วางใน Base URL</button>
-                  </div>
-                `).join("")
-              : `<div class="muted">ยังไม่มีประวัติ</div>`}
+          <div class="row" style="margin-bottom:12px;">
+            <button type="button" class="primary" id="btnSaveCfg">บันทึกการตั้งค่า</button>
+            <button type="button" id="btnResetBaseUrl">รีเซ็ต Base URL</button>
           </div>
         `);
 
@@ -620,8 +739,10 @@
           state.shopName = document.getElementById("cfgShop").value.trim() || "ก๋วยเตี๋ยวเรือรสเด็ด";
           state.promptPayId = document.getElementById("cfgPp").value.trim();
           state.baseUrl = sanitizeBaseUrl(document.getElementById("cfgBase").value);
+          state.firebaseUrl = sanitizeDbUrl(document.getElementById("cfgDb").value);
           saveState(true);
           renderHeader();
+          startPolling();
           closeModal();
         };
 
@@ -629,12 +750,6 @@
           forceResetBaseUrl();
           showSettingsModal();
         };
-
-        document.querySelectorAll("[data-paste]").forEach((btn) => {
-          btn.onclick = () => {
-            document.getElementById("cfgBase").value = btn.getAttribute("data-paste");
-          };
-        });
       }
 
       function showSelfTest() {
@@ -643,14 +758,19 @@
         const payload = buildPromptPayPayload(state.promptPayId, 100);
         openModal("ผลการตรวจระบบ (Self-Test)", `
           <div class="check-item">✓ เมนูพร้อมใช้งาน (${state.menu.length} รายการ)</div>
-          <div class="check-item">✓ หมวดหมู่พร้อมใช้งาน (${state.categories.length} หมวด)</div>
           <div class="check-item">✓ โต๊ะ 1–15 ครบถ้วน</div>
           <div class="check-item">✓ EMVCo PromptPay QR payload ถูกต้อง (${payload.slice(0, 24)}...)</div>
-          <div class="check-item">✓ ลิงก์ QR โต๊ะ 1–15 ไม่ซ้อนกัน (${sampleUrl})</div>
-          <div class="check-item">✓ ตัวกรอง Base URL กันซ้อนทำงานถูกต้อง (${noDup ? "ผ่าน" : "ตรวจซ้ำ"})</div>
-          <div class="check-item">✓ รองรับ BroadcastChannel ซิงค์ข้ามแท็บ</div>
+          <div class="check-item">✓ ลิงก์ QR โต๊ะ 1 ไม่ซ้อน (${noDup ? "ผ่าน" : "ตรวจซ้ำ"})</div>
+          <div class="check-item">✓ สถานะซิงค์ข้ามเครื่อง: ${state.firebaseUrl ? "เชื่อมต่อ Firebase แล้ว" : "ยังไม่ได้ใส่ Firebase URL"}</div>
         `);
       }
+
+      document.getElementById("btnSoundToggle").onclick = () => {
+        soundEnabled = !soundEnabled;
+        const btn = document.getElementById("btnSoundToggle");
+        btn.textContent = soundEnabled ? "เสียงเตือน: เปิดอยู่" : "เปิดเสียงเตือน";
+        if (soundEnabled) playAlertSound();
+      };
 
       document.getElementById("btnCloseModal").onclick = closeModal;
       document.getElementById("modalBackdrop").onclick = (e) => {
@@ -664,7 +784,7 @@
         cart = [];
         renderCart();
       };
-      document.getElementById("btnSubmitOrder").onclick = () => {
+      document.getElementById("btnSubmitOrder").onclick = async () => {
         if (!cart.length) return;
         const total = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
         const note = document.getElementById("orderNote").value.trim();
@@ -677,12 +797,19 @@
           createdAt: new Date().toLocaleTimeString("th-TH")
         };
         if (isOrderMode) {
+          let synced = false;
+          if (state.firebaseUrl) {
+            try { synced = await pushOrderToCloud(record); } catch {}
+          }
           state.pendingOrders.unshift(record);
           saveState(true);
           cart = [];
           document.getElementById("orderNote").value = "";
           renderCart();
-          openModal("ส่งออเดอร์แล้ว", `<div>ส่งรายการของ <strong>โต๊ะ ${currentTable}</strong> ยอด <strong>${total} ฿</strong> ไปที่หน้า POS เรียบร้อย</div>`);
+          openModal(
+            synced ? "ส่งออเดอร์เข้าเครื่องร้านแล้ว" : "บันทึกออเดอร์ไว้ในเครื่องนี้",
+            `<div>ส่งรายการของ <strong>โต๊ะ ${currentTable}</strong> ยอด <strong>${total} ฿</strong> ${synced ? "ไปยังหน้า POS ของร้านเรียบร้อยครับ" : "(ยังไม่ได้ต่อ Firebase URL จึงยังไม่เด้งข้ามเครื่อง)"}</div>`
+          );
         } else {
           state.salesHistory.unshift({ ...record, approvedAt: record.createdAt });
           saveState(true);
@@ -717,6 +844,7 @@
       renderMenu();
       renderCart();
       renderPendingQueue();
+      startPolling();
     })();
   </script>
 </body>

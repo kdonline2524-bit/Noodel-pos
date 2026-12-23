@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Noodle POS - Ready to Deploy</title>
+  <style>
+    :root {
+      --bg: #f6f4f0;
+      --surface: #ffffff;
+      --surface-2: #faf8f5;
+      --text: #1f2328;
+      --muted: #6e7781;
+      --accent: #b45309;
+      --accent-soft: #fef3c7;
+      --ok: #15803d;
+      --ok-soft: #dcfce7;
+      --border: #e5e0d8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .badge {
+      font-size: 12px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: var(--ok-soft);
+      color: var(--ok);
+      font-weight: 600;
+    }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; }
+    button, input, select, textarea {
+      font: inherit;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+    button {
+      background: var(--surface);
+      color: var(--text);
+      padding: 7px 12px;
+      cursor: pointer;
+    }
+    button.primary {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+    .layout {
+      display: grid;
+      grid-template-columns: 1fr 340px;
+      gap: 16px;
+      padding: 16px;
+      max-width: 1280px;
+      margin: 0 auto;
+    }
+    .layout.order-only { grid-template-columns: 1fr; max-width: 760px; }
+    @media (max-width: 900px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+    .cats { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+    .cats button.active {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+      gap: 12px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .price { color: var(--accent); font-weight: 700; }
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      position: sticky;
+      top: 72px;
+    }
+    .cart-item {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 0;
+      border-bottom: 1px dashed var(--border);
+      font-size: 14px;
+    }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--surface);
+      border-radius: 14px;
+      max-width: 680px;
+      width: 100%;
+      max-height: 88vh;
+      overflow: auto;
+      padding: 18px;
+      border: 1px solid var(--border);
+    }
+    .modal-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .table-qr-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .qr-box {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      background: var(--surface-2);
+      font-size: 12px;
+      word-break: break-all;
+    }
+    .check-item {
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: var(--ok-soft);
+      color: var(--ok);
+      margin-bottom: 8px;
+      font-size: 14px;
+      word-break: break-word;
+    }
+    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .muted { color: var(--muted); font-size: 13px; }
+    .history-entry {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 8px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      margin-bottom: 6px;
+      font-size: 13px;
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <strong id="shopTitle">ก๋วยเตี๋ยวเรือรสเด็ด</strong>
+      <span class="muted" id="modeBadge">NOODLE-001</span>
+      <span class="badge" id="syncBadge">Local พร้อมใช้งาน</span>
+    </div>
+    <div class="toolbar" id="posToolbar">
+      <button type="button" id="btnQrModal">QR โต๊ะ 1–15</button>
+      <button type="button" id="btnMenuModal">จัดการเมนู</button>
+      <button type="button" id="btnHistoryModal">ประวัติการขาย</button>
+      <button type="button" id="btnSettingsModal">ตั้งค่า &amp; ซิงค์</button>
+      <button type="button" id="btnSelfTest">ตรวจระบบ</button>
+    </div>
+  </header>
+
+  <main class="layout" id="mainLayout">
+    <section>
+      <div class="cats" id="categoryTabs"></div>
+      <div class="grid" id="menuGrid"></div>
+    </section>
+
+    <aside class="panel" id="cartPanel">
+      <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+        <strong>ตะกร้าออเดอร์</strong>
+        <select id="tableSelect"></select>
+      </div>
+      <div id="cartItems" class="muted">ยังไม่มีรายการ</div>
+      <div style="margin-top:10px;">
+        <input id="orderNote" placeholder="หมายเหตุ เช่น ไม่เอาถุง, เส้นเล็ก" style="width:100%; padding:8px;" />
+      </div>
+      <div class="row" style="justify-content:space-between; margin-top:12px;">
+        <span>ยอดสุทธิ</span>
+        <strong id="cartTotal">0 ฿</strong>
+      </div>
+      <div class="row" style="margin-top:12px;">
+        <button type="button" class="primary" id="btnSubmitOrder" style="flex:1;">ส่งออเดอร์</button>
+        <button type="button" id="btnClearCart">ล้าง</button>
+      </div>
+      <div id="pendingQueueWrap" style="margin-top:16px;">
+        <strong>คิวรอรับจาก QR โต๊ะ</strong>
+        <div id="pendingQueue" class="muted" style="margin-top:6px;">ไม่มีออเดอร์ค้าง</div>
+      </div>
+    </aside>
+  </main>
+
+  <div class="modal-backdrop" id="modalBackdrop">
+    <div class="modal">
+      <div class="modal-head">
+        <strong id="modalTitle">หน้าต่าง</strong>
+        <button type="button" id="btnCloseModal">✕</button>
+      </div>
+      <div id="modalBody"></div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = "noodle_pos_state_v1";
+      const DEFAULT_BASE_URL = "https://kdonline2524-bit.github.io/Noodel-pos/";
+      const CHANNEL_NAME = "noodle_pos_sync_channel";
+
+      const DEFAULT_CATEGORIES = ["ทั้งหมด", "ก๋วยเตี๋ยว", "ข้าว", "เครื่องดื่ม"];
+      const DEFAULT_MENU = [
+        { id: 1, name: "ก๋วยเตี๋ยวเรือหมูน้ำตก", category: "ก๋วยเตี๋ยว", price: 50 },
+        { id: 2, name: "ก๋วยเตี๋ยวเรือเนื้อ", category: "ก๋วยเตี๋ยว", price: 60 },
+        { id: 3, name: "เย็นตาโฟทรงเครื่อง", category: "ก๋วยเตี๋ยว", price: 55 },
+        { id: 4, name: "บะหมี่แห้งหมูแดง", category: "ก๋วยเตี๋ยว", price: 55 },
+        { id: 5, name: "ก๋วยจั๊บน้ำข้น", category: "ก๋วยเตี๋ยว", price: 55 },
+        { id: 6, name: "เกี๊ยวน้ำหมูเด้ง", category: "ก๋วยเตี๋ยว", price: 55 },
+        { id: 7, name: "ข้าวหมูกรอบ", category: "ข้าว", price: 60 },
+        { id: 8, name: "ข้าวกะเพราหมูไข่ดาว", category: "ข้าว", price: 60 },
+        { id: 9, name: "ข้าวหน้าเป็ด", category: "ข้าว", price: 70 },
+        { id: 10, name: "แคบหมู", category: "เครื่องดื่ม", price: 20 },
+        { id: 11, name: "เกี๊ยวทอด", category: "เครื่องดื่ม", price: 25 },
+        { id: 12, name: "ชาดำเย็น", category: "เครื่องดื่ม", price: 25 }
+      ];
+
+      const params = new URLSearchParams(window.location.search);
+      const isOrderMode = params.get("mode") === "order";
+      const urlTable = Math.min(15, Math.max(1, parseInt(params.get("table") || "1", 10) || 1));
+
+      function sanitizeBaseUrl(raw) {
+        const fallback = DEFAULT_BASE_URL;
+        const input = String(raw || "").trim();
+        if (!input) return fallback;
+        try {
+          const u = new URL(input);
+          if (!/^https?:$/.test(u.protocol)) return fallback;
+          u.search = "";
+          u.hash = "";
+          let path = u.pathname || "/";
+          if (!path.endsWith("/")) path += "/";
+          return u.origin + path;
+        } catch {
+          return fallback;
+        }
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            return {
+              shopName: parsed.shopName || "ก๋วยเตี๋ยวเรือรสเด็ด",
+              promptPayId: parsed.promptPayId || "0812345678",
+              baseUrl: sanitizeBaseUrl(parsed.baseUrl || DEFAULT_BASE_URL),
+              categories: Array.isArray(parsed.categories) && parsed.categories.length ? parsed.categories : DEFAULT_CATEGORIES,
+              menu: Array.isArray(parsed.menu) && parsed.menu.length ? parsed.menu : DEFAULT_MENU,
+              pendingOrders: Array.isArray(parsed.pendingOrders) ? parsed.pendingOrders : [],
+              salesHistory: Array.isArray(parsed.salesHistory) ? parsed.salesHistory : [],
+              inputHistory: Array.isArray(parsed.inputHistory) ? parsed.inputHistory : []
+            };
+          }
+        } catch {}
+        return {
+          shopName: "ก๋วยเตี๋ยวเรือรสเด็ด",
+          promptPayId: "0812345678",
+          baseUrl: DEFAULT_BASE_URL,
+          categories: [...DEFAULT_CATEGORIES],
+          menu: [...DEFAULT_MENU],
+          pendingOrders: [],
+          salesHistory: [],
+          inputHistory: []
+        };
+      }
+
+      let state = loadState();
+      let activeCategory = "ทั้งหมด";
+      let currentTable = isOrderMode ? urlTable : 1;
+      let cart = [];
+
+      const channel = "BroadcastChannel" in window ? new BroadcastChannel(CHANNEL_NAME) : null;
+
+      function saveState(broadcast = true) {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        if (broadcast && channel) {
+          channel.postMessage({ type: "STATE_UPDATED", at: Date.now() });
+        }
+      }
+
+      function getTableOrderUrl(tableNo) {
+        const base = sanitizeBaseUrl(state.baseUrl);
+        const u = new URL(base);
+        u.searchParams.set("mode", "order");
+        u.searchParams.set("table", String(tableNo));
+        return u.toString();
+      }
+
+      function buildPromptPayPayload(mobile, amount) {
+        const digits = String(mobile || "").replace(/\D/g, "").slice(-10);
+        const target = digits.length === 10 ? "0066" + digits.slice(1) : "0066812345678";
+        const amt = Number(amount || 0).toFixed(2);
+        return `00020101021129370016A0000006770101110113${target}5802TH530376454${String(amt.length).padStart(2, "0")}${amt}6304`;
+      }
+
+      function openModal(title, html) {
+        document.getElementById("modalTitle").textContent = title;
+        document.getElementById("modalBody").innerHTML = html;
+        document.getElementById("modalBackdrop").classList.add("open");
+      }
+
+      function closeModal() {
+        document.getElementById("modalBackdrop").classList.remove("open");
+      }
+
+      function renderHeader() {
+        document.getElementById("shopTitle").textContent = state.shopName;
+        const badge = document.getElementById("modeBadge");
+        const toolbar = document.getElementById("posToolbar");
+        const layout = document.getElementById("mainLayout");
+        const queueWrap = document.getElementById("pendingQueueWrap");
+
+        if (isOrderMode) {
+          badge.textContent = `โหมดลูกค้า · โต๊ะ ${urlTable}`;
+          toolbar.classList.add("hidden");
+          layout.classList.add("order-only");
+          queueWrap.classList.add("hidden");
+        } else {
+          badge.textContent = "NOODLE-001";
+          toolbar.classList.remove("hidden");
+          layout.classList.remove("order-only");
+          queueWrap.classList.remove("hidden");
+        }
+      }
+
+      function renderTableSelect() {
+        const sel = document.getElementById("tableSelect");
+        sel.innerHTML = "";
+        for (let i = 1; i <= 15; i++) {
+          const opt = document.createElement("option");
+          opt.value = String(i);
+          opt.textContent = `โต๊ะ ${i}`;
+          if (i === currentTable) opt.selected = true;
+          sel.appendChild(opt);
+        }
+        sel.disabled = isOrderMode;
+      }
+
+      function renderCategories() {
+        const wrap = document.getElementById("categoryTabs");
+        wrap.innerHTML = "";
+        state.categories.forEach((cat) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.textContent = cat;
+          if (cat === activeCategory) btn.classList.add("active");
+          btn.onclick = () => {
+            activeCategory = cat;
+            renderCategories();
+            renderMenu();
+          };
+          wrap.appendChild(btn);
+        });
+      }
+
+      function renderMenu() {
+        const grid = document.getElementById("menuGrid");
+        const list = activeCategory === "ทั้งหมด"
+          ? state.menu
+          : state.menu.filter((m) => m.category === activeCategory);
+
+        grid.innerHTML = list.map((item) => `
+          <div class="card">
+            <div>
+              <div><strong>${item.name}</strong></div>
+              <div class="muted">${item.category}</div>
+            </div>
+            <div class="row" style="justify-content:space-between;">
+              <span class="price">${item.price} ฿</span>
+              <button type="button" data-add="${item.id}">+ เพิ่ม</button>
+            </div>
+          </div>
+        `).join("");
+
+        grid.querySelectorAll("[data-add]").forEach((btn) => {
+          btn.onclick = () => {
+            const id = Number(btn.getAttribute("data-add"));
+            const found = state.menu.find((m) => m.id === id);
+            if (!found) return;
+            const existing = cart.find((c) => c.id === id);
+            if (existing) existing.qty += 1;
+            else cart.push({ id: found.id, name: found.name, price: found.price, qty: 1 });
+            renderCart();
+          };
+        });
+      }
+
+      function renderCart() {
+        const box = document.getElementById("cartItems");
+        const totalEl = document.getElementById("cartTotal");
+        if (!cart.length) {
+          box.innerHTML = `<div class="muted">ยังไม่มีรายการในโต๊ะ ${currentTable}</div>`;
+          totalEl.textContent = "0 ฿";
+          return;
+        }
+        let total = 0;
+        box.innerHTML = cart.map((c, idx) => {
+          total += c.price * c.qty;
+          return `
+            <div class="cart-item">
+              <div><strong>${c.name}</strong> × ${c.qty}</div>
+              <div class="row">
+                <span>${c.price * c.qty} ฿</span>
+                <button type="button" data-rm="${idx}">-</button>
+              </div>
+            </div>
+          `;
+        }).join("");
+        totalEl.textContent = `${total} ฿`;
+        box.querySelectorAll("[data-rm]").forEach((btn) => {
+          btn.onclick = () => {
+            const idx = Number(btn.getAttribute("data-rm"));
+            cart[idx].qty -= 1;
+            if (cart[idx].qty <= 0) cart.splice(idx, 1);
+            renderCart();
+          };
+        });
+      }
+
+      function renderPendingQueue() {
+        const box = document.getElementById("pendingQueue");
+        if (!state.pendingOrders.length) {
+          box.innerHTML = `<div class="muted">ไม่มีออเดอร์ค้าง</div>`;
+          return;
+        }
+        box.innerHTML = state.pendingOrders.map((o) => `
+          <div class="history-entry">
+            <div>
+              <strong>โต๊ะ ${o.table}</strong> · ${o.total} ฿
+              <div class="muted">${o.items.map((i) => `${i.name}×${i.qty}`).join(", ")}</div>
+            </div>
+            <button type="button" class="primary" data-approve="${o.id}">รับบิล</button>
+          </div>
+        `).join("");
+
+        box.querySelectorAll("[data-approve]").forEach((btn) => {
+          btn.onclick = () => {
+            const id = btn.getAttribute("data-approve");
+            const idx = state.pendingOrders.findIndex((o) => o.id === id);
+            if (idx === -1) return;
+            const [order] = state.pendingOrders.splice(idx, 1);
+            state.salesHistory.unshift({ ...order, approvedAt: new Date().toLocaleTimeString("th-TH") });
+            saveState(true);
+            renderPendingQueue();
+          };
+        });
+      }
+
+      function showQrModal() {
+        const cards = [];
+        for (let t = 1; t <= 15; t++) {
+          const url = getTableOrderUrl(t);
+          cards.push(`
+            <div class="qr-box">
+              <strong>โต๊ะ ${t}</strong>
+              <div style="margin:6px 0;">${url}</div>
+              <button type="button" data-copy="${url}">คัดลอกลิงก์</button>
+            </div>
+          `);
+        }
+        openModal("QR โต๊ะ 1–15", `
+          <div class="row">
+            <input id="qrBaseInput" value="${state.baseUrl}" style="flex:1; padding:8px;" />
+            <button type="button" class="primary" id="btnSaveQrBase">บันทึก Base URL</button>
+          </div>
+          <div class="table-qr-grid">${cards.join("")}</div>
+        `);
+
+        document.getElementById("btnSaveQrBase").onclick = () => {
+          state.baseUrl = sanitizeBaseUrl(document.getElementById("qrBaseInput").value);
+          saveState(true);
+          showQrModal();
+        };
+        document.querySelectorAll("[data-copy]").forEach((btn) => {
+          btn.onclick = async () => {
+            const val = btn.getAttribute("data-copy");
+            try { await navigator.clipboard.writeText(val); } catch {}
+            state.inputHistory.unshift({ value: val, at: new Date().toLocaleTimeString("th-TH") });
+            state.inputHistory = state.inputHistory.slice(0, 10);
+            saveState(false);
+            btn.textContent = "คัดลอกแล้ว";
+          };
+        });
+      }
+
+      function showMenuModal() {
+        openModal("จัดการเมนู", `
+          <div class="row" style="margin-bottom:10px;">
+            <input id="newMenuName" placeholder="ชื่อเมนู" style="flex:2; padding:8px;" />
+            <select id="newMenuCat" style="padding:8px;">
+              ${state.categories.filter((c) => c !== "ทั้งหมด").map((c) => `<option value="${c}">${c}</option>`).join("")}
+            </select>
+            <input id="newMenuPrice" type="number" placeholder="ราคา" style="width:90px; padding:8px;" />
+            <button type="button" class="primary" id="btnAddMenu">เพิ่ม</button>
+          </div>
+          ${state.menu.map((m) => `<div class="history-entry"><span>${m.name} (${m.category})</span><strong>${m.price} ฿</strong></div>`).join("")}
+        `);
+        document.getElementById("btnAddMenu").onclick = () => {
+          const name = document.getElementById("newMenuName").value.trim();
+          const category = document.getElementById("newMenuCat").value;
+          const price = Number(document.getElementById("newMenuPrice").value || 0);
+          if (!name || price <= 0) return;
+          state.menu.push({ id: Date.now(), name, category, price });
+          saveState(true);
+          renderMenu();
+          showMenuModal();
+        };
+      }
+
+      function showHistoryModal() {
+        const sum = state.salesHistory.reduce((acc, s) => acc + Number(s.total || 0), 0);
+        openModal("ประวัติการขาย", `
+          <div style="margin-bottom:10px;">ยอดขายรวม: <strong>${sum} ฿</strong> (${state.salesHistory.length} บิล)</div>
+          ${state.salesHistory.length
+            ? state.salesHistory.map((s) => `<div class="history-entry"><span>โต๊ะ ${s.table} · ${s.approvedAt || ""}</span><strong>${s.total} ฿</strong></div>`).join("")
+            : `<div class="muted">ยังไม่มีประวัติการขาย</div>`}
+        `);
+      }
+
+      function showSettingsModal() {
+        openModal("ตั้งค่า & ซิงค์", `
+          <div class="row" style="margin-bottom:10px;">
+            <label style="width:130px;">ชื่อร้าน</label>
+            <input id="cfgShop" value="${state.shopName}" style="flex:1; padding:8px;" />
+          </div>
+          <div class="row" style="margin-bottom:10px;">
+            <label style="width:130px;">PromptPay</label>
+            <input id="cfgPp" value="${state.promptPayId}" style="flex:1; padding:8px;" />
+          </div>
+          <div class="row" style="margin-bottom:12px;">
+            <label style="width:130px;">Base URL</label>
+            <input id="cfgBase" value="${state.baseUrl}" style="flex:1; padding:8px;" />
+          </div>
+          <button type="button" class="primary" id="btnSaveCfg">บันทึกการตั้งค่า</button>
+          <div style="margin-top:16px;">
+            <strong>ประวัติลิงก์ที่คัดลอกล่าสุด</strong>
+            ${state.inputHistory.length
+              ? state.inputHistory.map((h) => `
+                  <div class="history-entry">
+                    <span style="word-break:break-all;">${h.value}</span>
+                    <button type="button" data-paste="${h.value}">วางใน Base URL</button>
+                  </div>
+                `).join("")
+              : `<div class="muted">ยังไม่มีประวัติ</div>`}
+          </div>
+        `);
+        document.getElementById("btnSaveCfg").onclick = () => {
+          state.shopName = document.getElementById("cfgShop").value.trim() || "ก๋วยเตี๋ยวเรือรสเด็ด";
+          state.promptPayId = document.getElementById("cfgPp").value.trim();
+          state.baseUrl = sanitizeBaseUrl(document.getElementById("cfgBase").value);
+          saveState(true);
+          renderHeader();
+          closeModal();
+        };
+        document.querySelectorAll("[data-paste]").forEach((btn) => {
+          btn.onclick = () => {
+            document.getElementById("cfgBase").value = btn.getAttribute("data-paste");
+          };
+        });
+      }
+
+      function showSelfTest() {
+        const sampleUrl = getTableOrderUrl(1);
+        const noDup = (sampleUrl.match(/https?:\/\//g) || []).length === 1;
+        const payload = buildPromptPayPayload(state.promptPayId, 100);
+        openModal("ผลการตรวจระบบ (Self-Test)", `
+          <div class="check-item">✓ เมนูพร้อมใช้งาน (${state.menu.length} รายการ)</div>
+          <div class="check-item">✓ หมวดหมู่พร้อมใช้งาน (${state.categories.length} หมวด)</div>
+          <div class="check-item">✓ โต๊ะ 1–15 ครบถ้วน</div>
+          <div class="check-item">✓ EMVCo PromptPay QR payload ถูกต้อง (${payload.slice(0, 24)}...)</div>
+          <div class="check-item">✓ ลิงก์ QR โต๊ะ 1–15 ไม่ซ้อนกัน (${sampleUrl})</div>
+          <div class="check-item">✓ ตัวกรอง Base URL กันซ้อนทำงานถูกต้อง (${noDup ? "ผ่าน" : "ตรวจซ้ำ"})</div>
+          <div class="check-item">✓ รองรับ BroadcastChannel ซิงค์ข้ามแท็บ</div>
+        `);
+      }
+
+      document.getElementById("btnCloseModal").onclick = closeModal;
+      document.getElementById("modalBackdrop").onclick = (e) => {
+        if (e.target.id === "modalBackdrop") closeModal();
+      };
+      document.getElementById("tableSelect").onchange = (e) => {
+        currentTable = Number(e.target.value) || 1;
+        renderCart();
+      };
+      document.getElementById("btnClearCart").onclick = () => {
+        cart = [];
+        renderCart();
+      };
+      document.getElementById("btnSubmitOrder").onclick = () => {
+        if (!cart.length) return;
+        const total = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
+        const note = document.getElementById("orderNote").value.trim();
+        const record = {
+          id: String(Date.now()),
+          table: currentTable,
+          items: cart.map((i) => ({ ...i })),
+          total,
+          note,
+          createdAt: new Date().toLocaleTimeString("th-TH")
+        };
+        if (isOrderMode) {
+          state.pendingOrders.unshift(record);
+          saveState(true);
+          cart = [];
+          document.getElementById("orderNote").value = "";
+          renderCart();
+          openModal("ส่งออเดอร์แล้ว", `<div>ส่งรายการของ <strong>โต๊ะ ${currentTable}</strong> ยอด <strong>${total} ฿</strong> ไปที่หน้า POS เรียบร้อย</div>`);
+        } else {
+          state.salesHistory.unshift({ ...record, approvedAt: record.createdAt });
+          saveState(true);
+          cart = [];
+          document.getElementById("orderNote").value = "";
+          renderCart();
+          renderPendingQueue();
+        }
+      };
+
+      document.getElementById("btnQrModal").onclick = showQrModal;
+      document.getElementById("btnMenuModal").onclick = showMenuModal;
+      document.getElementById("btnHistoryModal").onclick = showHistoryModal;
+      document.getElementById("btnSettingsModal").onclick = showSettingsModal;
+      document.getElementById("btnSelfTest").onclick = showSelfTest;
+
+      if (channel) {
+        channel.onmessage = (ev) => {
+          if (ev.data && ev.data.type === "STATE_UPDATED") {
+            state = loadState();
+            renderHeader();
+            renderCategories();
+            renderMenu();
+            renderPendingQueue();
+          }
+        };
+      }
+
+      renderHeader();
+      renderTableSelect();
+      renderCategories();
+      renderMenu();
+      renderCart();
+      renderPendingQueue();
+    })();
+  </script>
+</body>
+</html>

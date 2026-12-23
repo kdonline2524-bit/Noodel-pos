@@ -856,6 +856,38 @@
         } catch {}
       }
 
+      async function pushOpenBillToCloud(bill) {
+        if (!state.firebaseUrl || !bill) return false;
+        const t = Number(bill.table);
+        const liteBill = {
+          ...bill,
+          table: t,
+          items: (bill.items || []).map((it) => ({
+            ...it,
+            image: it.image && it.image.startsWith("data:") ? "" : (it.image || "")
+          }))
+        };
+        try {
+          const res = await fetch(`${state.firebaseUrl}/openBills/table_${t}.json`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(liteBill)
+          });
+          return res.ok;
+        } catch {
+          return false;
+        }
+      }
+
+      async function removeOpenBillFromCloud(tableNo) {
+        if (!state.firebaseUrl) return;
+        const t = Number(tableNo);
+        try {
+          await fetch(`${state.firebaseUrl}/openBills/table_${t}.json`, { method: "DELETE" });
+          await fetch(`${state.firebaseUrl}/openBills/${t}.json`, { method: "DELETE" });
+        } catch {}
+      }
+
       async function pushKitchenToCloud(record) {
         if (!state.firebaseUrl) return;
         try {
@@ -899,6 +931,25 @@
             lastPendingIds = new Set(cloudList.map((o) => o.id));
             renderPendingQueue();
             if (hasNew) playAlertSound();
+          }
+
+          const bRes = await fetch(`${state.firebaseUrl}/openBills.json`);
+          if (bRes.ok) {
+            const bData = await bRes.json();
+            const byTable = new Map();
+            const rawList = Array.isArray(bData)
+              ? bData.filter(Boolean)
+              : (bData && typeof bData === "object" ? Object.values(bData).filter(Boolean) : []);
+            for (const bill of rawList) {
+              const t = Number(bill.table);
+              if (!t) continue;
+              const prev = byTable.get(t);
+              if (!prev || Number(bill.rounds || 1) >= Number(prev.rounds || 1)) {
+                byTable.set(t, { ...bill, table: t });
+              }
+            }
+            state.openBills = Array.from(byTable.values()).sort((a, b) => Number(a.table) - Number(b.table));
+            renderOpenBills();
           }
 
           const kRes = await fetch(`${state.firebaseUrl}/kitchenQueue.json`);
@@ -1723,7 +1774,7 @@
         };
       }
 
-      function closeOpenBill(billId, paymentMethod = "promptpay") {
+      async function closeOpenBill(billId, paymentMethod = "promptpay") {
         const idx = state.openBills.findIndex((b) => b.id === billId);
         if (idx === -1) return null;
         const [bill] = state.openBills.splice(idx, 1);
@@ -1735,6 +1786,7 @@
         state.salesHistory.unshift(done);
         saveState(true);
         renderOpenBills();
+        await removeOpenBillFromCloud(bill.table);
         return done;
       }
 
@@ -1773,15 +1825,15 @@
           btn.onclick = () => {
             const bill = state.openBills.find((b) => b.id === btn.dataset.billQr);
             if (!bill) return;
-            openPromptPayModal(bill, () => {
-              const done = closeOpenBill(bill.id, "promptpay");
+            openPromptPayModal(bill, async () => {
+              const done = await closeOpenBill(bill.id, "promptpay");
               if (done) openSlipModal("receipt", done);
             });
           };
         });
         box.querySelectorAll("[data-bill-close]").forEach((btn) => {
-          btn.onclick = () => {
-            const done = closeOpenBill(btn.dataset.billClose, "cash");
+          btn.onclick = async () => {
+            const done = await closeOpenBill(btn.dataset.billClose, "cash");
             if (done) openSlipModal("receipt", done);
           };
         });
@@ -1823,10 +1875,11 @@
           await removeOrderFromCloud(id);
 
           if (closeImmediately) {
-            const done = closeOpenBill(bill.id, paymentMethod);
+            const done = await closeOpenBill(bill.id, paymentMethod);
             renderPendingQueue();
             return done;
           }
+          await pushOpenBillToCloud(bill);
           saveState(true);
           renderPendingQueue();
           renderOpenBills();
@@ -2182,7 +2235,7 @@
       };
       document.getElementById("btnClearCart").onclick = () => { cart = []; document.getElementById("discountInput").value = "0"; renderCart(); };
 
-      document.getElementById("btnAddToOpenBill").onclick = () => {
+      document.getElementById("btnAddToOpenBill").onclick = async () => {
         if (!cart.length) return;
         const { discount, total } = getCartTotals();
         const note = document.getElementById("orderNote").value.trim();
@@ -2192,6 +2245,7 @@
         };
         const { bill, isAddon } = mergeIntoOpenBill(record);
         enqueueKitchenOrder({ ...record, id: bill.id }, isAddon);
+        await pushOpenBillToCloud(bill);
         saveState(true);
         cart = []; document.getElementById("orderNote").value = ""; document.getElementById("discountInput").value = "0";
         renderCart(); renderOpenBills();
@@ -2214,16 +2268,16 @@
           cart = []; document.getElementById("orderNote").value = ""; document.getElementById("discountInput").value = "0"; renderCart();
           openModal(synced ? "ส่งออเดอร์เข้าเครื่องร้านแล้ว" : "บันทึกออเดอร์ไว้ในเครื่องนี้", `<div>ส่งรายการของ <strong>โต๊ะ ${currentTable}</strong> ยอด <strong>${total} ฿</strong></div>`);
         } else {
-          const finalizePosOrder = () => {
+          const finalizePosOrder = async () => {
             const { bill, isAddon } = mergeIntoOpenBill(record);
             enqueueKitchenOrder({ ...record, id: bill.id }, isAddon);
-            const done = closeOpenBill(bill.id, paymentMethod);
+            const done = await closeOpenBill(bill.id, paymentMethod);
             cart = []; document.getElementById("orderNote").value = ""; document.getElementById("discountInput").value = "0";
             renderCart(); renderPendingQueue(); renderOpenBills();
             if (done) openSlipModal("receipt", done);
           };
           if (paymentMethod === "promptpay") openPromptPayModal(record, finalizePosOrder);
-          else finalizePosOrder();
+          else await finalizePosOrder();
         }
       };
 

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ระบบ POS ร้านก๋วยเตี๋ยว (Noodle POS - Banded Bitmap BT)</title>
+  <title>ระบบ POS ร้านก๋วยเตี๋ยว (Noodle POS - KDS + Banded Bitmap BT)</title>
   <style>
     :root {
       --bg: #f6f4f0;
@@ -226,7 +226,7 @@
     .modal {
       background: var(--surface);
       border-radius: 14px;
-      max-width: 780px;
+      max-width: 860px;
       width: 100%;
       max-height: 90vh;
       overflow: auto;
@@ -283,6 +283,19 @@
       padding: 10px;
       margin-bottom: 8px;
     }
+    .kds-card {
+      background: #fffaf5;
+      border: 1px solid #fdba74;
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+    .kds-item-line {
+      padding: 6px 0;
+      border-bottom: 1px dashed var(--border);
+      font-size: 14px;
+    }
+    .kds-item-line:last-child { border-bottom: 0; }
     .count-pill {
       display: inline-block;
       background: var(--danger);
@@ -292,6 +305,7 @@
       border-radius: 999px;
       margin-left: 4px;
     }
+    .count-pill.ok { background: var(--ok); }
     .option-group {
       border: 1px solid var(--border);
       border-radius: 10px;
@@ -370,6 +384,7 @@
       </div>
     </div>
     <div class="toolbar" id="posToolbar">
+      <button type="button" class="soft-accent" id="btnKitchenModal">รายการที่ต้องทำ <span id="kdsHeaderBadge" class="count-pill ok hidden">0</span></button>
       <button type="button" id="btnSoundToggle">เปิดเสียงเตือน</button>
       <button type="button" id="btnQrModal">QR โต๊ะ 1–15</button>
       <button type="button" id="btnMenuModal">จัดการเมนู/ตัวเลือก</button>
@@ -585,6 +600,7 @@
                 optionGroups: Array.isArray(m.optionGroups) ? m.optionGroups : []
               })) : cloneOptions(DEFAULT_MENU),
               pendingOrders: Array.isArray(parsed.pendingOrders) ? parsed.pendingOrders : [],
+              kitchenQueue: Array.isArray(parsed.kitchenQueue) ? parsed.kitchenQueue : [],
               salesHistory: Array.isArray(parsed.salesHistory) ? parsed.salesHistory : [],
               inputHistory: Array.isArray(parsed.inputHistory) ? parsed.inputHistory : []
             };
@@ -601,6 +617,7 @@
           categories: [...DEFAULT_CATEGORIES],
           menu: cloneOptions(DEFAULT_MENU),
           pendingOrders: [],
+          kitchenQueue: [],
           salesHistory: [],
           inputHistory: []
         };
@@ -616,6 +633,7 @@
       let audioCtx = null;
       let lastPendingIds = new Set(state.pendingOrders.map((o) => o.id));
       let pollTimer = null;
+      let kdsTab = "bills"; // "bills" | "summary"
 
       const channel = "BroadcastChannel" in window ? new BroadcastChannel(CHANNEL_NAME) : null;
 
@@ -728,6 +746,17 @@
         }
       }
 
+      function updateKdsBadge() {
+        const badge = document.getElementById("kdsHeaderBadge");
+        const count = (state.kitchenQueue || []).length;
+        if (!count) {
+          badge.classList.add("hidden");
+          return;
+        }
+        badge.textContent = String(count);
+        badge.classList.remove("hidden");
+      }
+
       async function pushOrderToCloud(record) {
         if (!state.firebaseUrl) return false;
         const liteRecord = {
@@ -752,25 +781,58 @@
         } catch {}
       }
 
+      async function pushKitchenToCloud(record) {
+        if (!state.firebaseUrl) return;
+        try {
+          const liteRecord = {
+            ...record,
+            items: (record.items || []).map((it) => ({
+              ...it,
+              image: it.image && it.image.startsWith("data:") ? "" : (it.image || "")
+            }))
+          };
+          await fetch(`${state.firebaseUrl}/kitchenQueue/${record.id}.json`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(liteRecord)
+          });
+        } catch {}
+      }
+
+      async function removeKitchenFromCloud(id) {
+        if (!state.firebaseUrl) return;
+        try {
+          await fetch(`${state.firebaseUrl}/kitchenQueue/${id}.json`, { method: "DELETE" });
+        } catch {}
+      }
+
       async function pollCloudOrders() {
         if (isOrderMode || !state.firebaseUrl) return;
         try {
           const res = await fetch(`${state.firebaseUrl}/pendingOrders.json`);
-          if (!res.ok) return;
-          const data = await res.json();
-          const cloudList = data ? Object.values(data).sort((a, b) => Number(b.id) - Number(a.id)) : [];
-          let hasNew = false;
-          for (const o of cloudList) {
-            if (!lastPendingIds.has(o.id)) {
-              hasNew = true;
-              break;
+          if (res.ok) {
+            const data = await res.json();
+            const cloudList = data ? Object.values(data).sort((a, b) => Number(b.id) - Number(a.id)) : [];
+            let hasNew = false;
+            for (const o of cloudList) {
+              if (!lastPendingIds.has(o.id)) {
+                hasNew = true;
+                break;
+              }
             }
+            state.pendingOrders = cloudList;
+            lastPendingIds = new Set(cloudList.map((o) => o.id));
+            renderPendingQueue();
+            if (hasNew) playAlertSound();
           }
-          state.pendingOrders = cloudList;
-          lastPendingIds = new Set(cloudList.map((o) => o.id));
+
+          const kRes = await fetch(`${state.firebaseUrl}/kitchenQueue.json`);
+          if (kRes.ok) {
+            const kData = await kRes.json();
+            state.kitchenQueue = kData ? Object.values(kData).sort((a, b) => Number(a.id) - Number(b.id)) : [];
+            updateKdsBadge();
+          }
           saveState(false);
-          renderPendingQueue();
-          if (hasNew) playAlertSound();
         } catch {}
       }
 
@@ -780,6 +842,22 @@
           pollCloudOrders();
           pollTimer = setInterval(pollCloudOrders, 3000);
         }
+      }
+
+      function enqueueKitchenOrder(record) {
+        const kId = `k_${record.id}_${Math.random().toString(36).slice(2, 6)}`;
+        const kRecord = {
+          id: kId,
+          orderId: record.id,
+          table: record.table,
+          orderType: record.orderType || "dinein",
+          items: (record.items || []).map((i) => ({ ...i })),
+          note: record.note || "",
+          createdAt: record.approvedAt || record.createdAt || new Date().toLocaleTimeString("th-TH")
+        };
+        state.kitchenQueue.push(kRecord);
+        updateKdsBadge();
+        pushKitchenToCloud(kRecord);
       }
 
       function forceResetBaseUrl() {
@@ -830,6 +908,7 @@
           queueWrap.classList.remove("hidden");
         }
         updateSyncBadge();
+        updateKdsBadge();
       }
 
       function renderTableSelect() {
@@ -1168,15 +1247,15 @@
 
         for (const it of (order.items || [])) {
           const lineTotal = Number(it.price || 0) * Number(it.qty || 0);
-          lines.push({ left: `${it.name} x${it.qty}`, right: `${lineTotal} ฿`, bold: true, size: 21 });
+          lines.push({ left: `${it.name} x${it.qty}`, right: docType === "kitchen" ? "" : `${lineTotal} ฿`, bold: true, size: 21 });
           const opts = (it.selectedOptions || []).map((o) => `${o.label}${o.priceDelta ? ` (+${o.priceDelta})` : ""}`).join(", ");
           if (opts) lines.push({ text: `  - ${opts}`, size: 17 });
           if (it.itemNote) lines.push({ text: `  * ${it.itemNote}`, size: 17 });
         }
         lines.push({ hr: true });
-        if (order.discount) lines.push({ left: "ส่วนลด", right: `-${order.discount} ฿`, size: 19 });
-        lines.push({ left: "ยอดสุทธิ", right: `${order.total} ฿`, bold: true, size: 24 });
         if (docType === "receipt") {
+          if (order.discount) lines.push({ left: "ส่วนลด", right: `-${order.discount} ฿`, size: 19 });
+          lines.push({ left: "ยอดสุทธิ", right: `${order.total} ฿`, bold: true, size: 24 });
           lines.push({ left: "วิธีชำระเงิน", right: order.paymentMethod === "cash" ? "เงินสด" : "QR PromptPay", size: 19 });
         }
         if (order.note) lines.push({ text: `หมายเหตุ: ${order.note}`, size: 18 });
@@ -1251,10 +1330,12 @@
           if (item.left != null) {
             const rightText = String(item.right || "");
             const rightW = ctx.measureText(rightText).width;
-            ctx.textAlign = "right";
-            ctx.fillText(rightText, width - pad, y);
+            if (rightText) {
+              ctx.textAlign = "right";
+              ctx.fillText(rightText, width - pad, y);
+            }
             ctx.textAlign = "left";
-            y = wrapCanvasText(ctx, item.left, pad, y, Math.max(60, contentWidth - rightW - 16), lh);
+            y = wrapCanvasText(ctx, item.left, pad, y, Math.max(60, contentWidth - (rightText ? rightW + 16 : 0)), lh);
           } else if (item.align === "center") {
             ctx.textAlign = "center";
             y = wrapCanvasText(ctx, item.text, width / 2, y, contentWidth, lh);
@@ -1371,7 +1452,7 @@
                   ${imgSrc ? `<img src="${escapeHtml(imgSrc)}" class="slip-item-img" onerror="this.style.display='none'" />` : ""}
                   <strong>${escapeHtml(it.name)}</strong> × ${it.qty}
                 </span>
-                <span>${Number(it.price || 0) * Number(it.qty || 0)} ฿</span>
+                ${docType === "kitchen" ? "" : `<span>${Number(it.price || 0) * Number(it.qty || 0)} ฿</span>`}
               </div>
               ${opts ? `<div class="muted" style="padding-left:${imgSrc ? "40px" : "8px"}; font-size:11px;">- ${escapeHtml(opts)}</div>` : ""}
               ${it.itemNote ? `<div class="muted" style="padding-left:${imgSrc ? "40px" : "8px"}; font-size:11px;">* ${escapeHtml(it.itemNote)}</div>` : ""}
@@ -1393,9 +1474,11 @@
             <hr class="slip-hr" />
             ${itemsHtml}
             <hr class="slip-hr" />
-            ${order.discount ? `<div class="slip-row"><span>ส่วนลด</span><span>-${order.discount} ฿</span></div>` : ""}
-            <div class="slip-row"><strong>ยอดสุทธิ</strong><strong>${order.total} ฿</strong></div>
-            ${docType === "receipt" ? `<div class="slip-row"><span>วิธีชำระเงิน</span><span>${payLabel}</span></div>` : ""}
+            ${docType === "receipt" ? `
+              ${order.discount ? `<div class="slip-row"><span>ส่วนลด</span><span>-${order.discount} ฿</span></div>` : ""}
+              <div class="slip-row"><strong>ยอดสุทธิ</strong><strong>${order.total} ฿</strong></div>
+              <div class="slip-row"><span>วิธีชำระเงิน</span><span>${payLabel}</span></div>
+            ` : ""}
             ${order.note ? `<div style="margin-top:4px;">หมายเหตุ: ${escapeHtml(order.note)}</div>` : ""}
             <hr class="slip-hr" />
             <div class="slip-center muted">${docType === "receipt" ? "ขอบคุณที่ใช้บริการครับ" : "เตรียมรายการตามบิล"}</div>
@@ -1432,6 +1515,102 @@
         document.getElementById("btnDoPrint").onclick = () => window.print();
         document.getElementById("btnPrintBtBitmap").onclick = () => printSlipBluetooth(docType, order, "bitmap");
         document.getElementById("btnPrintBtTis").onclick = () => printSlipBluetooth(docType, order, "tis620");
+      }
+
+      function showKitchenModal() {
+        const list = state.kitchenQueue || [];
+        const totalItems = list.reduce((sum, ord) => sum + (ord.items || []).reduce((s, i) => s + Number(i.qty || 0), 0), 0);
+
+        // รวมรายการอาหารทุกโต๊ะสำหรับคนลวก
+        const aggMap = new Map();
+        for (const ord of list) {
+          for (const it of (ord.items || [])) {
+            const optsText = (it.selectedOptions || []).map((o) => o.label).join(", ");
+            const key = `${it.name}|${optsText}|${it.itemNote || ""}`;
+            const cur = aggMap.get(key) || { name: it.name, optsText, itemNote: it.itemNote || "", qty: 0, tables: [] };
+            cur.qty += Number(it.qty || 0);
+            if (!cur.tables.includes(`โต๊ะ ${ord.table}`)) cur.tables.push(`โต๊ะ ${ord.table}`);
+            aggMap.set(key, cur);
+          }
+        }
+        const aggList = Array.from(aggMap.values());
+
+        const billsHtml = list.length
+          ? list.map((ord) => {
+              const typeLabel = ord.orderType === "takeaway" ? "กลับบ้าน" : ord.orderType === "delivery" ? "เดลิเวอรี่" : "ทานที่ร้าน";
+              return `
+                <div class="kds-card">
+                  <div class="row" style="justify-content:space-between; margin-bottom:6px;">
+                    <div>
+                      <strong style="font-size:16px;">โต๊ะ ${ord.table}</strong>
+                      <span class="chip">${typeLabel}</span>
+                      <span class="muted">· ${escapeHtml(ord.createdAt || "")}</span>
+                    </div>
+                    <div class="row">
+                      <button type="button" class="small" data-kds-print="${ord.id}">พิมพ์บิลครัว</button>
+                      <button type="button" class="small ok" data-kds-done="${ord.id}">เสร็จแล้ว</button>
+                    </div>
+                  </div>
+                  ${(ord.items || []).map((it) => {
+                    const opts = (it.selectedOptions || []).map((o) => o.label).join(", ");
+                    return `
+                      <div class="kds-item-line">
+                        <strong>${escapeHtml(it.name)} × ${it.qty}</strong>
+                        ${opts ? `<div class="muted">เส้น/ตัวเลือก: ${escapeHtml(opts)}</div>` : ""}
+                        ${it.itemNote ? `<div style="color:var(--accent); font-size:12px;">* ${escapeHtml(it.itemNote)}</div>` : ""}
+                      </div>
+                    `;
+                  }).join("")}
+                  ${ord.note ? `<div style="margin-top:6px; font-size:12px; color:#9a3412;">หมายเหตุบิล: ${escapeHtml(ord.note)}</div>` : ""}
+                </div>
+              `;
+            }).join("")
+          : `<div class="muted" style="text-align:center; padding:24px;">ไม่มีรายการที่ต้องทำในครัวตอนนี้</div>`;
+
+        const summaryHtml = aggList.length
+          ? aggList.map((a) => `
+              <div class="history-entry">
+                <div>
+                  <strong style="font-size:15px;">${escapeHtml(a.name)} × ${a.qty}</strong>
+                  ${a.optsText ? `<div class="muted">ตัวเลือก: ${escapeHtml(a.optsText)}</div>` : ""}
+                  ${a.itemNote ? `<div style="color:var(--accent); font-size:12px;">* ${escapeHtml(a.itemNote)}</div>` : ""}
+                </div>
+                <span class="chip">${escapeHtml(a.tables.join(", "))}</span>
+              </div>
+            `).join("")
+          : `<div class="muted" style="text-align:center; padding:24px;">ไม่มีรายการรวม</div>`;
+
+        openModal(`รายการที่ต้องทำ (KDS) · ${list.length} บิล / ${totalItems} ชิ้น`, `
+          <div class="row" style="justify-content:space-between; margin-bottom:12px;">
+            <div class="cats">
+              <button type="button" class="${kdsTab === "bills" ? "active" : ""}" id="btnKdsTabBills">แยกตามบิล/โต๊ะ (${list.length})</button>
+              <button type="button" class="${kdsTab === "summary" ? "active" : ""}" id="btnKdsTabSummary">รวมของที่ต้องทำ (${aggList.length})</button>
+            </div>
+            <button type="button" class="small" id="btnKdsRefresh">รีเฟรช</button>
+          </div>
+          ${kdsTab === "bills" ? billsHtml : summaryHtml}
+        `);
+
+        document.getElementById("btnKdsTabBills").onclick = () => { kdsTab = "bills"; showKitchenModal(); };
+        document.getElementById("btnKdsTabSummary").onclick = () => { kdsTab = "summary"; showKitchenModal(); };
+        document.getElementById("btnKdsRefresh").onclick = async () => { await pollCloudOrders(); showKitchenModal(); };
+
+        document.querySelectorAll("[data-kds-print]").forEach((btn) => {
+          btn.onclick = () => {
+            const ord = state.kitchenQueue.find((o) => o.id === btn.dataset.kdsPrint);
+            if (ord) openSlipModal("kitchen", ord);
+          };
+        });
+        document.querySelectorAll("[data-kds-done]").forEach((btn) => {
+          btn.onclick = async () => {
+            const id = btn.dataset.kdsDone;
+            state.kitchenQueue = state.kitchenQueue.filter((o) => o.id !== id);
+            saveState(true);
+            updateKdsBadge();
+            await removeKitchenFromCloud(id);
+            showKitchenModal();
+          };
+        });
       }
 
       function openPromptPayModal(order, onPaid) {
@@ -1492,6 +1671,7 @@
           lastPendingIds.delete(id);
           const doneRecord = { ...order, paymentMethod, approvedAt: new Date().toLocaleTimeString("th-TH") };
           state.salesHistory.unshift(doneRecord);
+          enqueueKitchenOrder(doneRecord);
           saveState(true);
           await removeOrderFromCloud(id);
           renderPendingQueue();
@@ -1815,6 +1995,7 @@
         openModal("ผลการตรวจระบบ (Self-Test)", `
           <div class="check-item">✓ เมนูพร้อมใช้งาน (${state.menu.length} รายการ)</div>
           <div class="check-item">✓ โต๊ะ 1–15 ครบถ้วน</div>
+          <div class="check-item">✓ คิวครัว (KDS): ${(state.kitchenQueue || []).length} บิลรอทำ</div>
           <div class="check-item">✓ EMVCo PromptPay QR (CRC16) ถูกต้อง (${escapeHtml(payload.slice(-8))})</div>
           <div class="check-item">✓ ลิงก์ QR โต๊ะ 1 ไม่ซ้อน (${noDup ? "ผ่าน" : "ตรวจซ้ำ"})</div>
           <div class="check-item">✓ โลโก้ร้าน: ${state.shopLogo ? "ตั้งค่าแล้ว" : "ยังไม่ได้ตั้งค่า"} · ขนาดสลิป: ${escapeHtml(state.slipSize)}</div>
@@ -1823,6 +2004,7 @@
       }
 
       document.getElementById("btnQuickSync").onclick = () => { pollCloudOrders(); updateSyncBadge(); };
+      document.getElementById("btnKitchenModal").onclick = showKitchenModal;
       document.getElementById("btnSoundToggle").onclick = () => {
         soundEnabled = !soundEnabled;
         document.getElementById("btnSoundToggle").textContent = soundEnabled ? "เสียงเตือน: เปิดอยู่" : "เปิดเสียงเตือน";
@@ -1867,7 +2049,9 @@
         } else {
           const finalizePosOrder = () => {
             const done = { ...record, approvedAt: record.createdAt };
-            state.salesHistory.unshift(done); saveState(true);
+            state.salesHistory.unshift(done);
+            enqueueKitchenOrder(done);
+            saveState(true);
             cart = []; document.getElementById("orderNote").value = ""; document.getElementById("discountInput").value = "0";
             renderCart(); renderPendingQueue(); openSlipModal("receipt", done);
           };

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ระบบ POS ร้านก๋วยเตี๋ยว (Noodle POS - Clean QR URLs)</title>
+  <title>ระบบ POS ร้านก๋วยเตี๋ยว (Noodle POS - Bitmap Bluetooth)</title>
   <style>
     :root {
       --bg: #f6f4f0;
@@ -570,7 +570,7 @@
               shopName: parsed.shopName || "ก๋วยเตี๋ยวเรือรสเด็ด",
               shopLogo: sanitizeImageUrl(parsed.shopLogo || ""),
               promptPayId: parsed.promptPayId || "0812345678",
-              slipSize: ["58", "80", "a4"].includes(parsed.slipSize) ? parsed.slipSize : "80",
+              slipSize: ["58", "80", "a4"].includes(parsed.slipSize) ? parsed.slipSize : "58",
               printMenuImages: Boolean(parsed.printMenuImages),
               baseUrl: sanitizeBaseUrl(parsed.baseUrl || DEFAULT_BASE_URL),
               firebaseUrl: sanitizeDbUrl(urlDb || parsed.firebaseUrl || ""),
@@ -594,7 +594,7 @@
           shopName: "ก๋วยเตี๋ยวเรือรสเด็ด",
           shopLogo: "",
           promptPayId: "0812345678",
-          slipSize: "80",
+          slipSize: "58",
           printMenuImages: false,
           baseUrl: DEFAULT_BASE_URL,
           firebaseUrl: sanitizeDbUrl(urlDb),
@@ -1041,7 +1041,7 @@
           box.innerHTML = `<div class="muted" style="text-align:center; padding:24px 0;">ยังไม่มีรายการในโต๊ะ ${currentTable}</div>`;
           const { subtotal, discount, total } = getCartTotals();
           document.getElementById("subtotalText").textContent = `${subtotal} ฿`;
-          document.getElementById("cartTotal").textContent = `${total - discount < 0 ? 0 : total} ฿`;
+          document.getElementById("cartTotal").textContent = `${Math.max(0, total - discount)} ฿`;
           return;
         }
 
@@ -1099,25 +1099,21 @@
       function buildPlainSlipText(docType, order) {
         const lines = [];
         lines.push(state.shopName || "Noodle POS");
-        lines.push(docType === "receipt" ? "RECEIPT / ใบเสร็จ" : "KITCHEN / บิลสั่งอาหาร");
-        lines.push(`Table ${order.table}  #${String(order.id || "").slice(-6)}`);
+        lines.push(docType === "receipt" ? "RECEIPT" : "KITCHEN");
+        lines.push(`Table ${order.table} #${String(order.id || "").slice(-6)}`);
         lines.push(order.approvedAt || order.createdAt || "");
         lines.push("--------------------------------");
         for (const it of (order.items || [])) {
           const lineTotal = Number(it.price || 0) * Number(it.qty || 0);
-          lines.push(`${it.name} x${it.qty}   ${lineTotal}B`);
-          const opts = (it.selectedOptions || [])
-            .map((o) => `${o.label}${o.priceDelta ? `(+${o.priceDelta})` : ""}`)
-            .join(", ");
+          lines.push(`${it.name} x${it.qty} ${lineTotal}B`);
+          const opts = (it.selectedOptions || []).map((o) => `${o.label}${o.priceDelta ? `(+${o.priceDelta})` : ""}`).join(", ");
           if (opts) lines.push(`  - ${opts}`);
           if (it.itemNote) lines.push(`  * ${it.itemNote}`);
         }
         lines.push("--------------------------------");
         if (order.discount) lines.push(`DISCOUNT: -${order.discount} THB`);
         lines.push(`TOTAL: ${order.total} THB`);
-        if (docType === "receipt") {
-          lines.push(`PAY: ${order.paymentMethod === "cash" ? "Cash" : "PromptPay"}`);
-        }
+        if (docType === "receipt") lines.push(`PAY: ${order.paymentMethod === "cash" ? "Cash" : "PromptPay"}`);
         if (order.note) lines.push(`Note: ${order.note}`);
         lines.push("--------------------------------");
         lines.push(docType === "receipt" ? "Thank you!" : "Prepare order");
@@ -1129,69 +1125,229 @@
         const out = [];
         for (let i = 0; i < str.length; i++) {
           const code = str.charCodeAt(i);
-          if (code < 0x80) {
-            out.push(code);
-          } else if (code >= 0x0e01 && code <= 0x0e5b) {
-            out.push(code - 0x0e01 + 0xa1);
-          } else {
-            out.push(0x3f);
-          }
+          if (code < 0x80) out.push(code);
+          else if (code >= 0x0e01 && code <= 0x0e5b) out.push(code - 0x0e01 + 0xa1);
+          else out.push(0x3f);
         }
         return new Uint8Array(out);
       }
 
-      async function printSlipBluetooth(docType, order) {
-        if (!navigator.bluetooth) {
-          alert("เบราว์เซอร์นี้ไม่รองรับ Web Bluetooth ให้ใช้ปุ่ม 'สั่งพิมพ์' หรือแอปของเครื่องพิมพ์แทนครับ");
-          return;
-        }
-        try {
-          const device = await navigator.bluetooth.requestDevice({
-            acceptAllDevices: true,
-            optionalServices: [
-              "000018f0-0000-1000-8000-00805f9b34fb",
-              "e7810a71-73ae-499d-8c15-faa9aef0c3f2",
-              "49535343-fe7d-4ae5-8fa9-9fafd205e455"
-            ]
-          });
-          const server = await device.gatt.connect();
-          const services = await server.getPrimaryServices();
-          let writeChar = null;
-          for (const svc of services) {
-            const chars = await svc.getCharacteristics();
-            writeChar = chars.find((c) => c.properties.writeWithoutResponse || c.properties.write);
-            if (writeChar) break;
+      function wrapCanvasText(ctx, text, x, y, maxWidth, lineHeight) {
+        const chars = Array.from(String(text || ""));
+        let line = "";
+        let curY = y;
+        for (const ch of chars) {
+          const test = line + ch;
+          if (ctx.measureText(test).width > maxWidth && line) {
+            ctx.fillText(line, x, curY);
+            line = ch;
+            curY += lineHeight;
+          } else {
+            line = test;
           }
-          if (!writeChar) throw new Error("ไม่พบช่องส่งข้อมูลของเครื่องพิมพ์");
+        }
+        if (line) {
+          ctx.fillText(line, x, curY);
+          curY += lineHeight;
+        }
+        return curY;
+      }
 
-          const initCmd = new Uint8Array([0x1b, 0x40]);
-          const cancelCn = new Uint8Array([0x1c, 0x2e]);
-          const cpThai = new Uint8Array([0x1b, 0x74, 0x1a]);
-          const textBytes = encodeThaiTis620(buildPlainSlipText(docType, order));
-          const feedCmd = new Uint8Array([0x1b, 0x64, 0x04]);
+      async function renderSlipBitmapCommand(docType, order) {
+        const width = state.slipSize === "80" ? 576 : 384;
+        const pad = 12;
+        const contentWidth = width - pad * 2;
+        const lines = [];
 
-          const sendChunked = async (bytes) => {
-            const chunkSize = 160;
-            for (let i = 0; i < bytes.length; i += chunkSize) {
-              const part = bytes.slice(i, i + chunkSize);
-              if (writeChar.properties.writeWithoutResponse) await writeChar.writeValueWithoutResponse(part);
-              else await writeChar.writeValue(part);
+        const typeLabel = order.orderType === "takeaway" ? "กลับบ้าน" : order.orderType === "delivery" ? "เดลิเวอรี่" : "ทานที่ร้าน";
+        lines.push({ text: state.shopName || "Noodle POS", align: "center", bold: true, size: 28 });
+        lines.push({ text: docType === "receipt" ? "ใบเสร็จรับเงิน / RECEIPT" : "บิลสั่งอาหาร / KITCHEN", align: "center", bold: false, size: 20 });
+        lines.push({ text: `โต๊ะ ${order.table} · ${typeLabel} · #${String(order.id || "").slice(-6)}`, align: "center", size: 18 });
+        lines.push({ text: order.approvedAt || order.createdAt || "", align: "center", size: 18 });
+        lines.push({ hr: true });
+
+        for (const it of (order.items || [])) {
+          const lineTotal = Number(it.price || 0) * Number(it.qty || 0);
+          lines.push({ left: `${it.name} x${it.qty}`, right: `${lineTotal} ฿`, bold: true, size: 22 });
+          const opts = (it.selectedOptions || []).map((o) => `${o.label}${o.priceDelta ? ` (+${o.priceDelta})` : ""}`).join(", ");
+          if (opts) lines.push({ text: `  - ${opts}`, size: 18 });
+          if (it.itemNote) lines.push({ text: `  * ${it.itemNote}`, size: 18 });
+        }
+        lines.push({ hr: true });
+        if (order.discount) lines.push({ left: "ส่วนลด", right: `-${order.discount} ฿`, size: 20 });
+        lines.push({ left: "ยอดสุทธิ", right: `${order.total} ฿`, bold: true, size: 26 });
+        if (docType === "receipt") {
+          lines.push({ left: "วิธีชำระเงิน", right: order.paymentMethod === "cash" ? "เงินสด" : "QR PromptPay", size: 20 });
+        }
+        if (order.note) lines.push({ text: `หมายเหตุ: ${order.note}`, size: 19 });
+        lines.push({ hr: true });
+        lines.push({ text: docType === "receipt" ? "ขอบคุณที่ใช้บริการครับ" : "เตรียมรายการตามบิล", align: "center", size: 20 });
+
+        const measureCanvas = document.createElement("canvas");
+        measureCanvas.width = width;
+        measureCanvas.height = 1600;
+        const mctx = measureCanvas.getContext("2d");
+
+        const estimateHeight = (fontSize) => fontSize + 10;
+        let totalH = pad * 2 + 24;
+        for (const item of lines) {
+          if (item.hr) { totalH += 22; continue; }
+          const fs = item.size || 20;
+          mctx.font = `${item.bold ? "700 " : "400 "}${fs}px system-ui, "Noto Sans Thai", sans-serif`;
+          if (item.left != null) {
+            const rightW = mctx.measureText(item.right || "").width + 12;
+            const leftLines = Math.max(1, Math.ceil(mctx.measureText(item.left).width / Math.max(60, contentWidth - rightW)));
+            totalH += leftLines * estimateHeight(fs);
+          } else {
+            const txtLines = Math.max(1, Math.ceil(mctx.measureText(item.text || "").width / contentWidth));
+            totalH += txtLines * estimateHeight(fs);
+          }
+        }
+
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = Math.max(240, totalH);
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = "#000000";
+        ctx.textBaseline = "top";
+
+        let y = pad;
+        if (state.shopLogo) {
+          try {
+            const logoImg = await new Promise((resolve, reject) => {
+              const im = new Image();
+              im.crossOrigin = "anonymous";
+              im.onload = () => resolve(im);
+              im.onerror = reject;
+              im.src = state.shopLogo;
+            });
+            const maxW = Math.min(220, contentWidth);
+            const ratio = Math.min(maxW / logoImg.width, 84 / logoImg.height);
+            const lw = Math.max(1, Math.round(logoImg.width * ratio));
+            const lh = Math.max(1, Math.round(logoImg.height * ratio));
+            ctx.drawImage(logoImg, Math.round((width - lw) / 2), y, lw, lh);
+            y += lh + 10;
+          } catch {}
+        }
+
+        for (const item of lines) {
+          if (item.hr) {
+            ctx.beginPath();
+            ctx.setLineDash([6, 6]);
+            ctx.moveTo(pad, y + 10);
+            ctx.lineTo(width - pad, y + 10);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            y += 22;
+            continue;
+          }
+          const fs = item.size || 20;
+          const lh = estimateHeight(fs);
+          ctx.font = `${item.bold ? "700 " : "400 "}${fs}px system-ui, "Noto Sans Thai", sans-serif`;
+          if (item.left != null) {
+            const rightText = String(item.right || "");
+            const rightW = ctx.measureText(rightText).width;
+            ctx.textAlign = "right";
+            ctx.fillText(rightText, width - pad, y);
+            ctx.textAlign = "left";
+            y = wrapCanvasText(ctx, item.left, pad, y, Math.max(60, contentWidth - rightW - 14), lh);
+          } else if (item.align === "center") {
+            ctx.textAlign = "center";
+            y = wrapCanvasText(ctx, item.text, width / 2, y, contentWidth, lh);
+            ctx.textAlign = "left";
+          } else {
+            ctx.textAlign = "left";
+            y = wrapCanvasText(ctx, item.text, pad, y, contentWidth, lh);
+          }
+        }
+
+        const finalH = Math.min(canvas.height, y + 20);
+        const imgData = ctx.getImageData(0, 0, width, finalH).data;
+        const bytesPerRow = Math.ceil(width / 8);
+        const raster = new Uint8Array(bytesPerRow * finalH);
+
+        for (let row = 0; row < finalH; row++) {
+          for (let col = 0; col < width; col++) {
+            const idx = (row * width + col) * 4;
+            const lum = 0.299 * imgData[idx] + 0.587 * imgData[idx + 1] + 0.114 * imgData[idx + 2];
+            if (lum < 175) {
+              raster[row * bytesPerRow + (col >> 3)] |= (0x80 >> (col & 7));
             }
-          };
+          }
+        }
 
-          await sendChunked(initCmd);
-          await sendChunked(cancelCn);
-          await sendChunked(cpThai);
-          await sendChunked(textBytes);
-          await sendChunked(feedCmd);
-          alert("ส่งข้อความสลิปไปที่เครื่องพิมพ์ Bluetooth แล้ว");
+        const xL = bytesPerRow & 0xff;
+        const xH = (bytesPerRow >> 8) & 0xff;
+        const yL = finalH & 0xff;
+        const yH = (finalH >> 8) & 0xff;
+
+        const header = new Uint8Array([0x1b, 0x40, 0x1d, 0x76, 0x30, 0x00, xL, xH, yL, yH]);
+        const footer = new Uint8Array([0x1b, 0x64, 0x04]);
+        const combined = new Uint8Array(header.length + raster.length + footer.length);
+        combined.set(header, 0);
+        combined.set(raster, header.length);
+        combined.set(footer, header.length + raster.length);
+        return combined;
+      }
+
+      async function connectBluetoothPrinter() {
+        if (!navigator.bluetooth) {
+          throw new Error("เบราว์เซอร์นี้ไม่รองรับ Web Bluetooth ให้ใช้ปุ่ม 'สั่งพิมพ์' หรือแอปของเครื่องพิมพ์แทนครับ");
+        }
+        const device = await navigator.bluetooth.requestDevice({
+          acceptAllDevices: true,
+          optionalServices: [
+            "000018f0-0000-1000-8000-00805f9b34fb",
+            "e7810a71-73ae-499d-8c15-faa9aef0c3f2",
+            "49535343-fe7d-4ae5-8fa9-9fafd205e455"
+          ]
+        });
+        const server = await device.gatt.connect();
+        const services = await server.getPrimaryServices();
+        let writeChar = null;
+        for (const svc of services) {
+          const chars = await svc.getCharacteristics();
+          writeChar = chars.find((c) => c.properties.writeWithoutResponse || c.properties.write);
+          if (writeChar) break;
+        }
+        if (!writeChar) throw new Error("ไม่พบช่องส่งข้อมูลของเครื่องพิมพ์");
+        return writeChar;
+      }
+
+      async function sendChunked(writeChar, bytes) {
+        const chunkSize = 140;
+        for (let i = 0; i < bytes.length; i += chunkSize) {
+          const part = bytes.slice(i, i + chunkSize);
+          if (writeChar.properties.writeWithoutResponse) await writeChar.writeValueWithoutResponse(part);
+          else await writeChar.writeValue(part);
+        }
+      }
+
+      async function printSlipBluetooth(docType, order, mode = "bitmap") {
+        try {
+          const writeChar = await connectBluetoothPrinter();
+          if (mode === "tis620") {
+            const initCmd = new Uint8Array([0x1b, 0x40, 0x1c, 0x2e, 0x1b, 0x74, 0x1a]);
+            const textBytes = encodeThaiTis620(buildPlainSlipText(docType, order));
+            const feedCmd = new Uint8Array([0x1b, 0x64, 0x04]);
+            await sendChunked(writeChar, initCmd);
+            await sendChunked(writeChar, textBytes);
+            await sendChunked(writeChar, feedCmd);
+            alert("ส่งข้อความสลิป (TIS-620) ไปที่เครื่องพิมพ์ Bluetooth แล้ว");
+            return;
+          }
+          const rasterCmd = await renderSlipBitmapCommand(docType, order);
+          await sendChunked(writeChar, rasterCmd);
+          alert("ส่งสลิปภาพขาว-ดำ (ภาษาไทยชัด) ไปที่เครื่องพิมพ์ Bluetooth แล้ว");
         } catch (err) {
           alert(`พิมพ์ Bluetooth ไม่สำเร็จ: ${err && err.message ? err.message : err}`);
         }
       }
 
       function buildSlipHtml(docType, order) {
-        const sizeClass = `size-${state.slipSize || "80"}`;
+        const sizeClass = `size-${state.slipSize || "58"}`;
         const showImgs = docType === "receipt" && state.printMenuImages;
         const itemsHtml = (order.items || []).map((it) => {
           const opts = (it.selectedOptions || []).map((o) => `${o.label}${o.priceDelta ? ` (+${o.priceDelta})` : ""}`).join(", ");
@@ -1240,7 +1396,8 @@
             </select>
             ${docType === "receipt" ? `<button type="button" id="btnToggleSlipImgs">${state.printMenuImages ? "ซ่อนรูปอาหาร" : "พิมพ์รูปอาหาร"}</button>` : ""}
             <button type="button" class="primary" id="btnDoPrint">สั่งพิมพ์</button>
-            <button type="button" id="btnPrintBluetooth">พิมพ์ Bluetooth</button>
+            <button type="button" class="ok" id="btnPrintBtBitmap">BT ภาพไทยชัด</button>
+            <button type="button" class="small" id="btnPrintBtTis">BT TIS-620</button>
           </div>
         `;
       }
@@ -1261,7 +1418,8 @@
           };
         }
         document.getElementById("btnDoPrint").onclick = () => window.print();
-        document.getElementById("btnPrintBluetooth").onclick = () => printSlipBluetooth(docType, order);
+        document.getElementById("btnPrintBtBitmap").onclick = () => printSlipBluetooth(docType, order, "bitmap");
+        document.getElementById("btnPrintBtTis").onclick = () => printSlipBluetooth(docType, order, "tis620");
       }
 
       function openPromptPayModal(order, onPaid) {

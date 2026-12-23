@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ระบบ POS ร้านก๋วยเตี๋ยว (Noodle POS - Split Bill + Merge + KDS + Bitmap BT)</title>
+  <title>ระบบ POS ร้านก๋วยเตี๋ยว (Noodle POS - Checkout Split + Merge + KDS + Bitmap BT)</title>
   <style>
     :root {
       --bg: #f6f4f0;
@@ -1818,194 +1818,245 @@
         return done;
       }
 
-      function openSplitBillModal(billId) {
+      function openCheckoutModal(billId, initialMode = "full", initialPayMethod = "cash") {
         const bill = state.openBills.find((b) => b.id === billId);
         if (!bill) return;
 
+        let mode = initialMode === "split" ? "split" : "full";
+        let payMethod = initialPayMethod === "promptpay" ? "promptpay" : "cash";
         const items = bill.items || [];
-        const rowsHtml = items.map((it, idx) => {
-          const maxQty = Math.max(1, Number(it.qty || 1));
-          const opts = (it.selectedOptions || []).map((o) => o.label).join(", ");
-          return `
-            <div class="split-row">
-              <label class="row" style="flex:1; cursor:pointer;">
-                <input type="checkbox" class="split-check" data-idx="${idx}" />
-                <div>
-                  <strong>${escapeHtml(it.name)}</strong>
-                  ${it.isAddon ? `<span class="tag-addon">สั่งเพิ่ม</span>` : ""}
-                  <span class="muted">(เหลือ ${maxQty} · ${Number(it.price || 0)} ฿/ชิ้น)</span>
-                  ${opts ? `<div class="muted" style="font-size:12px;">- ${escapeHtml(opts)}</div>` : ""}
-                  ${it.itemNote ? `<div class="muted" style="font-size:12px;">* ${escapeHtml(it.itemNote)}</div>` : ""}
-                </div>
-              </label>
-              <div class="row">
-                <span class="muted">จ่าย</span>
-                <input type="number" min="1" max="${maxQty}" value="${maxQty}" class="split-qty" data-idx="${idx}" style="width:64px; padding:5px; text-align:right;" />
-              </div>
+
+        const renderCheckout = () => {
+          const fullSummaryHtml = `
+            <div style="margin-bottom:10px;">
+              ${items.map((it) => {
+                const opts = (it.selectedOptions || []).map((o) => o.label).join(", ");
+                return `
+                  <div class="history-entry">
+                    <div>
+                      <strong>${escapeHtml(it.name)} × ${it.qty}</strong>
+                      ${it.isAddon ? `<span class="tag-addon">สั่งเพิ่ม</span>` : ""}
+                      ${opts ? `<div class="muted" style="font-size:12px;">- ${escapeHtml(opts)}</div>` : ""}
+                    </div>
+                    <strong>${Number(it.price || 0) * Number(it.qty || 0)} ฿</strong>
+                  </div>
+                `;
+              }).join("")}
+            </div>
+            <div class="summary-box">
+              <div class="slip-row"><span class="muted">ยอดรวมรายการ</span><strong>${bill.subtotal || bill.total} ฿</strong></div>
+              ${bill.discount ? `<div class="slip-row"><span class="muted">ส่วนลด</span><strong>-${bill.discount} ฿</strong></div>` : ""}
+              <div class="slip-row" style="font-size:17px;"><strong>ยอดสุทธิทั้งบิล</strong><strong class="price">${bill.total} ฿</strong></div>
             </div>
           `;
-        }).join("");
 
-        openModal(`แยกจ่ายบิล · โต๊ะ ${bill.table} (ยอดคงเหลือ ${bill.total} ฿)`, `
-          <div class="row" style="justify-content:space-between; margin-bottom:10px;">
-            <div class="row">
-              <button type="button" class="small" id="btnSplitSelectAll">เลือกทั้งหมด</button>
-              <button type="button" class="small" id="btnSplitClearAll">ล้างที่ติ๊ก</button>
+          const splitRowsHtml = items.map((it, idx) => {
+            const maxQty = Math.max(1, Number(it.qty || 1));
+            const opts = (it.selectedOptions || []).map((o) => o.label).join(", ");
+            return `
+              <div class="split-row">
+                <label class="row" style="flex:1; cursor:pointer;">
+                  <input type="checkbox" class="split-check" data-idx="${idx}" />
+                  <div>
+                    <strong>${escapeHtml(it.name)}</strong>
+                    ${it.isAddon ? `<span class="tag-addon">สั่งเพิ่ม</span>` : ""}
+                    <span class="muted">(เหลือ ${maxQty} · ${Number(it.price || 0)} ฿/ชิ้น)</span>
+                    ${opts ? `<div class="muted" style="font-size:12px;">- ${escapeHtml(opts)}</div>` : ""}
+                    ${it.itemNote ? `<div class="muted" style="font-size:12px;">* ${escapeHtml(it.itemNote)}</div>` : ""}
+                  </div>
+                </label>
+                <div class="row">
+                  <span class="muted">จ่าย</span>
+                  <input type="number" min="1" max="${maxQty}" value="${maxQty}" class="split-qty" data-idx="${idx}" style="width:64px; padding:5px; text-align:right;" />
+                </div>
+              </div>
+            `;
+          }).join("");
+
+          const splitSummaryHtml = `
+            <div class="row" style="justify-content:space-between; margin-bottom:10px;">
+              <div class="row">
+                <button type="button" class="small" id="btnSplitSelectAll">เลือกทั้งหมด</button>
+                <button type="button" class="small" id="btnSplitClearAll">ล้างที่ติ๊ก</button>
+              </div>
+              <div class="row">
+                <span class="muted">เทียบหารเท่า:</span>
+                <input id="splitPeople" type="number" min="2" value="2" style="width:60px; padding:4px 6px; text-align:right;" />
+                <span class="muted">คน → <strong id="splitPerHead">${Math.ceil((bill.total || 0) / 2)} ฿/คน</strong></span>
+              </div>
             </div>
-            <div class="row">
-              <span class="muted">เทียบหารเท่า:</span>
-              <input id="splitPeople" type="number" min="2" value="2" style="width:60px; padding:4px 6px; text-align:right;" />
-              <span class="muted">คน → <strong id="splitPerHead">${Math.ceil((bill.total || 0) / 2)} ฿/คน</strong></span>
+            <div style="max-height:300px; overflow:auto; margin-bottom:12px;">
+              ${splitRowsHtml || `<div class="muted">ไม่มีรายการในบิล</div>`}
             </div>
-          </div>
-
-          <div style="max-height:320px; overflow:auto; margin-bottom:12px;">
-            ${rowsHtml || `<div class="muted">ไม่มีรายการในบิล</div>`}
-          </div>
-
-          <div class="summary-box">
-            <div class="slip-row"><span class="muted">ยอดรายการที่ติ๊กแยกจ่าย</span><strong id="splitSubtotal">0 ฿</strong></div>
-            <div class="slip-row"><span class="muted">ส่วนลดตามสัดส่วน</span><strong id="splitDiscount">0 ฿</strong></div>
-            <div class="slip-row" style="font-size:17px;"><strong>ยอดที่ต้องจ่ายรอบนี้</strong><strong class="price" id="splitTotal">0 ฿</strong></div>
-          </div>
-
-          <div class="row" style="justify-content:space-between; margin-top:14px;">
-            <select id="splitPayMethod" style="padding:8px;">
-              <option value="cash">เงินสด</option>
-              <option value="promptpay">QR PromptPay</option>
-            </select>
-            <div class="row">
-              <button type="button" class="ok" id="btnConfirmSplitPay">ยืนยันแยกจ่าย &amp; พิมพ์ใบเสร็จ</button>
+            <div class="summary-box">
+              <div class="slip-row"><span class="muted">ยอดรายการที่ติ๊กแยกจ่าย</span><strong id="splitSubtotal">0 ฿</strong></div>
+              <div class="slip-row"><span class="muted">ส่วนลดตามสัดส่วน</span><strong id="splitDiscount">0 ฿</strong></div>
+              <div class="slip-row" style="font-size:17px;"><strong>ยอดที่ต้องจ่ายรอบนี้</strong><strong class="price" id="splitTotal">0 ฿</strong></div>
             </div>
-          </div>
-        `);
+          `;
 
-        const calcSplit = () => {
-          const billSub = Math.max(0, Number(bill.subtotal || items.reduce((s, i) => s + Number(i.price || 0) * Number(i.qty || 0), 0)));
-          const billDisc = Math.max(0, Number(bill.discount || 0));
-          let splitSub = 0;
+          openModal(`เช็กบิล · โต๊ะ ${bill.table} (คงเหลือ ${bill.total} ฿)`, `
+            <div class="cats" style="margin-bottom:12px;">
+              <button type="button" class="${mode === "full" ? "active" : ""}" id="btnModeFull">จ่ายเต็มบิล</button>
+              <button type="button" class="${mode === "split" ? "active" : ""}" id="btnModeSplit">แยกจ่าย (ติ๊กเลือกจาน)</button>
+            </div>
+            ${mode === "full" ? fullSummaryHtml : splitSummaryHtml}
+            <div class="row" style="justify-content:space-between; margin-top:14px;">
+              <select id="checkoutPayMethod" style="padding:8px;">
+                <option value="cash" ${payMethod === "cash" ? "selected" : ""}>เงินสด</option>
+                <option value="promptpay" ${payMethod === "promptpay" ? "selected" : ""}>QR PromptPay</option>
+              </select>
+              <button type="button" class="ok" id="btnConfirmCheckout">
+                ${mode === "full" ? "ยืนยันปิดบิล & พิมพ์ใบเสร็จ" : "ยืนยันแยกจ่าย & พิมพ์ใบเสร็จ"}
+              </button>
+            </div>
+          `);
 
-          document.querySelectorAll(".split-check").forEach((chk) => {
-            const idx = Number(chk.dataset.idx);
-            const qtyInp = document.querySelector(`.split-qty[data-idx="${idx}"]`);
-            const maxQty = Math.max(1, Number(items[idx]?.qty || 1));
-            let q = Math.max(1, Math.min(maxQty, Number(qtyInp?.value || maxQty)));
-            if (qtyInp && Number(qtyInp.value) !== q) qtyInp.value = String(q);
-            if (chk.checked) splitSub += Number(items[idx]?.price || 0) * q;
-          });
-
-          const splitDisc = billSub > 0 && splitSub > 0 ? Math.min(splitSub, Math.round((billDisc * splitSub) / billSub)) : 0;
-          const splitTotal = Math.max(0, splitSub - splitDisc);
-
-          document.getElementById("splitSubtotal").textContent = `${splitSub} ฿`;
-          document.getElementById("splitDiscount").textContent = `${splitDisc} ฿`;
-          document.getElementById("splitTotal").textContent = `${splitTotal} ฿`;
-
-          const people = Math.max(2, Number(document.getElementById("splitPeople").value || 2));
-          document.getElementById("splitPerHead").textContent = `${Math.ceil((bill.total || 0) / people)} ฿/คน`;
-          return { splitSub, splitDisc, splitTotal };
-        };
-
-        document.querySelectorAll(".split-check, .split-qty").forEach((el) => {
-          el.addEventListener("change", calcSplit);
-          el.addEventListener("input", calcSplit);
-        });
-        document.getElementById("splitPeople").addEventListener("input", calcSplit);
-
-        document.getElementById("btnSplitSelectAll").onclick = () => {
-          document.querySelectorAll(".split-check").forEach((c) => { c.checked = true; });
-          calcSplit();
-        };
-        document.getElementById("btnSplitClearAll").onclick = () => {
-          document.querySelectorAll(".split-check").forEach((c) => { c.checked = false; });
-          calcSplit();
-        };
-
-        const executeSplit = async (paymentMethod) => {
-          const pickedItems = [];
-          document.querySelectorAll(".split-check").forEach((chk) => {
-            if (!chk.checked) return;
-            const idx = Number(chk.dataset.idx);
-            const src = items[idx];
-            if (!src) return;
-            const qtyInp = document.querySelector(`.split-qty[data-idx="${idx}"]`);
-            const maxQty = Math.max(1, Number(src.qty || 1));
-            const payQty = Math.max(1, Math.min(maxQty, Number(qtyInp?.value || maxQty)));
-            pickedItems.push({ ...src, qty: payQty });
-          });
-
-          if (!pickedItems.length) {
-            alert("กรุณาติ๊กเลือกอย่างน้อย 1 รายการที่จะแยกจ่าย");
-            return;
-          }
-
-          const { splitDisc, splitTotal } = calcSplit();
-          const splitReceipt = {
-            id: `${Date.now()}_split`,
-            table: bill.table,
-            orderType: bill.orderType || "dinein",
-            items: pickedItems,
-            subtotal: pickedItems.reduce((s, i) => s + Number(i.price || 0) * Number(i.qty || 0), 0),
-            discount: splitDisc,
-            total: splitTotal,
-            note: bill.note || "",
-            paymentMethod,
-            splitLabel: "แยกจ่าย",
-            approvedAt: new Date().toLocaleTimeString("th-TH")
+          document.getElementById("btnModeFull").onclick = () => {
+            payMethod = document.getElementById("checkoutPayMethod")?.value || payMethod;
+            mode = "full";
+            renderCheckout();
+          };
+          document.getElementById("btnModeSplit").onclick = () => {
+            payMethod = document.getElementById("checkoutPayMethod")?.value || payMethod;
+            mode = "split";
+            renderCheckout();
           };
 
-          // หักรายการที่จ่ายแล้วออกจากบิลเปิดโต๊ะ
-          const remainItems = [];
-          for (let idx = 0; idx < items.length; idx++) {
-            const src = { ...items[idx] };
-            const chk = document.querySelector(`.split-check[data-idx="${idx}"]`);
-            if (chk && chk.checked) {
+          const calcSplit = () => {
+            const billSub = Math.max(0, Number(bill.subtotal || items.reduce((s, i) => s + Number(i.price || 0) * Number(i.qty || 0), 0)));
+            const billDisc = Math.max(0, Number(bill.discount || 0));
+            let splitSub = 0;
+
+            document.querySelectorAll(".split-check").forEach((chk) => {
+              const idx = Number(chk.dataset.idx);
+              const qtyInp = document.querySelector(`.split-qty[data-idx="${idx}"]`);
+              const maxQty = Math.max(1, Number(items[idx]?.qty || 1));
+              let q = Math.max(1, Math.min(maxQty, Number(qtyInp?.value || maxQty)));
+              if (qtyInp && Number(qtyInp.value) !== q) qtyInp.value = String(q);
+              if (chk.checked) splitSub += Number(items[idx]?.price || 0) * q;
+            });
+
+            const splitDisc = billSub > 0 && splitSub > 0 ? Math.min(splitSub, Math.round((billDisc * splitSub) / billSub)) : 0;
+            const splitTotal = Math.max(0, splitSub - splitDisc);
+
+            const subEl = document.getElementById("splitSubtotal");
+            const discEl = document.getElementById("splitDiscount");
+            const totEl = document.getElementById("splitTotal");
+            const headEl = document.getElementById("splitPerHead");
+            if (subEl) subEl.textContent = `${splitSub} ฿`;
+            if (discEl) discEl.textContent = `${splitDisc} ฿`;
+            if (totEl) totEl.textContent = `${splitTotal} ฿`;
+            if (headEl) {
+              const people = Math.max(2, Number(document.getElementById("splitPeople")?.value || 2));
+              headEl.textContent = `${Math.ceil((bill.total || 0) / people)} ฿/คน`;
+            }
+            return { splitSub, splitDisc, splitTotal };
+          };
+
+          if (mode === "split") {
+            document.querySelectorAll(".split-check, .split-qty").forEach((el) => {
+              el.addEventListener("change", calcSplit);
+              el.addEventListener("input", calcSplit);
+            });
+            document.getElementById("splitPeople")?.addEventListener("input", calcSplit);
+            document.getElementById("btnSplitSelectAll").onclick = () => {
+              document.querySelectorAll(".split-check").forEach((c) => { c.checked = true; });
+              calcSplit();
+            };
+            document.getElementById("btnSplitClearAll").onclick = () => {
+              document.querySelectorAll(".split-check").forEach((c) => { c.checked = false; });
+              calcSplit();
+            };
+            calcSplit();
+          }
+
+          document.getElementById("btnConfirmCheckout").onclick = async () => {
+            const method = document.getElementById("checkoutPayMethod").value || "cash";
+
+            if (mode === "full") {
+              const finishFull = async () => {
+                const done = await closeOpenBill(bill.id, method);
+                if (done) openSlipModal("receipt", done);
+              };
+              if (method === "promptpay") openPromptPayModal(bill, finishFull);
+              else await finishFull();
+              return;
+            }
+
+            const pickedItems = [];
+            document.querySelectorAll(".split-check").forEach((chk) => {
+              if (!chk.checked) return;
+              const idx = Number(chk.dataset.idx);
+              const src = items[idx];
+              if (!src) return;
               const qtyInp = document.querySelector(`.split-qty[data-idx="${idx}"]`);
               const maxQty = Math.max(1, Number(src.qty || 1));
               const payQty = Math.max(1, Math.min(maxQty, Number(qtyInp?.value || maxQty)));
-              const leftQty = maxQty - payQty;
-              if (leftQty > 0) remainItems.push({ ...src, qty: leftQty });
-            } else {
-              remainItems.push(src);
-            }
-          }
-
-          state.salesHistory.unshift(splitReceipt);
-
-          if (remainItems.length === 0) {
-            state.openBills = state.openBills.filter((b) => b.id !== bill.id);
-            await removeOpenBillFromCloud(bill.table);
-          } else {
-            bill.items = remainItems;
-            bill.subtotal = remainItems.reduce((s, i) => s + Number(i.price || 0) * Number(i.qty || 0), 0);
-            bill.discount = Math.max(0, Number(bill.discount || 0) - splitDisc);
-            bill.total = Math.max(0, bill.subtotal - bill.discount);
-            bill.updatedAt = new Date().toLocaleTimeString("th-TH");
-            await pushOpenBillToCloud(bill);
-          }
-
-          saveState(true);
-          renderOpenBills();
-          openSlipModal("receipt", splitReceipt);
-        };
-
-        document.getElementById("btnConfirmSplitPay").onclick = async () => {
-          const method = document.getElementById("splitPayMethod").value || "cash";
-          const { splitTotal } = calcSplit();
-          if (splitTotal <= 0) {
-            alert("กรุณาติ๊กเลือกอย่างน้อย 1 รายการที่จะแยกจ่าย");
-            return;
-          }
-          if (method === "promptpay") {
-            openPromptPayModal({ table: bill.table, total: splitTotal }, async () => {
-              await executeSplit("promptpay");
+              pickedItems.push({ ...src, qty: payQty });
             });
-          } else {
-            await executeSplit("cash");
-          }
+
+            if (!pickedItems.length) {
+              alert("กรุณาติ๊กเลือกอย่างน้อย 1 รายการที่จะแยกจ่าย");
+              return;
+            }
+
+            const { splitDisc, splitTotal } = calcSplit();
+            const finishSplit = async () => {
+              const splitReceipt = {
+                id: `${Date.now()}_split`,
+                table: bill.table,
+                orderType: bill.orderType || "dinein",
+                items: pickedItems,
+                subtotal: pickedItems.reduce((s, i) => s + Number(i.price || 0) * Number(i.qty || 0), 0),
+                discount: splitDisc,
+                total: splitTotal,
+                note: bill.note || "",
+                paymentMethod: method,
+                splitLabel: "แยกจ่าย",
+                approvedAt: new Date().toLocaleTimeString("th-TH")
+              };
+
+              const remainItems = [];
+              for (let idx = 0; idx < items.length; idx++) {
+                const src = { ...items[idx] };
+                const chk = document.querySelector(`.split-check[data-idx="${idx}"]`);
+                if (chk && chk.checked) {
+                  const qtyInp = document.querySelector(`.split-qty[data-idx="${idx}"]`);
+                  const maxQty = Math.max(1, Number(src.qty || 1));
+                  const payQty = Math.max(1, Math.min(maxQty, Number(qtyInp?.value || maxQty)));
+                  const leftQty = maxQty - payQty;
+                  if (leftQty > 0) remainItems.push({ ...src, qty: leftQty });
+                } else {
+                  remainItems.push(src);
+                }
+              }
+
+              state.salesHistory.unshift(splitReceipt);
+
+              if (remainItems.length === 0) {
+                state.openBills = state.openBills.filter((b) => b.id !== bill.id);
+                await removeOpenBillFromCloud(bill.table);
+              } else {
+                bill.items = remainItems;
+                bill.subtotal = remainItems.reduce((s, i) => s + Number(i.price || 0) * Number(i.qty || 0), 0);
+                bill.discount = Math.max(0, Number(bill.discount || 0) - splitDisc);
+                bill.total = Math.max(0, bill.subtotal - bill.discount);
+                bill.updatedAt = new Date().toLocaleTimeString("th-TH");
+                await pushOpenBillToCloud(bill);
+              }
+
+              saveState(true);
+              renderOpenBills();
+              openSlipModal("receipt", splitReceipt);
+            };
+
+            if (method === "promptpay") openPromptPayModal({ table: bill.table, total: splitTotal }, finishSplit);
+            else await finishSplit();
+          };
         };
 
-        calcSplit();
+        renderCheckout();
       }
 
       function renderOpenBills() {
@@ -2025,9 +2076,8 @@
               <strong>โต๊ะ ${b.table} · ${b.total} ฿ <span class="muted">(${b.rounds || 1} รอบ)</span></strong>
               <div class="row">
                 <button type="button" class="small" data-bill-slip="${b.id}">บิลรวม</button>
-                <button type="button" class="small soft-accent" data-bill-split="${b.id}">แยกจ่าย</button>
                 <button type="button" class="small" data-bill-qr="${b.id}">QR จ่าย</button>
-                <button type="button" class="small ok" data-bill-close="${b.id}">เช็กบิล</button>
+                <button type="button" class="small ok" data-bill-checkout="${b.id}">เช็กบิล</button>
               </div>
             </div>
             <div class="muted" style="margin-top:4px;">${(b.items || []).map((i) => `${escapeHtml(i.name)}×${i.qty}${i.isAddon ? "(เพิ่ม)" : ""}`).join(", ")}</div>
@@ -2040,9 +2090,6 @@
             if (bill) openSlipModal("kitchen", bill);
           };
         });
-        box.querySelectorAll("[data-bill-split]").forEach((btn) => {
-          btn.onclick = () => openSplitBillModal(btn.dataset.billSplit);
-        });
         box.querySelectorAll("[data-bill-qr]").forEach((btn) => {
           btn.onclick = () => {
             const bill = state.openBills.find((b) => b.id === btn.dataset.billQr);
@@ -2053,11 +2100,8 @@
             });
           };
         });
-        box.querySelectorAll("[data-bill-close]").forEach((btn) => {
-          btn.onclick = async () => {
-            const done = await closeOpenBill(btn.dataset.billClose, "cash");
-            if (done) openSlipModal("receipt", done);
-          };
+        box.querySelectorAll("[data-bill-checkout]").forEach((btn) => {
+          btn.onclick = () => openCheckoutModal(btn.dataset.billCheckout, "full", "cash");
         });
       }
 
@@ -2419,7 +2463,7 @@
         openModal("ผลการตรวจระบบ (Self-Test)", `
           <div class="check-item">✓ เมนูพร้อมใช้งาน (${state.menu.length} รายการ)</div>
           <div class="check-item">✓ โต๊ะ 1–15 ครบถ้วน</div>
-          <div class="check-item">✓ บิลเปิดโต๊ะ (รวมบิล + แยกจ่าย): ${(state.openBills || []).length} โต๊ะ</div>
+          <div class="check-item">✓ บิลเปิดโต๊ะ (เช็กบิล + แยกจ่ายในตัว): ${(state.openBills || []).length} โต๊ะ</div>
           <div class="check-item">✓ คิวครัว (KDS): ${(state.kitchenQueue || []).length} บิลรอทำ</div>
           <div class="check-item">✓ EMVCo PromptPay QR (CRC16) ถูกต้อง (${escapeHtml(payload.slice(-8))})</div>
           <div class="check-item">✓ ลิงก์ QR โต๊ะ 1 ไม่ซ้อน (${noDup ? "ผ่าน" : "ตรวจซ้ำ"})</div>

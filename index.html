@@ -1320,42 +1320,6 @@
         });
       }
 
-      function buildPlainSlipText(docType, order) {
-        const lines = [];
-        lines.push(state.shopName || "Noodle POS");
-        lines.push(docType === "receipt" ? "RECEIPT" : "KITCHEN");
-        lines.push(`Table ${order.table} #${String(order.id || "").slice(-6)}`);
-        lines.push(order.approvedAt || order.createdAt || "");
-        lines.push("--------------------------------");
-        for (const it of (order.items || [])) {
-          const lineTotal = Number(it.price || 0) * Number(it.qty || 0);
-          lines.push(`${it.name} x${it.qty} ${lineTotal}B`);
-          const opts = (it.selectedOptions || []).map((o) => `${o.label}${o.priceDelta ? `(+${o.priceDelta})` : ""}`).join(", ");
-          if (opts) lines.push(`  - ${opts}`);
-          if (it.itemNote) lines.push(`  * ${it.itemNote}`);
-        }
-        lines.push("--------------------------------");
-        if (order.discount) lines.push(`DISCOUNT: -${order.discount} THB`);
-        lines.push(`TOTAL: ${order.total} THB`);
-        if (docType === "receipt") lines.push(`PAY: ${order.paymentMethod === "cash" ? "Cash" : "PromptPay"}`);
-        if (order.note) lines.push(`Note: ${order.note}`);
-        lines.push("--------------------------------");
-        lines.push(docType === "receipt" ? "Thank you!" : "Prepare order");
-        lines.push("\n\n\n");
-        return lines.join("\n");
-      }
-
-      function encodeThaiTis620(str) {
-        const out = [];
-        for (let i = 0; i < str.length; i++) {
-          const code = str.charCodeAt(i);
-          if (code < 0x80) out.push(code);
-          else if (code >= 0x0e01 && code <= 0x0e5b) out.push(code - 0x0e01 + 0xa1);
-          else out.push(0x3f);
-        }
-        return new Uint8Array(out);
-      }
-
       function wrapCanvasText(ctx, text, x, y, maxWidth, lineHeight) {
         const chars = Array.from(String(text || ""));
         let line = "";
@@ -1435,13 +1399,13 @@
 
         const measureCanvas = document.createElement("canvas");
         measureCanvas.width = width;
-        measureCanvas.height = 4000;
+        measureCanvas.height = 4200;
         const mctx = measureCanvas.getContext("2d");
 
         const lineH = (fs) => Math.round(fs * 1.58);
         const priceColW = docType === "kitchen" ? 0 : (state.slipSize === "80" ? 132 : 104);
 
-        let totalH = pad * 2 + 120;
+        let totalH = pad * 2 + 140;
         for (const b of blocks) {
           if (b.kind === "hr") { totalH += 36; continue; }
           const fs = b.size || 22;
@@ -1544,14 +1508,15 @@
           }
         }
 
-        const finalH = Math.min(canvas.height, y + 44);
+        const finalH = Math.min(canvas.height, y + 48);
         const imgData = ctx.getImageData(0, 0, width, finalH).data;
         const bytesPerRow = Math.ceil(width / 8);
-        const bandHeight = 140;
+        const bandHeight = 120;
         const bands = [];
 
         for (let startRow = 0; startRow < finalH; startRow += bandHeight) {
           const h = Math.min(bandHeight, finalH - startRow);
+          if (h <= 0) continue;
           const raster = new Uint8Array(bytesPerRow * h);
           for (let r = 0; r < h; r++) {
             const row = startRow + r;
@@ -1567,7 +1532,7 @@
           const xH = (bytesPerRow >> 8) & 0xff;
           const yL = h & 0xff;
           const yH = (h >> 8) & 0xff;
-          const cmd = new Uint8Array(10 + raster.length);
+          const cmd = new Uint8Array(8 + raster.length);
           cmd.set([0x1d, 0x76, 0x30, 0x00, xL, xH, yL, yH], 0);
           cmd.set(raster, 8);
           bands.push(cmd);
@@ -1599,8 +1564,8 @@
         return writeChar;
       }
 
-      async function sendChunked(writeChar, bytes, delayMs = 25) {
-        const chunkSize = 128;
+      async function sendChunked(writeChar, bytes, delayMs = 35) {
+        const chunkSize = 96;
         for (let i = 0; i < bytes.length; i += chunkSize) {
           const part = bytes.slice(i, i + chunkSize);
           if (writeChar.properties.writeWithoutResponse) await writeChar.writeValueWithoutResponse(part);
@@ -1609,29 +1574,19 @@
         }
       }
 
-      async function printSlipBluetooth(docType, order, mode = "bitmap") {
+      async function printSlipBluetooth(docType, order) {
         try {
           const writeChar = await connectBluetoothPrinter();
-          await sendChunked(writeChar, new Uint8Array([0x1b, 0x40]), 30);
-
-          if (mode === "tis620") {
-            const initCmd = new Uint8Array([0x1c, 0x2e, 0x1b, 0x74, 0x1a]);
-            const textBytes = encodeThaiTis620(buildPlainSlipText(docType, order));
-            const feedCmd = new Uint8Array([0x1b, 0x64, 0x06]);
-            await sendChunked(writeChar, initCmd, 20);
-            await sendChunked(writeChar, textBytes, 20);
-            await sendChunked(writeChar, feedCmd, 20);
-            alert("ส่งข้อความสลิป (TIS-620) ไปที่เครื่องพิมพ์ Bluetooth แล้ว");
-            return;
-          }
+          await sendChunked(writeChar, new Uint8Array([0x1b, 0x40]), 50);
+          await new Promise((r) => setTimeout(r, 80));
 
           const bands = await renderSlipBitmapBands(docType, order);
           for (const band of bands) {
-            await sendChunked(writeChar, band, 25);
-            await new Promise((r) => setTimeout(r, 80));
+            await sendChunked(writeChar, band, 35);
+            await new Promise((r) => setTimeout(r, 110));
           }
-          await sendChunked(writeChar, new Uint8Array([0x1b, 0x64, 0x06, 0x0a, 0x0a]), 30);
-          alert("ส่งสลิปภาพขาว-ดำ (จัดคอลัมน์ใหม่) ไปที่เครื่องพิมพ์ Bluetooth แล้ว");
+          await sendChunked(writeChar, new Uint8Array([0x1b, 0x64, 0x05, 0x0a]), 50);
+          alert("ส่งสลิปภาพขาว-ดำไปที่เครื่องพิมพ์ Bluetooth แล้ว");
         } catch (err) {
           alert(`พิมพ์ Bluetooth ไม่สำเร็จ: ${err && err.message ? err.message : err}`);
         }
@@ -1691,7 +1646,6 @@
             ${docType === "receipt" ? `<button type="button" id="btnToggleSlipImgs">${state.printMenuImages ? "ซ่อนรูปอาหาร" : "พิมพ์รูปอาหาร"}</button>` : ""}
             <button type="button" class="primary" id="btnDoPrint">สั่งพิมพ์</button>
             <button type="button" class="ok" id="btnPrintBtBitmap">BT ภาพไทยชัด</button>
-            <button type="button" class="small" id="btnPrintBtTis">BT TIS-620</button>
           </div>
         `;
       }
@@ -1712,8 +1666,7 @@
           };
         }
         document.getElementById("btnDoPrint").onclick = () => window.print();
-        document.getElementById("btnPrintBtBitmap").onclick = () => printSlipBluetooth(docType, order, "bitmap");
-        document.getElementById("btnPrintBtTis").onclick = () => printSlipBluetooth(docType, order, "tis620");
+        document.getElementById("btnPrintBtBitmap").onclick = () => printSlipBluetooth(docType, order);
       }
 
       function showKitchenModal() {

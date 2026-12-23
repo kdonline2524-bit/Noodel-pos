@@ -349,7 +349,7 @@
       border-radius: 8px;
       padding: 14px;
       font-size: 15px;
-      line-height: 1.65;
+      line-height: 1.7;
     }
     .slip.size-58 { width: 58mm; font-size: 14px; padding: 10px; }
     .slip.size-80 { width: 80mm; font-size: 16px; padding: 14px; }
@@ -363,7 +363,7 @@
       filter: grayscale(100%) contrast(1.25);
     }
     .slip-center { text-align: center; }
-    .slip-hr { border: 0; border-top: 1px dashed #999; margin: 10px 0; }
+    .slip-hr { border: 0; border-top: 1px dashed #999; margin: 12px 0; }
     .slip-row { display: flex; justify-content: space-between; gap: 8px; }
     .slip-item-img {
       width: 34px;
@@ -1377,61 +1377,94 @@
         return curY;
       }
 
+      function splitTextToLines(ctx, text, maxWidth) {
+        const chars = Array.from(String(text || ""));
+        const out = [];
+        let line = "";
+        for (const ch of chars) {
+          const test = line + ch;
+          if (ctx.measureText(test).width > maxWidth && line) {
+            out.push(line);
+            line = ch;
+          } else {
+            line = test;
+          }
+        }
+        if (line) out.push(line);
+        return out.length ? out : [""];
+      }
+
       async function renderSlipBitmapBands(docType, order) {
         const width = state.slipSize === "80" ? 576 : 384;
         const pad = 20;
         const contentWidth = width - pad * 2;
-        const lines = [];
+        const blocks = [];
 
         const typeLabel = order.orderType === "takeaway" ? "กลับบ้าน" : order.orderType === "delivery" ? "เดลิเวอรี่" : "ทานที่ร้าน";
-        lines.push({ text: state.shopName || "Noodle POS", align: "center", bold: true, size: 32 });
-        lines.push({ text: docType === "receipt" ? "ใบเสร็จรับเงิน / RECEIPT" : "บิลสั่งอาหาร / KITCHEN", align: "center", bold: true, size: 24 });
-        lines.push({ text: `โต๊ะ ${order.table} · ${typeLabel} · #${String(order.id || "").slice(-6)}`, align: "center", size: 22 });
-        lines.push({ text: order.approvedAt || order.createdAt || "", align: "center", size: 21 });
-        lines.push({ hr: true });
+        blocks.push({ kind: "center", text: state.shopName || "Noodle POS", bold: true, size: 30 });
+        blocks.push({ kind: "center", text: docType === "receipt" ? "ใบเสร็จรับเงิน" : "บิลสั่งอาหาร", bold: true, size: 23 });
+        blocks.push({ kind: "center", text: `โต๊ะ ${order.table} · ${typeLabel}`, size: 21 });
+        blocks.push({ kind: "center", text: `#${String(order.id || "").slice(-6)} · ${order.approvedAt || order.createdAt || ""}`, size: 19 });
+        blocks.push({ kind: "hr" });
 
         for (const it of (order.items || [])) {
           const lineTotal = Number(it.price || 0) * Number(it.qty || 0);
-          const tag = it.isAddon ? " [สั่งเพิ่ม]" : "";
-          lines.push({ left: `${it.name}${tag} x${it.qty}`, right: docType === "kitchen" ? "" : `${lineTotal} ฿`, bold: true, size: 26 });
+          const nameText = `${it.name} × ${it.qty}`;
+          const rightText = docType === "kitchen" ? "" : `${lineTotal} ฿`;
+          blocks.push({
+            kind: "item",
+            name: nameText,
+            addon: it.isAddon ? "สั่งเพิ่ม" : "",
+            right: rightText,
+            size: 24
+          });
           const opts = (it.selectedOptions || []).map((o) => `${o.label}${o.priceDelta ? ` (+${o.priceDelta})` : ""}`).join(", ");
-          if (opts) lines.push({ text: `  - ${opts}`, size: 21 });
-          if (it.itemNote) lines.push({ text: `  * ${it.itemNote}`, size: 21 });
+          if (opts) blocks.push({ kind: "text", text: `  - ${opts}`, size: 19 });
+          if (it.itemNote) blocks.push({ kind: "text", text: `  * ${it.itemNote}`, size: 19 });
         }
-        lines.push({ hr: true });
+
+        blocks.push({ kind: "hr" });
         if (docType === "receipt") {
-          if (order.discount) lines.push({ left: "ส่วนลด", right: `-${order.discount} ฿`, size: 24 });
-          lines.push({ left: "ยอดสุทธิ", right: `${order.total} ฿`, bold: true, size: 30 });
-          lines.push({ left: "วิธีชำระเงิน", right: order.paymentMethod === "cash" ? "เงินสด" : "QR PromptPay", size: 24 });
+          if (order.discount) blocks.push({ kind: "row", left: "ส่วนลด", right: `-${order.discount} ฿`, size: 22 });
+          blocks.push({ kind: "row", left: "ยอดสุทธิ", right: `${order.total} ฿`, bold: true, size: 28 });
+          blocks.push({ kind: "row", left: "ชำระเงิน", right: order.paymentMethod === "cash" ? "เงินสด" : "QR PromptPay", size: 22 });
         }
-        if (order.note) lines.push({ text: `หมายเหตุ: ${order.note}`, size: 22 });
-        lines.push({ hr: true });
-        lines.push({ text: docType === "receipt" ? "ขอบคุณที่ใช้บริการครับ" : "เตรียมรายการตามบิล", align: "center", size: 24 });
+        if (order.note) blocks.push({ kind: "text", text: `หมายเหตุ: ${order.note}`, size: 20 });
+        blocks.push({ kind: "hr" });
+        blocks.push({ kind: "center", text: docType === "receipt" ? "ขอบคุณที่ใช้บริการครับ" : "เตรียมรายการตามบิล", size: 22 });
 
         const measureCanvas = document.createElement("canvas");
         measureCanvas.width = width;
-        measureCanvas.height = 3200;
+        measureCanvas.height = 4000;
         const mctx = measureCanvas.getContext("2d");
 
-        const estimateHeight = (fontSize) => Math.round(fontSize * 1.48);
-        let totalH = pad * 2 + 80;
-        for (const item of lines) {
-          if (item.hr) { totalH += 34; continue; }
-          const fs = item.size || 24;
-          mctx.font = `${item.bold ? "700 " : "400 "}${fs}px system-ui, "Noto Sans Thai", sans-serif`;
-          if (item.left != null) {
-            const rightW = mctx.measureText(item.right || "").width + 20;
-            const leftLines = Math.max(1, Math.ceil(mctx.measureText(item.left).width / Math.max(70, contentWidth - rightW)));
-            totalH += leftLines * estimateHeight(fs);
+        const lineH = (fs) => Math.round(fs * 1.58);
+        const priceColW = docType === "kitchen" ? 0 : (state.slipSize === "80" ? 132 : 104);
+
+        let totalH = pad * 2 + 120;
+        for (const b of blocks) {
+          if (b.kind === "hr") { totalH += 36; continue; }
+          const fs = b.size || 22;
+          mctx.font = `${b.bold ? "700 " : "400 "}${fs}px system-ui, "Noto Sans Thai", sans-serif`;
+          if (b.kind === "item") {
+            const leftMax = Math.max(80, contentWidth - priceColW - 12);
+            const nameLines = splitTextToLines(mctx, b.name, leftMax);
+            totalH += nameLines.length * lineH(fs);
+            if (b.addon) totalH += lineH(18) + 4;
+            totalH += 8;
+          } else if (b.kind === "row") {
+            const leftMax = Math.max(80, contentWidth - priceColW - 12);
+            const leftLines = splitTextToLines(mctx, b.left, leftMax);
+            totalH += leftLines.length * lineH(fs) + 6;
           } else {
-            const txtLines = Math.max(1, Math.ceil(mctx.measureText(item.text || "").width / contentWidth));
-            totalH += txtLines * estimateHeight(fs);
+            const txtLines = splitTextToLines(mctx, b.text, contentWidth);
+            totalH += txtLines.length * lineH(fs) + 4;
           }
         }
 
         const canvas = document.createElement("canvas");
         canvas.width = width;
-        canvas.height = Math.max(320, totalH);
+        canvas.height = Math.max(360, totalH);
         const ctx = canvas.getContext("2d");
         ctx.fillStyle = "#ffffff";
         ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -1440,7 +1473,7 @@
         ctx.lineWidth = 2;
         ctx.textBaseline = "top";
 
-        let y = pad;
+        let y = pad + 8;
         if (state.shopLogo) {
           try {
             const logoImg = await new Promise((resolve, reject) => {
@@ -1455,45 +1488,63 @@
             const lw = Math.max(1, Math.round(logoImg.width * ratio));
             const lh = Math.max(1, Math.round(logoImg.height * ratio));
             ctx.drawImage(logoImg, Math.round((width - lw) / 2), y, lw, lh);
-            y += lh + 14;
+            y += lh + 16;
           } catch {}
         }
 
-        for (const item of lines) {
-          if (item.hr) {
-            y += 6;
+        for (const b of blocks) {
+          if (b.kind === "hr") {
+            y += 8;
             ctx.beginPath();
             ctx.setLineDash([6, 6]);
-            ctx.moveTo(pad, y + 10);
-            ctx.lineTo(width - pad, y + 10);
+            ctx.moveTo(pad, y + 8);
+            ctx.lineTo(width - pad, y + 8);
             ctx.stroke();
             ctx.setLineDash([]);
             y += 28;
             continue;
           }
-          const fs = item.size || 24;
-          const lh = estimateHeight(fs);
-          ctx.font = `${item.bold ? "700 " : "400 "}${fs}px system-ui, "Noto Sans Thai", sans-serif`;
-          if (item.left != null) {
-            const rightText = String(item.right || "");
-            const rightW = ctx.measureText(rightText).width;
-            if (rightText) {
+          const fs = b.size || 22;
+          const lh = lineH(fs);
+          if (b.kind === "center") {
+            ctx.font = `${b.bold ? "700 " : "400 "}${fs}px system-ui, "Noto Sans Thai", sans-serif`;
+            ctx.textAlign = "center";
+            y = wrapCanvasText(ctx, b.text, width / 2, y, contentWidth, lh);
+            y += 4;
+          } else if (b.kind === "item") {
+            ctx.font = `700 ${fs}px system-ui, "Noto Sans Thai", sans-serif`;
+            if (b.right) {
               ctx.textAlign = "right";
-              ctx.fillText(rightText, width - pad, y);
+              ctx.fillText(b.right, width - pad, y);
             }
             ctx.textAlign = "left";
-            y = wrapCanvasText(ctx, item.left, pad, y, Math.max(70, contentWidth - (rightText ? rightW + 20 : 0)), lh);
-          } else if (item.align === "center") {
-            ctx.textAlign = "center";
-            y = wrapCanvasText(ctx, item.text, width / 2, y, contentWidth, lh);
+            const leftMax = Math.max(80, contentWidth - priceColW - 12);
+            y = wrapCanvasText(ctx, b.name, pad, y, leftMax, lh);
+            if (b.addon) {
+              ctx.font = `700 18px system-ui, "Noto Sans Thai", sans-serif`;
+              ctx.fillText(`[${b.addon}]`, pad + 8, y);
+              y += lineH(18) + 2;
+            }
+            y += 6;
+          } else if (b.kind === "row") {
+            ctx.font = `${b.bold ? "700 " : "400 "}${fs}px system-ui, "Noto Sans Thai", sans-serif`;
+            if (b.right) {
+              ctx.textAlign = "right";
+              ctx.fillText(b.right, width - pad, y);
+            }
             ctx.textAlign = "left";
+            const leftMax = Math.max(80, contentWidth - priceColW - 12);
+            y = wrapCanvasText(ctx, b.left, pad, y, leftMax, lh);
+            y += 4;
           } else {
+            ctx.font = `400 ${fs}px system-ui, "Noto Sans Thai", sans-serif`;
             ctx.textAlign = "left";
-            y = wrapCanvasText(ctx, item.text, pad, y, contentWidth, lh);
+            y = wrapCanvasText(ctx, b.text, pad, y, contentWidth, lh);
+            y += 2;
           }
         }
 
-        const finalH = Math.min(canvas.height, y + 36);
+        const finalH = Math.min(canvas.height, y + 44);
         const imgData = ctx.getImageData(0, 0, width, finalH).data;
         const bytesPerRow = Math.ceil(width / 8);
         const bandHeight = 140;
@@ -1580,7 +1631,7 @@
             await new Promise((r) => setTimeout(r, 80));
           }
           await sendChunked(writeChar, new Uint8Array([0x1b, 0x64, 0x06, 0x0a, 0x0a]), 30);
-          alert("ส่งสลิปภาพขาว-ดำ (ตัวใหญ่ชัด) ไปที่เครื่องพิมพ์ Bluetooth แล้ว");
+          alert("ส่งสลิปภาพขาว-ดำ (จัดคอลัมน์ใหม่) ไปที่เครื่องพิมพ์ Bluetooth แล้ว");
         } catch (err) {
           alert(`พิมพ์ Bluetooth ไม่สำเร็จ: ${err && err.message ? err.message : err}`);
         }
@@ -1593,7 +1644,7 @@
           const opts = (it.selectedOptions || []).map((o) => `${o.label}${o.priceDelta ? ` (+${o.priceDelta})` : ""}`).join(", ");
           const imgSrc = showImgs ? findMenuImage(it) : "";
           return `
-            <div style="margin-bottom:8px;">
+            <div style="margin-bottom:10px;">
               <div class="slip-row">
                 <span>
                   ${imgSrc ? `<img src="${escapeHtml(imgSrc)}" class="slip-item-img" onerror="this.style.display='none'" />` : ""}

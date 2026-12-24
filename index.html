@@ -472,7 +472,7 @@
 
       <div id="paymentRow" style="margin-top:10px;">
         <select id="paymentMethod" style="width:100%; padding:8px;">
-          <option value="promptpay">ชำระเงิน / สร้าง QR PromptPay</option>
+          <option value="promptpay">ชำระเงิน / สร้าง QR (PromptPay / ธนาคาร)</option>
           <option value="cash">ชำระเงินสด</option>
         </select>
       </div>
@@ -592,7 +592,8 @@
 
       function createDefaultState(keepFirebaseUrl = "") {
         return {
-          shopName: "ก๋วยเตี๋ยวเรือรสเด็ด", shopLogo: "", promptPayId: "0812345678", slipSize: "58",
+          shopName: "ก๋วยเตี๋ยวเรือรสเด็ด", shopLogo: "", promptPayId: "0812345678",
+          qrMode: "promptpay", qrImage: "", slipSize: "58",
           baseUrl: DEFAULT_BASE_URL, firebaseUrl: sanitizeDbUrl(keepFirebaseUrl || urlDb),
           categories: [...DEFAULT_CATEGORIES], optionTemplates: cloneOptions(DEFAULT_OPTION_TEMPLATES),
           menu: cloneOptions(DEFAULT_MENU), openBills: [], pendingOrders: [], kitchenQueue: [],
@@ -607,7 +608,10 @@
             const p = JSON.parse(raw);
             return {
               shopName: p.shopName || "ก๋วยเตี๋ยวเรือรสเด็ด", shopLogo: sanitizeImageUrl(p.shopLogo || ""),
-              promptPayId: p.promptPayId || "0812345678", slipSize: ["58", "80", "a4"].includes(p.slipSize) ? p.slipSize : "58",
+              promptPayId: p.promptPayId || "0812345678",
+              qrMode: p.qrMode === "image" ? "image" : "promptpay",
+              qrImage: sanitizeImageUrl(p.qrImage || ""),
+              slipSize: ["58", "80", "a4"].includes(p.slipSize) ? p.slipSize : "58",
               baseUrl: sanitizeBaseUrl(p.baseUrl || DEFAULT_BASE_URL), firebaseUrl: sanitizeDbUrl(urlDb || p.firebaseUrl || ""),
               categories: Array.isArray(p.categories) && p.categories.length ? p.categories : [...DEFAULT_CATEGORIES],
               optionTemplates: Array.isArray(p.optionTemplates) ? p.optionTemplates : cloneOptions(DEFAULT_OPTION_TEMPLATES),
@@ -633,7 +637,7 @@
       const channel = "BroadcastChannel" in window ? new BroadcastChannel(CHANNEL_NAME) : null;
 
       function pausePolling() { if (pollTimer) { clearInterval(pollTimer); pollTimer = null; } }
-      function compressImageDataUrl(src, maxSize = 240, quality = 0.65) {
+      function compressImageDataUrl(src, maxSize = 240, quality = 0.65, maxBytes = 32000) {
         return new Promise((resolve) => {
           const clean = sanitizeImageUrl(src);
           if (!clean) return resolve("");
@@ -645,7 +649,7 @@
             canvas.width = Math.max(1, Math.round(img.width * scale)); canvas.height = Math.max(1, Math.round(img.height * scale));
             canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
             const out = canvas.toDataURL("image/jpeg", quality);
-            resolve(out.length <= 32000 ? out : "");
+            resolve(out.length <= maxBytes ? out : "");
           };
           img.onerror = () => resolve(""); img.src = clean;
         });
@@ -693,16 +697,23 @@
       function speakAmountThai(amount, tableNo = null) { speakThaiText(tableNo ? `โต๊ะ ${tableNo} ยอดชำระ ${Number(amount || 0)} บาทครับ` : `ยอดชำระ ${Number(amount || 0)} บาทครับ`); }
       function speakPaymentConfirmed(amount, tableNo = null) { speakThaiText(tableNo ? `โต๊ะ ${tableNo} ชำระเงินสำเร็จ ${Number(amount || 0)} บาทครับ` : `ชำระเงินสำเร็จ ${Number(amount || 0)} บาทครับ`); }
 
-      function showPromptPayQrModal({ tableNo, amount, title = "QR PromptPay", onDone = null, showPrint = true }) {
+      function showPromptPayQrModal({ tableNo, amount, title = "QR ชำระเงิน", onDone = null, showPrint = true }) {
+        const useBankImage = state.qrMode === "image" && Boolean(state.qrImage);
         const pp = (state.promptPayId || "0812345678").trim();
-        const payload = buildPromptPayPayload(pp, amount);
-        const qrUrl = getQrImageUrl(payload, 240);
+        const qrUrl = useBankImage ? state.qrImage : getQrImageUrl(buildPromptPayPayload(pp, amount), 240);
+        const subtitle = useBankImage
+          ? `<div class="muted">โหมด: <strong>QR บัญชีธนาคาร</strong></div>`
+          : `<div class="muted">พร้อมเพย์: <strong>${escapeHtml(pp)}</strong></div>`;
+        const hint = useBankImage
+          ? "สแกน QR บัญชีธนาคารที่ตั้งค่าไว้ และตรวจสอบยอดโอน"
+          : "สแกน QR ด้วยแอปธนาคารเพื่อชำระเงิน";
+
         openModal(`${title} · โต๊ะ ${tableNo}`, `
           <div class="slip-center">
-            <div class="muted">พร้อมเพย์: <strong>${escapeHtml(pp)}</strong></div>
+            ${subtitle}
             <div class="price" style="font-size:24px; margin:8px 0;">ยอดชำระ ${Number(amount || 0)} ฿</div>
-            <img src="${qrUrl}" alt="QR PromptPay" width="230" height="230" style="border-radius:14px; border:1px solid var(--border); background:#fff; padding:6px;" />
-            <div class="muted" style="margin-top:8px;">สแกน QR ด้วยแอปธนาคารเพื่อชำระเงิน</div>
+            <img src="${escapeHtml(qrUrl)}" alt="QR ชำระเงิน" width="230" height="230" style="border-radius:14px; border:1px solid var(--border); background:#fff; padding:6px; object-fit:contain;" />
+            <div class="muted" style="margin-top:8px;">${hint}</div>
             <div class="row no-print" style="justify-content:center; margin-top:14px;">
               <button type="button" id="btnQrSpeak">🔊 ฟังยอดเงิน</button>
               ${showPrint ? `<button type="button" id="btnQrPrint">พิมพ์ใบเสร็จ</button>` : ""}
@@ -768,6 +779,8 @@
         const catalog = {
           shopName: state.shopName || "ก๋วยเตี๋ยวเรือรสเด็ด", shopLogo: await compressImageDataUrl(state.shopLogo || "", 180, 0.62),
           promptPayId: state.promptPayId || "0812345678",
+          qrMode: state.qrMode === "image" ? "image" : "promptpay",
+          qrImage: await compressImageDataUrl(state.qrImage || "", 420, 0.78, 140000),
           categories: state.categories || [...DEFAULT_CATEGORIES], optionTemplates: cloneOptions(state.optionTemplates || []),
           menu: menuWithCloudImg, updatedAt: Date.now()
         };
@@ -782,6 +795,8 @@
           if (data.shopName) state.shopName = data.shopName;
           if (data.shopLogo) state.shopLogo = sanitizeImageUrl(data.shopLogo) || state.shopLogo;
           if (data.promptPayId) state.promptPayId = data.promptPayId;
+          if (data.qrMode === "image" || data.qrMode === "promptpay") state.qrMode = data.qrMode;
+          if (data.qrImage) state.qrImage = sanitizeImageUrl(data.qrImage) || state.qrImage;
           if (Array.isArray(data.categories) && data.categories.length) state.categories = data.categories;
           if (Array.isArray(data.optionTemplates)) state.optionTemplates = data.optionTemplates;
           const localImgMap = new Map((state.menu || []).map((m) => [m.id, m.image]));
@@ -902,12 +917,65 @@
         });
       }
 
+      function printPendingOrderSlip(order) {
+        if (!order) return;
+        const items = order.items || [];
+        const subtotal = items.reduce((s, i) => s + Number(i.price || 0) * Number(i.qty || 0), 0);
+        const discount = Number(order.discount || 0);
+        const total = Math.max(0, Number(order.total ?? (subtotal - discount)));
+        openModal(`บิลเตรียมทำ (QR) · โต๊ะ ${escapeHtml(order.table)}`, `
+          <div class="slip">
+            <div class="slip-center">
+              <strong>${escapeHtml(state.shopName)}</strong>
+              <div class="muted">คิวรอรับจาก QR · โต๊ะ ${escapeHtml(order.table)} · ${escapeHtml(order.createdAt || new Date().toLocaleTimeString("th-TH"))}</div>
+            </div>
+            <hr class="slip-hr" />
+            ${items.map((c) => {
+              const opts = (c.selectedOptions || []).map((o) => o.label).join(", ");
+              return `
+                <div style="margin-bottom:6px;">
+                  <div class="slip-row"><span>${escapeHtml(c.name)} × ${Number(c.qty || 1)}</span><strong>${Number(c.price || 0) * Number(c.qty || 1)} ฿</strong></div>
+                  ${opts ? `<div class="muted" style="font-size:12px;">${escapeHtml(opts)}</div>` : ""}
+                  ${c.itemNote ? `<div class="muted" style="font-size:12px;">* ${escapeHtml(c.itemNote)}</div>` : ""}
+                </div>
+              `;
+            }).join("") || `<div class="muted">ไม่มีรายการ</div>`}
+            ${order.note ? `<hr class="slip-hr" /><div class="muted">หมายเหตุ: ${escapeHtml(order.note)}</div>` : ""}
+            <hr class="slip-hr" />
+            <div class="slip-row"><strong>ยอดรวม</strong><strong>${total} ฿</strong></div>
+          </div>
+          <div class="row no-print" style="justify-content:center; margin-top:12px;">
+            <button type="button" class="primary" onclick="window.print()">พิมพ์</button>
+          </div>
+        `);
+      }
+
       function buildPendingQueueHtml() {
         if (!state.pendingOrders.length) return `<div class="muted">ไม่มีออเดอร์ค้าง</div>`;
-        return state.pendingOrders.map((o) => `<div class="pending-card"><div class="row" style="justify-content:space-between;"><strong>โต๊ะ ${escapeHtml(o.table)} · ${Number(o.total || 0)} ฿</strong><button type="button" class="small ok" data-merge="${escapeHtml(o.id)}">รับเข้าบิลโต๊ะ</button></div><div class="muted" style="margin-top:4px;">${(o.items || []).map((i) => `${escapeHtml(i.name)}×${i.qty}${(i.selectedOptions || []).length ? ` (${i.selectedOptions.map((x) => x.label).join("/")})` : ""}`).join(", ")}</div></div>`).join("");
+        return state.pendingOrders.map((o) => `
+          <div class="pending-card">
+            <div class="row" style="justify-content:space-between;">
+              <strong>โต๊ะ ${escapeHtml(o.table)} · ${Number(o.total || 0)} ฿</strong>
+              <div class="row">
+                <button type="button" class="small" data-print-pending="${escapeHtml(o.id)}">พิมพ์บิล</button>
+                <button type="button" class="small ok" data-merge="${escapeHtml(o.id)}">รับเข้าบิลโต๊ะ</button>
+              </div>
+            </div>
+            <div class="muted" style="margin-top:4px;">
+              ${(o.items || []).map((i) => `${escapeHtml(i.name)}×${i.qty}${(i.selectedOptions || []).length ? ` (${i.selectedOptions.map((x) => x.label).join("/")})` : ""}`).join(", ")}
+            </div>
+          </div>
+        `).join("");
       }
 
       function bindPendingMergeButtons(container, onAfterMerge = null) {
+        container.querySelectorAll("[data-print-pending]").forEach((btn) => {
+          btn.onclick = () => {
+            const id = btn.dataset.printPending;
+            const order = (state.pendingOrders || []).find((o) => String(o.id) === String(id));
+            if (order) printPendingOrderSlip(order);
+          };
+        });
         container.querySelectorAll("[data-merge]").forEach((btn) => {
           btn.onclick = async () => {
             const id = btn.dataset.merge;
@@ -1225,7 +1293,7 @@
         countEl.textContent = String(state.openBills.length); countEl.classList.remove("hidden");
         box.innerHTML = state.openBills.map((b) => `<div class="open-bill-card"><div class="row" style="justify-content:space-between;"><strong>โต๊ะ ${b.table} · ${b.total} ฿ <span class="muted">(${b.rounds || 1} รอบ)</span></strong><div class="row"><button type="button" class="small" data-bill-qr="${b.id}">QR</button><button type="button" class="small ok" data-bill-checkout="${b.id}">เช็กบิล</button></div></div><div class="muted" style="margin-top:4px;">${(b.items || []).map((i) => `${escapeHtml(i.name)}×${i.qty}`).join(", ")}</div></div>`).join("");
         box.querySelectorAll("[data-bill-qr]").forEach((btn) => {
-          btn.onclick = () => { const bill = state.openBills.find((b) => b.id === btn.dataset.billQr); if (bill) showPromptPayQrModal({ tableNo: bill.table, amount: bill.total, title: "QR PromptPay บิลโต๊ะ", showPrint: false }); };
+          btn.onclick = () => { const bill = state.openBills.find((b) => b.id === btn.dataset.billQr); if (bill) showPromptPayQrModal({ tableNo: bill.table, amount: bill.total, title: "QR บิลโต๊ะ", showPrint: false }); };
         });
         box.querySelectorAll("[data-bill-checkout]").forEach((btn) => {
           btn.onclick = () => {
@@ -1238,7 +1306,7 @@
               saveState(true); renderOpenBills(); await removeOpenBillFromCloud(bill.table); await pushSaleToCloud(sale);
             };
             const method = document.getElementById("paymentMethod")?.value || "cash";
-            if (method === "promptpay") showPromptPayQrModal({ tableNo: bill.table, amount: bill.total, title: "เช็กบิล QR PromptPay", onDone: () => finishCheckout("promptpay") });
+            if (method === "promptpay") showPromptPayQrModal({ tableNo: bill.table, amount: bill.total, title: "เช็กบิล QR", onDone: () => finishCheckout("promptpay") });
             else { finishCheckout("cash"); speakPaymentConfirmed(bill.total, bill.table); }
           };
         });
@@ -1264,19 +1332,55 @@
 
       function showSettingsModal() {
         pausePolling();
-        openModal("ตั้งค่า & ซิงค์ข้ามเครื่อง", `
-          <div class="row" style="margin-bottom:10px;"><label style="width:140px;">ชื่อร้าน</label><input id="cfgShop" value="${escapeHtml(state.shopName)}" style="flex:1; padding:8px;" /></div>
-          <div class="row" style="margin-bottom:10px;"><label style="width:140px;">PromptPay</label><input id="cfgPp" value="${escapeHtml(state.promptPayId)}" style="flex:1; padding:8px;" /></div>
-          <div class="row" style="margin-bottom:10px;"><label style="width:140px;">Base URL</label><input id="cfgBase" value="${escapeHtml(state.baseUrl)}" style="flex:1; padding:8px;" /></div>
-          <div class="row" style="margin-bottom:10px;"><label style="width:140px;">Firebase DB URL</label><input id="cfgDb" placeholder="https://xxx.firebasedatabase.app" value="${escapeHtml(state.firebaseUrl)}" style="flex:1; padding:8px;" /></div>
-          <div class="row"><button type="button" class="primary" id="btnSaveCfg">บันทึก & ซิงค์เมนู+รูป</button></div>
-        `);
-        document.getElementById("btnSaveCfg").onclick = async () => {
-          const rawDb = document.getElementById("cfgDb").value.trim(), cleanDb = sanitizeDbUrl(rawDb);
-          if (rawDb && !cleanDb) return alert("รูปแบบ Firebase DB URL ไม่ถูกต้อง");
-          state.shopName = document.getElementById("cfgShop").value.trim() || "ก๋วยเตี๋ยวเรือรสเด็ด"; state.promptPayId = document.getElementById("cfgPp").value.trim(); state.baseUrl = sanitizeBaseUrl(document.getElementById("cfgBase").value); state.firebaseUrl = cleanDb;
-          saveState(true); renderHeader(); await pushMenuCatalogToCloud(); startPolling(); closeModal();
+        let draftQrMode = state.qrMode === "image" ? "image" : "promptpay";
+        let draftQrImage = state.qrImage || "";
+
+        const renderCfg = () => {
+          openModal("ตั้งค่า & ซิงค์ข้ามเครื่อง", `
+            <div class="row" style="margin-bottom:10px;"><label style="width:140px;">ชื่อร้าน</label><input id="cfgShop" value="${escapeHtml(state.shopName)}" style="flex:1; padding:8px;" /></div>
+            <div class="row" style="margin-bottom:10px;"><label style="width:140px;">PromptPay</label><input id="cfgPp" value="${escapeHtml(state.promptPayId)}" style="flex:1; padding:8px;" /></div>
+            <div class="row" style="margin-bottom:10px;"><label style="width:140px;">โหมด QR ชำระเงิน</label><select id="cfgQrMode" style="flex:1; padding:8px;"><option value="promptpay" ${draftQrMode === "promptpay" ? "selected" : ""}>สร้าง QR จาก PromptPay อัตโนมัติ</option><option value="image" ${draftQrMode === "image" ? "selected" : ""}>ใช้รูป QR ธนาคารที่อัปโหลด</option></select></div>
+            <div class="option-group">
+              <div class="row" style="justify-content:space-between; margin-bottom:6px;">
+                <strong>รูป QR โค้ดธนาคาร</strong>
+                <div class="row">
+                  <input id="cfgQrFile" type="file" accept="image/*" style="max-width:210px;" />
+                  ${draftQrImage ? `<button type="button" class="small danger" id="btnClearQrImg">ลบรูป QR</button>` : ""}
+                </div>
+              </div>
+              ${draftQrImage ? `<div class="slip-center"><img src="${escapeHtml(draftQrImage)}" alt="QR ธนาคาร" style="max-width:190px; max-height:190px; border-radius:10px; border:1px solid var(--border); background:#fff; padding:4px;" /></div>` : `<div class="muted">ยังไม่ได้อัปโหลดรูป QR ธนาคาร</div>`}
+            </div>
+            <div class="row" style="margin-bottom:10px;"><label style="width:140px;">Base URL</label><input id="cfgBase" value="${escapeHtml(state.baseUrl)}" style="flex:1; padding:8px;" /></div>
+            <div class="row" style="margin-bottom:10px;"><label style="width:140px;">Firebase DB URL</label><input id="cfgDb" placeholder="https://xxx.firebasedatabase.app" value="${escapeHtml(state.firebaseUrl)}" style="flex:1; padding:8px;" /></div>
+            <div class="row"><button type="button" class="primary" id="btnSaveCfg">บันทึก & ซิงค์เมนู+รูป</button></div>
+          `);
+
+          document.getElementById("cfgQrMode").onchange = (e) => { draftQrMode = e.target.value === "image" ? "image" : "promptpay"; };
+          document.getElementById("cfgQrFile").onchange = async (e) => {
+            const f = e.target.files?.[0];
+            if (!f) return;
+            draftQrImage = await compressImageFile(f, 520, 0.82);
+            draftQrMode = "image";
+            renderCfg();
+          };
+          document.getElementById("btnClearQrImg")?.addEventListener("click", () => {
+            draftQrImage = "";
+            draftQrMode = "promptpay";
+            renderCfg();
+          });
+          document.getElementById("btnSaveCfg").onclick = async () => {
+            const rawDb = document.getElementById("cfgDb").value.trim(), cleanDb = sanitizeDbUrl(rawDb);
+            if (rawDb && !cleanDb) return alert("รูปแบบ Firebase DB URL ไม่ถูกต้อง");
+            state.shopName = document.getElementById("cfgShop").value.trim() || "ก๋วยเตี๋ยวเรือรสเด็ด";
+            state.promptPayId = document.getElementById("cfgPp").value.trim();
+            state.qrMode = draftQrMode;
+            state.qrImage = draftQrImage;
+            state.baseUrl = sanitizeBaseUrl(document.getElementById("cfgBase").value);
+            state.firebaseUrl = cleanDb;
+            saveState(true); renderHeader(); await pushMenuCatalogToCloud(); startPolling(); closeModal();
+          };
         };
+        renderCfg();
       }
 
       function printCartSlip() {
@@ -1307,7 +1411,7 @@
       document.getElementById("btnQrModal").onclick = showQrModal;
       document.getElementById("btnMenuModal").onclick = () => showMenuModal(null);
       document.getElementById("btnSettingsModal").onclick = showSettingsModal;
-      document.getElementById("btnSelfTest").onclick = () => openModal("Self-Test", `<div class="check-item">✓ เมนู ${state.menu.length} รายการ · คิวรอรับ QR Modal + CSV + เมนูขายดี + Void Log + คิวครัว + QR PromptPay พร้อมใช้งาน</div>`);
+      document.getElementById("btnSelfTest").onclick = () => openModal("Self-Test", `<div class="check-item">✓ เมนู ${state.menu.length} รายการ · QR ธนาคาร/PromptPay + พิมพ์บิลคิวรอรับ QR + คิวรอรับ QR Modal + CSV + Void Log พร้อมใช้งาน</div>`);
       document.getElementById("btnKitchenModal").onclick = showKitchenModal;
       document.getElementById("btnPendingModal").onclick = showPendingModal;
       document.getElementById("btnHistoryModal").onclick = () => { historyViewMode = "sales"; showHistoryModal(getTodayKey(), getTodayKey().slice(0, 7)); };
@@ -1339,7 +1443,7 @@
           const sale = { ...bill, saleId: `sale_${bill.id}_${Date.now()}`, paymentMethod: record.paymentMethod, dateKey: getTodayKey(), approvedAt: new Date().toLocaleTimeString("th-TH") };
           state.salesHistory.unshift(sale);
           await removeOpenBillFromCloud(bill.table); await pushSaleToCloud(sale); saveState(true); cart = []; document.getElementById("orderNote").value = ""; renderCart(); renderOpenBills();
-          if (record.paymentMethod === "promptpay") showPromptPayQrModal({ tableNo: currentTable, amount: total, title: "ชำระเงิน QR PromptPay" });
+          if (record.paymentMethod === "promptpay") showPromptPayQrModal({ tableNo: currentTable, amount: total, title: "ชำระเงิน QR" });
           else { openModal("รับเงินสดเรียบร้อย", `<div>โต๊ะ ${currentTable} · ยอด <strong>${total} ฿</strong></div>`); speakPaymentConfirmed(total, currentTable); }
         }
       };

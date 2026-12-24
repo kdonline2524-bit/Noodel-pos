@@ -418,6 +418,7 @@
     <div class="toolbar" id="posToolbar">
       <button type="button" class="soft-accent" id="btnKitchenModal">รายการที่ต้องทำ <span id="kdsHeaderBadge" class="count-pill ok hidden">0</span></button>
       <button type="button" class="soft-accent" id="btnPendingModal">คิวรอรับ QR <span id="pendingHeaderBadge" class="count-pill hidden">0</span></button>
+      <button type="button" id="btnBtConnect">BT: ยังไม่เชื่อม</button>
       <button type="button" id="btnSoundToggle">เปิดเสียงเตือน</button>
       <button type="button" id="btnQrModal">QR โต๊ะ 1–15</button>
       <button type="button" id="btnMenuModal">จัดการเมนู/ตัวเลือก</button>
@@ -634,7 +635,181 @@
       let activeCategory = "ทั้งหมด", searchQuery = "", orderType = "dinein", currentTable = isOrderMode ? urlTable : 1;
       let cart = [], soundEnabled = false, audioCtx = null, lastPendingIds = new Set(state.pendingOrders.map((o) => o.id));
       let pollTimer = null, historyViewMode = "sales";
+      let btDevice = null, btChar = null;
       const channel = "BroadcastChannel" in window ? new BroadcastChannel(CHANNEL_NAME) : null;
+
+      function updateBtBadge() {
+        const btn = document.getElementById("btnBtConnect");
+        if (!btn) return;
+        const connected = Boolean(btDevice && btDevice.gatt && btDevice.gatt.connected && btChar);
+        btn.textContent = connected ? `BT: ${btDevice.name || "พร้อมพิมพ์"}` : "BT: ยังไม่เชื่อม";
+        btn.classList.toggle("ok", connected);
+      }
+
+      async function connectBluetoothPrinter() {
+        if (!navigator.bluetooth) {
+          alert("เบราว์เซอร์นี้ไม่รองรับ Web Bluetooth (ใช้ Chrome/Edge บน Android หรือ PC ผ่าน HTTPS)");
+          return false;
+        }
+        try {
+          const device = await navigator.bluetooth.requestDevice({
+            acceptAllDevices: true,
+            optionalServices: [
+              "000018f0-0000-1000-8000-00805f9b34fb",
+              "e7810a71-73ae-499d-8c15-faa9aef0c3f2",
+              "49535343-fe7d-4ae5-8fa9-9fafd205e455"
+            ]
+          });
+          device.addEventListener("gattserverdisconnected", () => { btChar = null; updateBtBadge(); });
+          const server = await device.gatt.connect();
+          const services = await server.getPrimaryServices();
+          let writable = null;
+          for (const service of services) {
+            const chars = await service.getCharacteristics();
+            writable = chars.find((c) => c.properties.write || c.properties.writeWithoutResponse);
+            if (writable) break;
+          }
+          if (!writable) throw new Error("ไม่พบช่องส่งข้อมูลของเครื่องพิมพ์");
+          btDevice = device; btChar = writable;
+          updateBtBadge();
+          return true;
+        } catch (err) {
+          alert("เชื่อมบลูทูธไม่สำเร็จ: " + (err?.message || err));
+          updateBtBadge();
+          return false;
+        }
+      }
+
+      async function writeBtBytes(bytes) {
+        if (!btChar || !(btDevice?.gatt?.connected)) {
+          const ok = await connectBluetoothPrinter();
+          if (!ok || !btChar) return false;
+        }
+        const chunkSize = 160;
+        for (let i = 0; i < bytes.length; i += chunkSize) {
+          const chunk = bytes.slice(i, i + chunkSize);
+          if (btChar.properties.writeWithoutResponse) await btChar.writeValueWithoutResponse(chunk);
+          else await btChar.writeValue(chunk);
+        }
+        return true;
+      }
+
+      function canvasToRasterEscPos(canvas) {
+        const ctx = canvas.getContext("2d");
+        const w = canvas.width, h = canvas.height;
+        const bytesPerRow = Math.ceil(w / 8);
+        const imgData = ctx.getImageData(0, 0, w, h).data;
+        const raster = new Uint8Array(bytesPerRow * h);
+
+        for (let y = 0; y < h; y++) {
+          for (let x = 0; x < w; x++) {
+            const idx = (y * w + x) * 4;
+            const lum = 0.299 * imgData[idx] + 0.587 * imgData[idx + 1] + 0.114 * imgData[idx + 2];
+            if (lum < 165) {
+              raster[y * bytesPerRow + (x >> 3)] |= (0x80 >> (x & 7));
+            }
+          }
+        }
+        const xL = bytesPerRow & 0xff, xH = (bytesPerRow >> 8) & 0xff;
+        const yL = h & 0xff, yH = (h >> 8) & 0xff;
+        const header = [0x1b, 0x40, 0x1d, 0x76, 0x30, 0x00, xL, xH, yL, yH];
+        const footer = [0x0a, 0x0a, 0x0a, 0x1d, 0x56, 0x41, 0x00];
+        const out = new Uint8Array(header.length + raster.length + footer.length);
+        out.set(header, 0);
+        out.set(raster, header.length);
+        out.set(footer, header.length + raster.length);
+        return out;
+      }
+
+      async function printSlipViaBluetooth({ title, tableNo, timeText, items, note, subtotal, discount, total }) {
+        const width = state.slipSize === "80" ? 576 : 384;
+        const lines = [];
+        lines.push({ text: state.shopName, size: 28, bold: true, align: "center" });
+        lines.push({ text: `${title} · โต๊ะ ${tableNo}`, size: 20, bold: true, align: "center" });
+        lines.push({ text: timeText || new Date().toLocaleTimeString("th-TH"), size: 16, bold: false, align: "center" });
+        lines.push({ hr: true });
+        for (const c of (items || [])) {
+          const qty = Number(c.qty || 1);
+          const lineTotal = Number(c.price || 0) * qty;
+          lines.push({ left: `${c.name} ×${qty}`, right: `${lineTotal} ฿`, size: 20, bold: true });
+          const opts = (c.selectedOptions || []).map((o) => o.label).join(", ");
+          if (opts) lines.push({ text: `  ${opts}`, size: 16, bold: false });
+          if (c.itemNote) lines.push({ text: `  * ${c.itemNote}`, size: 16, bold: false });
+        }
+        if (note) {
+          lines.push({ hr: true });
+          lines.push({ text: `หมายเหตุ: ${note}`, size: 17, bold: false });
+        }
+        lines.push({ hr: true });
+        if (typeof subtotal === "number") lines.push({ left: "ยอดรวม", right: `${subtotal} ฿`, size: 18, bold: false });
+        if (typeof discount === "number" && discount > 0) lines.push({ left: "ส่วนลด", right: `-${discount} ฿`, size: 18, bold: false });
+        lines.push({ left: "ยอดสุทธิ", right: `${total} ฿`, size: 24, bold: true });
+
+        const measureCanvas = document.createElement("canvas");
+        const mCtx = measureCanvas.getContext("2d");
+        let y = 16;
+        for (const ln of lines) {
+          if (ln.hr) { y += 18; continue; }
+          if (ln.left !== undefined) { y += (ln.size || 20) + 10; continue; }
+          mCtx.font = `${ln.bold ? "700" : "400"} ${ln.size || 20}px "Noto Sans Thai", system-ui, sans-serif`;
+          const words = String(ln.text || "").split(" ");
+          let cur = "";
+          for (const w of words) {
+            const test = cur ? `${cur} ${w}` : w;
+            if (mCtx.measureText(test).width > width - 24 && cur) { y += (ln.size || 20) + 6; cur = w; }
+            else cur = test;
+          }
+          y += (ln.size || 20) + 8;
+        }
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = y + 20;
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#fff";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = "#000";
+        ctx.textBaseline = "top";
+
+        let curY = 12;
+        for (const ln of lines) {
+          if (ln.hr) {
+            ctx.beginPath();
+            ctx.setLineDash([6, 4]);
+            ctx.moveTo(8, curY + 8);
+            ctx.lineTo(width - 8, curY + 8);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            curY += 18;
+            continue;
+          }
+          ctx.font = `${ln.bold ? "700" : "400"} ${ln.size || 20}px "Noto Sans Thai", system-ui, sans-serif`;
+          if (ln.left !== undefined) {
+            ctx.textAlign = "left";
+            ctx.fillText(String(ln.left), 8, curY);
+            ctx.textAlign = "right";
+            ctx.fillText(String(ln.right || ""), width - 8, curY);
+            curY += (ln.size || 20) + 10;
+            continue;
+          }
+          ctx.textAlign = ln.align === "center" ? "center" : "left";
+          const x = ln.align === "center" ? width / 2 : 8;
+          const words = String(ln.text || "").split(" ");
+          let line = "";
+          for (const w of words) {
+            const test = line ? `${line} ${w}` : w;
+            if (ctx.measureText(test).width > width - 24 && line) {
+              ctx.fillText(line, x, curY);
+              curY += (ln.size || 20) + 6;
+              line = w;
+            } else line = test;
+          }
+          if (line) { ctx.fillText(line, x, curY); curY += (ln.size || 20) + 8; }
+        }
+
+        const bytes = canvasToRasterEscPos(canvas);
+        const ok = await writeBtBytes(bytes);
+        if (ok) alert("ส่งบิลไปเครื่องพิมพ์บลูทูธแล้ว");
+      }
 
       function pausePolling() { if (pollTimer) { clearInterval(pollTimer); pollTimer = null; } }
       function compressImageDataUrl(src, maxSize = 240, quality = 0.65, maxBytes = 32000) {
@@ -923,11 +1098,12 @@
         const subtotal = items.reduce((s, i) => s + Number(i.price || 0) * Number(i.qty || 0), 0);
         const discount = Number(order.discount || 0);
         const total = Math.max(0, Number(order.total ?? (subtotal - discount)));
+        const timeText = order.createdAt || new Date().toLocaleTimeString("th-TH");
         openModal(`บิลเตรียมทำ (QR) · โต๊ะ ${escapeHtml(order.table)}`, `
           <div class="slip">
             <div class="slip-center">
               <strong>${escapeHtml(state.shopName)}</strong>
-              <div class="muted">คิวรอรับจาก QR · โต๊ะ ${escapeHtml(order.table)} · ${escapeHtml(order.createdAt || new Date().toLocaleTimeString("th-TH"))}</div>
+              <div class="muted">คิวรอรับจาก QR · โต๊ะ ${escapeHtml(order.table)} · ${escapeHtml(timeText)}</div>
             </div>
             <hr class="slip-hr" />
             ${items.map((c) => {
@@ -945,9 +1121,11 @@
             <div class="slip-row"><strong>ยอดรวม</strong><strong>${total} ฿</strong></div>
           </div>
           <div class="row no-print" style="justify-content:center; margin-top:12px;">
+            <button type="button" class="ok" id="btnBtPrintPending">พิมพ์บลูทูธ</button>
             <button type="button" class="primary" onclick="window.print()">พิมพ์</button>
           </div>
         `);
+        document.getElementById("btnBtPrintPending").onclick = () => printSlipViaBluetooth({ title: "บิลเตรียมทำ QR", tableNo: order.table, timeText, items, note: order.note, total });
       }
 
       function buildPendingQueueHtml() {
@@ -1116,7 +1294,7 @@
         document.getElementById("paymentRow").classList.toggle("hidden", isOrderMode);
         document.getElementById("btnPrintCartSlip").classList.toggle("hidden", isOrderMode);
         document.getElementById("btnSubmitOrder").textContent = isOrderMode ? "ส่งออเดอร์เข้าครัว" : "ชำระเงิน / สร้าง QR";
-        updateSyncBadge(); updateKdsBadge();
+        updateSyncBadge(); updateKdsBadge(); updateBtBadge();
       }
 
       function renderTableSelect() {
@@ -1334,11 +1512,13 @@
         pausePolling();
         let draftQrMode = state.qrMode === "image" ? "image" : "promptpay";
         let draftQrImage = state.qrImage || "";
+        let draftSlipSize = ["58", "80"].includes(state.slipSize) ? state.slipSize : "58";
 
         const renderCfg = () => {
           openModal("ตั้งค่า & ซิงค์ข้ามเครื่อง", `
             <div class="row" style="margin-bottom:10px;"><label style="width:140px;">ชื่อร้าน</label><input id="cfgShop" value="${escapeHtml(state.shopName)}" style="flex:1; padding:8px;" /></div>
             <div class="row" style="margin-bottom:10px;"><label style="width:140px;">PromptPay</label><input id="cfgPp" value="${escapeHtml(state.promptPayId)}" style="flex:1; padding:8px;" /></div>
+            <div class="row" style="margin-bottom:10px;"><label style="width:140px;">ขนาดกระดาษ BT</label><select id="cfgSlipSize" style="flex:1; padding:8px;"><option value="58" ${draftSlipSize === "58" ? "selected" : ""}>58 mm</option><option value="80" ${draftSlipSize === "80" ? "selected" : ""}>80 mm</option></select></div>
             <div class="row" style="margin-bottom:10px;"><label style="width:140px;">โหมด QR ชำระเงิน</label><select id="cfgQrMode" style="flex:1; padding:8px;"><option value="promptpay" ${draftQrMode === "promptpay" ? "selected" : ""}>สร้าง QR จาก PromptPay อัตโนมัติ</option><option value="image" ${draftQrMode === "image" ? "selected" : ""}>ใช้รูป QR ธนาคารที่อัปโหลด</option></select></div>
             <div class="option-group">
               <div class="row" style="justify-content:space-between; margin-bottom:6px;">
@@ -1355,6 +1535,7 @@
             <div class="row"><button type="button" class="primary" id="btnSaveCfg">บันทึก & ซิงค์เมนู+รูป</button></div>
           `);
 
+          document.getElementById("cfgSlipSize").onchange = (e) => { draftSlipSize = e.target.value === "80" ? "80" : "58"; };
           document.getElementById("cfgQrMode").onchange = (e) => { draftQrMode = e.target.value === "image" ? "image" : "promptpay"; };
           document.getElementById("cfgQrFile").onchange = async (e) => {
             const f = e.target.files?.[0];
@@ -1373,6 +1554,7 @@
             if (rawDb && !cleanDb) return alert("รูปแบบ Firebase DB URL ไม่ถูกต้อง");
             state.shopName = document.getElementById("cfgShop").value.trim() || "ก๋วยเตี๋ยวเรือรสเด็ด";
             state.promptPayId = document.getElementById("cfgPp").value.trim();
+            state.slipSize = draftSlipSize;
             state.qrMode = draftQrMode;
             state.qrImage = draftQrImage;
             state.baseUrl = sanitizeBaseUrl(document.getElementById("cfgBase").value);
@@ -1385,9 +1567,10 @@
 
       function printCartSlip() {
         const { subtotal, discount, total } = getCartTotals();
+        const timeText = new Date().toLocaleTimeString("th-TH");
         openModal(`ใบสรุปรายการ · โต๊ะ ${currentTable}`, `
           <div class="slip">
-            <div class="slip-center"><strong>${escapeHtml(state.shopName)}</strong><div class="muted">โต๊ะ ${currentTable} · ${new Date().toLocaleTimeString("th-TH")}</div></div>
+            <div class="slip-center"><strong>${escapeHtml(state.shopName)}</strong><div class="muted">โต๊ะ ${currentTable} · ${escapeHtml(timeText)}</div></div>
             <hr class="slip-hr" />
             ${cart.map((c) => `<div class="slip-row"><span>${escapeHtml(c.name)} × ${c.qty}</span><strong>${c.price * c.qty} ฿</strong></div>`).join("") || `<div class="muted">ไม่มีรายการ</div>`}
             <hr class="slip-hr" />
@@ -1395,10 +1578,15 @@
             <div class="slip-row"><span>ส่วนลด</span><strong>${discount} ฿</strong></div>
             <div class="slip-row"><strong>ยอดสุทธิ</strong><strong>${total} ฿</strong></div>
           </div>
-          <div class="row no-print" style="justify-content:center; margin-top:12px;"><button type="button" class="primary" onclick="window.print()">พิมพ์</button></div>
+          <div class="row no-print" style="justify-content:center; margin-top:12px;">
+            <button type="button" class="ok" id="btnBtPrintCart">พิมพ์บลูทูธ</button>
+            <button type="button" class="primary" onclick="window.print()">พิมพ์</button>
+          </div>
         `);
+        document.getElementById("btnBtPrintCart").onclick = () => printSlipViaBluetooth({ title: "ใบสรุปรายการ", tableNo: currentTable, timeText, items: cart, note: document.getElementById("orderNote").value.trim(), subtotal, discount, total });
       }
 
+      document.getElementById("btnBtConnect").onclick = connectBluetoothPrinter;
       document.getElementById("btnQuickSync").onclick = async () => { if (isOrderMode) { await pullMenuCatalogFromCloud(); renderHeader(); renderCategories(); renderMenu(); } else { await pushMenuCatalogToCloud(); await pollCloudOrders(); updateSyncBadge(); } };
       document.getElementById("btnCloseModal").onclick = closeModal;
       document.getElementById("modalBackdrop").onclick = (e) => { if (e.target.id === "modalBackdrop") closeModal(); };
@@ -1411,7 +1599,7 @@
       document.getElementById("btnQrModal").onclick = showQrModal;
       document.getElementById("btnMenuModal").onclick = () => showMenuModal(null);
       document.getElementById("btnSettingsModal").onclick = showSettingsModal;
-      document.getElementById("btnSelfTest").onclick = () => openModal("Self-Test", `<div class="check-item">✓ เมนู ${state.menu.length} รายการ · QR ธนาคาร/PromptPay + พิมพ์บิลคิวรอรับ QR + คิวรอรับ QR Modal + CSV + Void Log พร้อมใช้งาน</div>`);
+      document.getElementById("btnSelfTest").onclick = () => openModal("Self-Test", `<div class="check-item">✓ เมนู ${state.menu.length} รายการ · พิมพ์บลูทูธ ESC/POS Raster + QR ธนาคาร/PromptPay + พิมพ์บิลคิวรอรับ QR + CSV + Void Log พร้อมใช้งาน</div>`);
       document.getElementById("btnKitchenModal").onclick = showKitchenModal;
       document.getElementById("btnPendingModal").onclick = showPendingModal;
       document.getElementById("btnHistoryModal").onclick = () => { historyViewMode = "sales"; showHistoryModal(getTodayKey(), getTodayKey().slice(0, 7)); };

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ระบบ POS ร้านก๋วยเตี๋ยว (Noodle POS - Full Frame Menu Thumbnails + Reorder + Delete Category + Reset Tools)</title>
+  <title>ระบบ POS ร้านก๋วยเตี๋ยว (Noodle POS - Copy Option Groups + Templates + Reorder + Full Frame Thumbnails)</title>
   <style>
     :root {
       --bg: #f6f4f0;
@@ -571,6 +571,12 @@
         return JSON.parse(JSON.stringify(groups || []));
       }
 
+      const DEFAULT_OPTION_TEMPLATES = [
+        { id: "tpl-noodle", name: "ชุดเส้นก๋วยเตี๋ยว", groups: cloneOptions(DEFAULT_OPTION_GROUPS) },
+        { id: "tpl-spicy", name: "ระดับความเผ็ด", groups: [{ id: "spicy", name: "ความเผ็ด", type: "single", choices: [{ id: "mild", label: "เผ็ดน้อย", priceDelta: 0 }, { id: "normal", label: "เผ็ดปกติ", priceDelta: 0 }, { id: "extra-spicy", label: "เผ็ดมาก", priceDelta: 0 }] }] },
+        { id: "tpl-sweet", name: "ระดับความหวาน", groups: [{ id: "sweet", name: "ความหวาน", type: "single", choices: [{ id: "less", label: "หวานน้อย", priceDelta: 0 }, { id: "normal", label: "ปกติ", priceDelta: 0 }, { id: "extra-sweet", label: "หวานมาก", priceDelta: 0 }] }] }
+      ];
+
       const DEFAULT_MENU = [
         { id: 1, name: "ก๋วยเตี๋ยวเรือหมูน้ำตก", category: "ก๋วยเตี๋ยว", price: 50, icon: "🍜", image: "", optionGroups: cloneOptions(DEFAULT_OPTION_GROUPS) },
         { id: 2, name: "ก๋วยเตี๋ยวเรือเนื้อ", category: "ก๋วยเตี๋ยว", price: 60, icon: "🥩", image: "", optionGroups: cloneOptions(DEFAULT_OPTION_GROUPS) },
@@ -674,6 +680,7 @@
           baseUrl: DEFAULT_BASE_URL,
           firebaseUrl: sanitizeDbUrl(keepFirebaseUrl || urlDb),
           categories: [...DEFAULT_CATEGORIES],
+          optionTemplates: cloneOptions(DEFAULT_OPTION_TEMPLATES),
           menu: cloneOptions(DEFAULT_MENU),
           openBills: [],
           pendingOrders: [],
@@ -698,6 +705,7 @@
               baseUrl: sanitizeBaseUrl(parsed.baseUrl || DEFAULT_BASE_URL),
               firebaseUrl: sanitizeDbUrl(urlDb || parsed.firebaseUrl || ""),
               categories: Array.isArray(parsed.categories) && parsed.categories.length ? parsed.categories : [...DEFAULT_CATEGORIES],
+              optionTemplates: Array.isArray(parsed.optionTemplates) ? parsed.optionTemplates : cloneOptions(DEFAULT_OPTION_TEMPLATES),
               menu: Array.isArray(parsed.menu) && parsed.menu.length ? parsed.menu.map((m) => ({
                 id: m.id,
                 name: m.name,
@@ -2363,6 +2371,16 @@
             </div>
           `).join("");
 
+          const sourceMenuOptionsHtml = state.menu
+            .filter((m) => (m.optionGroups || []).length > 0 && (!editing || m.id !== editing.id))
+            .map((m) => `<option value="${m.id}">เมนู: ${escapeHtml(m.name)} (${m.optionGroups.length} กลุ่ม)</option>`)
+            .join("");
+
+          const templates = Array.isArray(state.optionTemplates) ? state.optionTemplates : [];
+          const templateOptionsHtml = templates
+            .map((t) => `<option value="${escapeHtml(t.id)}">เทมเพลต: ${escapeHtml(t.name)} (${(t.groups || []).length} กลุ่ม)</option>`)
+            .join("");
+
           const editableCats = state.categories.filter((c) => c !== "ทั้งหมด");
           const catChipsHtml = editableCats.map((cat, idx) => `
             <span class="chip" style="display:inline-flex; align-items:center; gap:4px; padding:4px 8px;">
@@ -2390,7 +2408,21 @@
             <div style="margin-bottom:8px;">
               <div class="row" style="justify-content:space-between; margin-bottom:6px;">
                 <strong>กลุ่มตัวเลือก (Options)</strong>
-                <button type="button" class="small" id="btnAddOptGroup">+ เพิ่มกลุ่มตัวเลือก</button>
+                <div class="row">
+                  <select id="copyOptFromMenu" style="padding:5px; max-width:230px;">
+                    <option value="">-- ดึงจากเมนูอื่น / เทมเพลต --</option>
+                    ${templateOptionsHtml}
+                    ${sourceMenuOptionsHtml}
+                  </select>
+                  <button type="button" class="small soft-accent" id="btnCopyOptReplace">แทนที่</button>
+                  <button type="button" class="small" id="btnCopyOptAppend">+ ต่อท้าย</button>
+                  <button type="button" class="small" id="btnAddOptGroup">+ เพิ่มกลุ่มตัวเลือก</button>
+                </div>
+              </div>
+              <div class="row" style="margin-bottom:8px;">
+                <input id="optTemplateName" placeholder="ชื่อเทมเพลต เช่น ชุดเส้นก๋วยเตี๋ยว" style="flex:1; padding:5px 8px;" />
+                <button type="button" class="small ok" id="btnSaveOptTemplate">บันทึกเป็นเทมเพลต</button>
+                ${templates.length ? `<button type="button" class="small" id="btnDeleteOptTemplate">ลบเทมเพลตที่เลือก</button>` : ""}
               </div>
               ${groupsEditorHtml || `<div class="muted">ยังไม่มีกลุ่มตัวเลือก</div>`}
             </div>
@@ -2409,7 +2441,7 @@
             ${state.menu.map((m, idx) => `
               <div class="history-entry">
                 <div class="row">
-                  <span>${escapeHtml(m.icon || "🍜")} <strong>${escapeHtml(m.name)}</strong> (${escapeHtml(m.category)})</span>
+                  <span>${escapeHtml(m.icon || "🍜")} <strong>${escapeHtml(m.name)}</strong> (${escapeHtml(m.category)}) ${(m.optionGroups || []).length ? `<span class="chip">${m.optionGroups.length} กลุ่มตัวเลือก</span>` : ""}</span>
                 </div>
                 <div class="row">
                   <strong>${m.price} ฿</strong>
@@ -2442,6 +2474,63 @@
               if (clean) draftImage = clean;
             }
           };
+
+          const resolveSourceGroups = (rawVal) => {
+            if (!rawVal) return null;
+            const tpl = (state.optionTemplates || []).find((t) => String(t.id) === rawVal);
+            if (tpl) return cloneOptions(tpl.groups || []);
+            const srcMenu = state.menu.find((m) => String(m.id) === rawVal);
+            if (srcMenu) return cloneOptions(srcMenu.optionGroups || []);
+            return null;
+          };
+
+          document.getElementById("btnCopyOptReplace").onclick = () => {
+            const rawVal = document.getElementById("copyOptFromMenu")?.value || "";
+            const picked = resolveSourceGroups(rawVal);
+            if (!picked) return alert("กรุณาเลือกเมนูต้นแบบหรือเทมเพลตก่อน");
+            syncDraftFromDom();
+            draftGroups = picked;
+            renderInner();
+          };
+
+          document.getElementById("btnCopyOptAppend").onclick = () => {
+            const rawVal = document.getElementById("copyOptFromMenu")?.value || "";
+            const picked = resolveSourceGroups(rawVal);
+            if (!picked) return alert("กรุณาเลือกเมนูต้นแบบหรือเทมเพลตก่อน");
+            syncDraftFromDom();
+            draftGroups = [...draftGroups, ...picked];
+            renderInner();
+          };
+
+          document.getElementById("btnSaveOptTemplate").onclick = () => {
+            syncDraftFromDom();
+            const tplName = (document.getElementById("optTemplateName")?.value || "").trim();
+            if (!tplName) return alert("กรุณาตั้งชื่อเทมเพลตก่อน");
+            if (!draftGroups.length) return alert("ยังไม่มีกลุ่มตัวเลือกให้บันทึกเป็นเทมเพลต");
+            const cleanGroups = cloneOptions(draftGroups);
+            const existingIdx = (state.optionTemplates || []).findIndex((t) => t.name === tplName);
+            if (existingIdx >= 0) {
+              state.optionTemplates[existingIdx].groups = cleanGroups;
+            } else {
+              state.optionTemplates.push({ id: "tpl_" + Date.now(), name: tplName, groups: cleanGroups });
+            }
+            saveState(true);
+            renderInner();
+          };
+
+          const delTplBtn = document.getElementById("btnDeleteOptTemplate");
+          if (delTplBtn) {
+            delTplBtn.onclick = () => {
+              const rawVal = document.getElementById("copyOptFromMenu")?.value || "";
+              const tpl = (state.optionTemplates || []).find((t) => String(t.id) === rawVal);
+              if (!tpl) return alert("กรุณาเลือกเทมเพลตในช่องด้านบนก่อนลบ");
+              if (!confirm(`ยืนยันลบเทมเพลต "${tpl.name}" ใช่หรือไม่?`)) return;
+              state.optionTemplates = state.optionTemplates.filter((t) => t.id !== tpl.id);
+              saveState(true);
+              syncDraftFromDom();
+              renderInner();
+            };
+          }
 
           document.getElementById("editMenuImgFile").onchange = async (e) => {
             const file = e.target.files?.[0];
@@ -2843,6 +2932,7 @@
         const payload = buildPromptPayPayload(state.promptPayId, 100);
         openModal("ผลการตรวจระบบ (Self-Test)", `
           <div class="check-item">✓ เมนูพร้อมใช้งาน (${state.menu.length} รายการ · ${Math.max(0, state.categories.length - 1)} หมวดหมู่)</div>
+          <div class="check-item">✓ เทมเพลตตัวเลือกพร้อมใช้งาน (${(state.optionTemplates || []).length} ชุด) + ดึงจากเมนูอื่นได้</div>
           <div class="check-item">✓ กรอบรูปเมนูเต็มกรอบ + โหมด fit ขวดเครื่องดื่มพร้อมใช้งาน</div>
           <div class="check-item">✓ จัดลำดับเมนู (↑/↓) และหมวดหมู่ (←/→) พร้อมใช้งาน</div>
           <div class="check-item">✓ โต๊ะ 1–15 ครบถ้วน</div>

@@ -1292,11 +1292,9 @@
           openModal(synced ? "ส่งออเดอร์เข้าครัวแล้ว" : "บันทึกออเดอร์ไว้ในเครื่องนี้", `
             <div>ส่งรายการของ <strong>โต๊ะ ${currentTable}</strong> ยอด <strong>${total} ฿</strong> เรียบร้อยแล้ว</div>
             <div class="row" style="margin-top:12px;">
-              <button type="button" class="primary" id="btnCustShowQr">แสดง QR PromptPay</button>
-              <button type="button" id="btnCustClose">ปิด</button>
+              <button type="button" class="primary" id="btnCustClose">ปิด</button>
             </div>
           `);
-          document.getElementById("btnCustShowQr").onclick = () => showPromptPayQrModal({ tableNo: currentTable, amount: total, title: "ชำระเงิน QR PromptPay", showPrint: false });
           document.getElementById("btnCustClose").onclick = closeModal;
         } else {
           const { bill, isAddon } = mergeIntoOpenBill(record); enqueueKitchenOrder({ ...record, id: bill.id }, isAddon);

@@ -234,6 +234,8 @@
       padding: 14px;
       position: sticky;
       top: 78px;
+      max-height: calc(100vh - 96px);
+      overflow-y: auto;
     }
     .order-types {
       display: grid;
@@ -415,6 +417,7 @@
     </div>
     <div class="toolbar" id="posToolbar">
       <button type="button" class="soft-accent" id="btnKitchenModal">รายการที่ต้องทำ <span id="kdsHeaderBadge" class="count-pill ok hidden">0</span></button>
+      <button type="button" class="soft-accent" id="btnPendingModal">คิวรอรับ QR <span id="pendingHeaderBadge" class="count-pill hidden">0</span></button>
       <button type="button" id="btnSoundToggle">เปิดเสียงเตือน</button>
       <button type="button" id="btnQrModal">QR โต๊ะ 1–15</button>
       <button type="button" id="btnMenuModal">จัดการเมนู/ตัวเลือก</button>
@@ -899,6 +902,36 @@
         });
       }
 
+      function buildPendingQueueHtml() {
+        if (!state.pendingOrders.length) return `<div class="muted">ไม่มีออเดอร์ค้าง</div>`;
+        return state.pendingOrders.map((o) => `<div class="pending-card"><div class="row" style="justify-content:space-between;"><strong>โต๊ะ ${escapeHtml(o.table)} · ${Number(o.total || 0)} ฿</strong><button type="button" class="small ok" data-merge="${escapeHtml(o.id)}">รับเข้าบิลโต๊ะ</button></div><div class="muted" style="margin-top:4px;">${(o.items || []).map((i) => `${escapeHtml(i.name)}×${i.qty}${(i.selectedOptions || []).length ? ` (${i.selectedOptions.map((x) => x.label).join("/")})` : ""}`).join(", ")}</div></div>`).join("");
+      }
+
+      function bindPendingMergeButtons(container, onAfterMerge = null) {
+        container.querySelectorAll("[data-merge]").forEach((btn) => {
+          btn.onclick = async () => {
+            const id = btn.dataset.merge;
+            const idx = state.pendingOrders.findIndex((o) => String(o.id) === String(id));
+            if (idx === -1) return;
+            const [order] = state.pendingOrders.splice(idx, 1);
+            lastPendingIds.delete(id);
+            const { bill, isAddon } = mergeIntoOpenBill(order);
+            enqueueKitchenOrder({ ...order, id: bill.id, items: order.items }, isAddon);
+            await removeOrderFromCloud(id);
+            await pushOpenBillToCloud(bill);
+            saveState(true);
+            renderPendingQueue();
+            renderOpenBills();
+            if (onAfterMerge) onAfterMerge();
+          };
+        });
+      }
+
+      function showPendingModal() {
+        openModal("คิวรอรับจาก QR โต๊ะ", buildPendingQueueHtml());
+        bindPendingMergeButtons(document.getElementById("modalBody"), () => showPendingModal());
+      }
+
       function exportSalesCsv(rows, label) {
         const headers = ["saleId", "dateKey", "time", "table", "paymentMethod", "subtotal", "discount", "total", "items"];
         const lines = [headers.join(",")];
@@ -1213,10 +1246,13 @@
 
       function renderPendingQueue() {
         const box = document.getElementById("pendingQueue"), countEl = document.getElementById("pendingCount");
-        if (!state.pendingOrders.length) { box.innerHTML = `<div class="muted">ไม่มีออเดอร์ค้าง</div>`; countEl.classList.add("hidden"); return; }
-        countEl.textContent = String(state.pendingOrders.length); countEl.classList.remove("hidden");
-        box.innerHTML = state.pendingOrders.map((o) => `<div class="pending-card"><div class="row" style="justify-content:space-between;"><strong>โต๊ะ ${o.table} · ${o.total} ฿</strong><button type="button" class="small ok" data-merge="${o.id}">รับเข้าบิลโต๊ะ</button></div><div class="muted" style="margin-top:4px;">${(o.items || []).map((i) => `${escapeHtml(i.name)}×${i.qty}${(i.selectedOptions || []).length ? ` (${i.selectedOptions.map((x) => x.label).join("/")})` : ""}`).join(", ")}</div></div>`).join("");
-        box.querySelectorAll("[data-merge]").forEach((btn) => { btn.onclick = async () => { const id = btn.dataset.merge, idx = state.pendingOrders.findIndex((o) => o.id === id); if (idx === -1) return; const [order] = state.pendingOrders.splice(idx, 1); lastPendingIds.delete(id); const { bill, isAddon } = mergeIntoOpenBill(order); enqueueKitchenOrder({ ...order, id: bill.id, items: order.items }, isAddon); await removeOrderFromCloud(id); await pushOpenBillToCloud(bill); saveState(true); renderPendingQueue(); renderOpenBills(); }; });
+        const headerBadge = document.getElementById("pendingHeaderBadge");
+        const count = (state.pendingOrders || []).length;
+        if (headerBadge) { headerBadge.textContent = String(count); headerBadge.classList.toggle("hidden", !count); }
+        if (!count) { box.innerHTML = `<div class="muted">ไม่มีออเดอร์ค้าง</div>`; countEl.classList.add("hidden"); return; }
+        countEl.textContent = String(count); countEl.classList.remove("hidden");
+        box.innerHTML = buildPendingQueueHtml();
+        bindPendingMergeButtons(box);
       }
 
       function showQrModal() {
@@ -1271,8 +1307,9 @@
       document.getElementById("btnQrModal").onclick = showQrModal;
       document.getElementById("btnMenuModal").onclick = () => showMenuModal(null);
       document.getElementById("btnSettingsModal").onclick = showSettingsModal;
-      document.getElementById("btnSelfTest").onclick = () => openModal("Self-Test", `<div class="check-item">✓ เมนู ${state.menu.length} รายการ · CSV + เมนูขายดี + Void Log + ซิงค์ยอดขาย + คิวครัว + QR PromptPay พร้อมใช้งาน</div>`);
+      document.getElementById("btnSelfTest").onclick = () => openModal("Self-Test", `<div class="check-item">✓ เมนู ${state.menu.length} รายการ · คิวรอรับ QR Modal + CSV + เมนูขายดี + Void Log + คิวครัว + QR PromptPay พร้อมใช้งาน</div>`);
       document.getElementById("btnKitchenModal").onclick = showKitchenModal;
+      document.getElementById("btnPendingModal").onclick = showPendingModal;
       document.getElementById("btnHistoryModal").onclick = () => { historyViewMode = "sales"; showHistoryModal(getTodayKey(), getTodayKey().slice(0, 7)); };
       document.getElementById("btnSoundToggle").onclick = () => { soundEnabled = !soundEnabled; document.getElementById("btnSoundToggle").textContent = soundEnabled ? "เสียงเตือน: เปิดอยู่" : "เปิดเสียงเตือน"; };
 

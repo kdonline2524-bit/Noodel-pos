@@ -391,14 +391,6 @@
     .slip-hr { border: 0; border-top: 1px dashed #999; margin: 10px 0; }
     .slip-row { display: flex; justify-content: space-between; gap: 8px; }
     .hidden { display: none !important; }
-    @media print {
-      body * { visibility: hidden; }
-      #modalBody, #modalBody * { visibility: visible; }
-      .no-print { display: none !important; }
-      #modalBackdrop { position: static; background: #fff; padding: 0; }
-      .modal { border: none; box-shadow: none; max-height: none; padding: 0; }
-      #modalBody { position: static; width: 100%; }
-    }
   </style>
 </head>
 <body>
@@ -446,7 +438,7 @@
         <div class="row">
           <select id="tableSelect"></select>
           <button type="button" class="small" id="btnClearCart">ล้าง</button>
-          <button type="button" class="small" id="btnPrintCartSlip">บิล</button>
+          <button type="button" class="small ok" id="btnPrintCartSlip">พิมพ์ BT</button>
         </div>
       </div>
 
@@ -497,7 +489,7 @@
 
   <div class="modal-backdrop" id="modalBackdrop">
     <div class="modal">
-      <div class="modal-head no-print">
+      <div class="modal-head">
         <strong id="modalTitle">หน้าต่าง</strong>
         <button type="button" id="btnCloseModal">✕</button>
       </div>
@@ -721,12 +713,13 @@
         return out;
       }
 
-      async function printSlipViaBluetooth({ title, tableNo, timeText, items, note, subtotal, discount, total }) {
+      async function printSlipViaBluetooth({ title, tableNo, timeText, items, note, subtotal, discount, total, paymentLabel }) {
         const width = state.slipSize === "80" ? 576 : 384;
         const lines = [];
         lines.push({ text: state.shopName, size: 28, bold: true, align: "center" });
         lines.push({ text: `${title} · โต๊ะ ${tableNo}`, size: 20, bold: true, align: "center" });
         lines.push({ text: timeText || new Date().toLocaleTimeString("th-TH"), size: 16, bold: false, align: "center" });
+        if (paymentLabel) lines.push({ text: `ชำระโดย: ${paymentLabel}`, size: 16, bold: false, align: "center" });
         lines.push({ hr: true });
         for (const c of (items || [])) {
           const qty = Number(c.qty || 1);
@@ -808,7 +801,7 @@
 
         const bytes = canvasToRasterEscPos(canvas);
         const ok = await writeBtBytes(bytes);
-        if (ok) alert("ส่งบิลไปเครื่องพิมพ์บลูทูธแล้ว");
+        if (ok) alert("พิมพ์บลูทูธเรียบร้อย");
       }
 
       function pausePolling() { if (pollTimer) { clearInterval(pollTimer); pollTimer = null; } }
@@ -872,7 +865,7 @@
       function speakAmountThai(amount, tableNo = null) { speakThaiText(tableNo ? `โต๊ะ ${tableNo} ยอดชำระ ${Number(amount || 0)} บาทครับ` : `ยอดชำระ ${Number(amount || 0)} บาทครับ`); }
       function speakPaymentConfirmed(amount, tableNo = null) { speakThaiText(tableNo ? `โต๊ะ ${tableNo} ชำระเงินสำเร็จ ${Number(amount || 0)} บาทครับ` : `ชำระเงินสำเร็จ ${Number(amount || 0)} บาทครับ`); }
 
-      function showPromptPayQrModal({ tableNo, amount, title = "QR ชำระเงิน", onDone = null, showPrint = true }) {
+      function showPromptPayQrModal({ tableNo, amount, items = [], note = "", subtotal = null, discount = 0, paymentLabel = "QR / PromptPay", title = "QR ชำระเงิน", onDone = null, showPrint = true }) {
         const useBankImage = state.qrMode === "image" && Boolean(state.qrImage);
         const pp = (state.promptPayId || "0812345678").trim();
         const qrUrl = useBankImage ? state.qrImage : getQrImageUrl(buildPromptPayPayload(pp, amount), 240);
@@ -889,15 +882,25 @@
             <div class="price" style="font-size:24px; margin:8px 0;">ยอดชำระ ${Number(amount || 0)} ฿</div>
             <img src="${escapeHtml(qrUrl)}" alt="QR ชำระเงิน" width="230" height="230" style="border-radius:14px; border:1px solid var(--border); background:#fff; padding:6px; object-fit:contain;" />
             <div class="muted" style="margin-top:8px;">${hint}</div>
-            <div class="row no-print" style="justify-content:center; margin-top:14px;">
+            <div class="row" style="justify-content:center; margin-top:14px;">
               <button type="button" id="btnQrSpeak">🔊 ฟังยอดเงิน</button>
-              ${showPrint ? `<button type="button" id="btnQrPrint">พิมพ์ใบเสร็จ</button>` : ""}
+              ${showPrint ? `<button type="button" class="ok" id="btnQrPrint">พิมพ์ใบเสร็จ BT</button>` : ""}
               <button type="button" class="primary" id="btnQrDone">${onDone ? "ยืนยันรับเงินแล้ว" : "ปิดหน้าต่าง"}</button>
             </div>
           </div>
         `);
         document.getElementById("btnQrSpeak").onclick = () => speakAmountThai(amount, tableNo);
-        document.getElementById("btnQrPrint")?.addEventListener("click", () => window.print());
+        document.getElementById("btnQrPrint")?.addEventListener("click", () => printSlipViaBluetooth({
+          title: "ใบเสร็จรับเงิน",
+          tableNo,
+          timeText: new Date().toLocaleTimeString("th-TH"),
+          items,
+          note,
+          subtotal,
+          discount,
+          total: Number(amount || 0),
+          paymentLabel
+        }));
         document.getElementById("btnQrDone").onclick = () => {
           window.speechSynthesis?.cancel?.();
           if (onDone) { onDone(); speakPaymentConfirmed(amount, tableNo); }
@@ -1120,9 +1123,8 @@
             <hr class="slip-hr" />
             <div class="slip-row"><strong>ยอดรวม</strong><strong>${total} ฿</strong></div>
           </div>
-          <div class="row no-print" style="justify-content:center; margin-top:12px;">
+          <div class="row" style="justify-content:center; margin-top:12px;">
             <button type="button" class="ok" id="btnBtPrintPending">พิมพ์บลูทูธ</button>
-            <button type="button" class="primary" onclick="window.print()">พิมพ์</button>
           </div>
         `);
         document.getElementById("btnBtPrintPending").onclick = () => printSlipViaBluetooth({ title: "บิลเตรียมทำ QR", tableNo: order.table, timeText, items, note: order.note, total });
@@ -1135,7 +1137,7 @@
             <div class="row" style="justify-content:space-between;">
               <strong>โต๊ะ ${escapeHtml(o.table)} · ${Number(o.total || 0)} ฿</strong>
               <div class="row">
-                <button type="button" class="small" data-print-pending="${escapeHtml(o.id)}">พิมพ์บิล</button>
+                <button type="button" class="small" data-print-pending="${escapeHtml(o.id)}">พิมพ์ BT</button>
                 <button type="button" class="small ok" data-merge="${escapeHtml(o.id)}">รับเข้าบิลโต๊ะ</button>
               </div>
             </div>
@@ -1216,7 +1218,7 @@
         const topItems = Array.from(itemMap.values()).sort((a, b) => b.qty - a.qty).slice(0, 6);
 
         const salesHtml = filteredList.length
-          ? filteredList.map((s) => `<div class="history-entry"><div><div><strong>โต๊ะ ${escapeHtml(s.table)}</strong> · ${escapeHtml(s.dateKey)} ${escapeHtml(s.approvedAt || "")}</div><div class="muted">วิธีชำระ: ${escapeHtml(s.paymentMethod || "cash")} · ${(s.items || []).map((i) => `${escapeHtml(i.name)}×${i.qty}`).join(", ")}</div></div><div class="row"><strong>${Number(s.total || 0)} ฿</strong><button type="button" class="small danger" data-del-sale="${escapeHtml(s.saleId)}">ลบ</button></div></div>`).join("")
+          ? filteredList.map((s) => `<div class="history-entry"><div><div><strong>โต๊ะ ${escapeHtml(s.table)}</strong> · ${escapeHtml(s.dateKey)} ${escapeHtml(s.approvedAt || "")}</div><div class="muted">วิธีชำระ: ${escapeHtml(s.paymentMethod || "cash")} · ${(s.items || []).map((i) => `${escapeHtml(i.name)}×${i.qty}`).join(", ")}</div></div><div class="row"><strong>${Number(s.total || 0)} ฿</strong><button type="button" class="small" data-print-sale="${escapeHtml(s.saleId)}">พิมพ์ BT</button><button type="button" class="small danger" data-del-sale="${escapeHtml(s.saleId)}">ลบ</button></div></div>`).join("")
           : `<div class="muted">ไม่มีรายการในช่วงที่เลือก</div>`;
 
         const voidHtml = (state.voidLogs || []).length
@@ -1258,6 +1260,24 @@
         document.getElementById("btnHistTabSales").onclick = () => { historyViewMode = "sales"; showHistoryModal(selectedDate, monthKey); };
         document.getElementById("btnHistTabVoid").onclick = () => { historyViewMode = "void"; showHistoryModal(selectedDate, monthKey); };
         document.getElementById("btnExportCsv").onclick = () => exportSalesCsv(filteredList, selectedDate ? dayKey : monthKey);
+
+        document.querySelectorAll("[data-print-sale]").forEach((btn) => {
+          btn.onclick = () => {
+            const sale = list.find((s) => s.saleId === btn.dataset.printSale);
+            if (!sale) return;
+            printSlipViaBluetooth({
+              title: "ใบเสร็จรับเงิน",
+              tableNo: sale.table,
+              timeText: `${sale.dateKey} ${sale.approvedAt || ""}`,
+              items: sale.items || [],
+              note: sale.note || "",
+              subtotal: sale.subtotal,
+              discount: sale.discount || 0,
+              total: sale.total || 0,
+              paymentLabel: sale.paymentMethod === "promptpay" ? "QR / PromptPay" : "เงินสด"
+            });
+          };
+        });
 
         document.querySelectorAll("[data-del-sale]").forEach((btn) => {
           btn.onclick = async () => {
@@ -1471,7 +1491,10 @@
         countEl.textContent = String(state.openBills.length); countEl.classList.remove("hidden");
         box.innerHTML = state.openBills.map((b) => `<div class="open-bill-card"><div class="row" style="justify-content:space-between;"><strong>โต๊ะ ${b.table} · ${b.total} ฿ <span class="muted">(${b.rounds || 1} รอบ)</span></strong><div class="row"><button type="button" class="small" data-bill-qr="${b.id}">QR</button><button type="button" class="small ok" data-bill-checkout="${b.id}">เช็กบิล</button></div></div><div class="muted" style="margin-top:4px;">${(b.items || []).map((i) => `${escapeHtml(i.name)}×${i.qty}`).join(", ")}</div></div>`).join("");
         box.querySelectorAll("[data-bill-qr]").forEach((btn) => {
-          btn.onclick = () => { const bill = state.openBills.find((b) => b.id === btn.dataset.billQr); if (bill) showPromptPayQrModal({ tableNo: bill.table, amount: bill.total, title: "QR บิลโต๊ะ", showPrint: false }); };
+          btn.onclick = () => {
+            const bill = state.openBills.find((b) => b.id === btn.dataset.billQr);
+            if (bill) showPromptPayQrModal({ tableNo: bill.table, amount: bill.total, items: bill.items || [], note: bill.note || "", subtotal: bill.subtotal, discount: bill.discount || 0, title: "QR บิลโต๊ะ", showPrint: true });
+          };
         });
         box.querySelectorAll("[data-bill-checkout]").forEach((btn) => {
           btn.onclick = () => {
@@ -1484,7 +1507,7 @@
               saveState(true); renderOpenBills(); await removeOpenBillFromCloud(bill.table); await pushSaleToCloud(sale);
             };
             const method = document.getElementById("paymentMethod")?.value || "cash";
-            if (method === "promptpay") showPromptPayQrModal({ tableNo: bill.table, amount: bill.total, title: "เช็กบิล QR", onDone: () => finishCheckout("promptpay") });
+            if (method === "promptpay") showPromptPayQrModal({ tableNo: bill.table, amount: bill.total, items: bill.items || [], note: bill.note || "", subtotal: bill.subtotal, discount: bill.discount || 0, title: "เช็กบิล QR", onDone: () => finishCheckout("promptpay") });
             else { finishCheckout("cash"); speakPaymentConfirmed(bill.total, bill.table); }
           };
         });
@@ -1578,9 +1601,8 @@
             <div class="slip-row"><span>ส่วนลด</span><strong>${discount} ฿</strong></div>
             <div class="slip-row"><strong>ยอดสุทธิ</strong><strong>${total} ฿</strong></div>
           </div>
-          <div class="row no-print" style="justify-content:center; margin-top:12px;">
+          <div class="row" style="justify-content:center; margin-top:12px;">
             <button type="button" class="ok" id="btnBtPrintCart">พิมพ์บลูทูธ</button>
-            <button type="button" class="primary" onclick="window.print()">พิมพ์</button>
           </div>
         `);
         document.getElementById("btnBtPrintCart").onclick = () => printSlipViaBluetooth({ title: "ใบสรุปรายการ", tableNo: currentTable, timeText, items: cart, note: document.getElementById("orderNote").value.trim(), subtotal, discount, total });
@@ -1599,7 +1621,7 @@
       document.getElementById("btnQrModal").onclick = showQrModal;
       document.getElementById("btnMenuModal").onclick = () => showMenuModal(null);
       document.getElementById("btnSettingsModal").onclick = showSettingsModal;
-      document.getElementById("btnSelfTest").onclick = () => openModal("Self-Test", `<div class="check-item">✓ เมนู ${state.menu.length} รายการ · พิมพ์บลูทูธ ESC/POS Raster + QR ธนาคาร/PromptPay + พิมพ์บิลคิวรอรับ QR + CSV + Void Log พร้อมใช้งาน</div>`);
+      document.getElementById("btnSelfTest").onclick = () => openModal("Self-Test", `<div class="check-item">✓ การพิมพ์ทุกรายการเป็นบลูทูธ ESC/POS Raster (บิล QR, ตะกร้า, ใบเสร็จ, ประวัติการขาย) พร้อมใช้งาน</div>`);
       document.getElementById("btnKitchenModal").onclick = showKitchenModal;
       document.getElementById("btnPendingModal").onclick = showPendingModal;
       document.getElementById("btnHistoryModal").onclick = () => { historyViewMode = "sales"; showHistoryModal(getTodayKey(), getTodayKey().slice(0, 7)); };
@@ -1614,7 +1636,7 @@
 
       document.getElementById("btnSubmitOrder").onclick = async () => {
         if (!cart.length) return;
-        const { discount, total } = getCartTotals(), record = { id: String(Date.now()), table: currentTable, orderType, discount, items: cart.map((i) => ({ ...i })), total, note: document.getElementById("orderNote").value.trim(), paymentMethod: document.getElementById("paymentMethod").value || "promptpay", createdAt: new Date().toLocaleTimeString("th-TH") };
+        const { subtotal, discount, total } = getCartTotals(), record = { id: String(Date.now()), table: currentTable, orderType, subtotal, discount, items: cart.map((i) => ({ ...i })), total, note: document.getElementById("orderNote").value.trim(), paymentMethod: document.getElementById("paymentMethod").value || "promptpay", createdAt: new Date().toLocaleTimeString("th-TH") };
         if (isOrderMode) {
           let synced = false; if (state.firebaseUrl) { try { synced = await pushOrderToCloud(record); } catch {} }
           state.pendingOrders.unshift(record); saveState(true); cart = []; document.getElementById("orderNote").value = ""; renderCart();
@@ -1631,7 +1653,7 @@
           const sale = { ...bill, saleId: `sale_${bill.id}_${Date.now()}`, paymentMethod: record.paymentMethod, dateKey: getTodayKey(), approvedAt: new Date().toLocaleTimeString("th-TH") };
           state.salesHistory.unshift(sale);
           await removeOpenBillFromCloud(bill.table); await pushSaleToCloud(sale); saveState(true); cart = []; document.getElementById("orderNote").value = ""; renderCart(); renderOpenBills();
-          if (record.paymentMethod === "promptpay") showPromptPayQrModal({ tableNo: currentTable, amount: total, title: "ชำระเงิน QR" });
+          if (record.paymentMethod === "promptpay") showPromptPayQrModal({ tableNo: currentTable, amount: total, items: record.items, note: record.note, subtotal, discount, paymentLabel: "QR / PromptPay", title: "ชำระเงิน QR" });
           else { openModal("รับเงินสดเรียบร้อย", `<div>โต๊ะ ${currentTable} · ยอด <strong>${total} ฿</strong></div>`); speakPaymentConfirmed(total, currentTable); }
         }
       };

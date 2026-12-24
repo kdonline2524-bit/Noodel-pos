@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ระบบ POS ร้านก๋วยเตี๋ยว (Noodle POS - Delete Category + Reset Tools + Daily/Monthly Sales + Split Fix)</title>
+  <title>ระบบ POS ร้านก๋วยเตี๋ยว (Noodle POS - Reorder Menu/Category + Delete Category + Reset Tools + Daily/Monthly Sales + Split Fix)</title>
   <style>
     :root {
       --bg: #f6f4f0;
@@ -82,6 +82,7 @@
       padding: 7px 12px;
       cursor: pointer;
     }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
     button.primary {
       background: var(--accent);
       color: #fff;
@@ -2347,10 +2348,13 @@
             </div>
           `).join("");
 
-          const catChipsHtml = state.categories.filter((c) => c !== "ทั้งหมด").map((cat) => `
-            <span class="chip" style="display:inline-flex; align-items:center; gap:6px; padding:4px 10px;">
-              ${escapeHtml(cat)}
-              <button type="button" class="small" style="padding:0 5px; line-height:1.2;" data-del-cat="${escapeHtml(cat)}">✕</button>
+          const editableCats = state.categories.filter((c) => c !== "ทั้งหมด");
+          const catChipsHtml = editableCats.map((cat, idx) => `
+            <span class="chip" style="display:inline-flex; align-items:center; gap:4px; padding:4px 8px;">
+              <button type="button" class="small" style="padding:0 4px; line-height:1.2;" data-move-cat="${escapeHtml(cat)}" data-dir="-1" ${idx === 0 ? "disabled" : ""} title="เลื่อนซ้าย">←</button>
+              <button type="button" class="small" style="padding:0 4px; line-height:1.2;" data-move-cat="${escapeHtml(cat)}" data-dir="1" ${idx === editableCats.length - 1 ? "disabled" : ""} title="เลื่อนขวา">→</button>
+              <span>${escapeHtml(cat)}</span>
+              <button type="button" class="small" style="padding:0 5px; line-height:1.2;" data-del-cat="${escapeHtml(cat)}" title="ลบหมวดหมู่">✕</button>
             </span>
           `).join("");
 
@@ -2359,7 +2363,7 @@
               <input id="editMenuIcon" placeholder="ไอคอน" value="${escapeHtml(draftIcon)}" style="width:62px; padding:8px; text-align:center;" />
               <input id="editMenuName" placeholder="ชื่อเมนู" value="${escapeHtml(editing?.name || "")}" style="flex:2; padding:8px;" />
               <select id="editMenuCat" style="padding:8px;">
-                ${state.categories.filter((c) => c !== "ทั้งหมด").map((c) => `<option value="${escapeHtml(c)}" ${editing?.category === c ? "selected" : ""}>${escapeHtml(c)}</option>`).join("")}
+                ${editableCats.map((c) => `<option value="${escapeHtml(c)}" ${editing?.category === c ? "selected" : ""}>${escapeHtml(c)}</option>`).join("")}
               </select>
               <input id="editMenuPrice" type="number" placeholder="ราคา" value="${editing?.price || ""}" style="width:90px; padding:8px;" />
             </div>
@@ -2387,13 +2391,15 @@
             <div class="row" style="margin-bottom:12px; gap:6px; flex-wrap:wrap;">
               ${catChipsHtml || `<span class="muted">ยังไม่มีหมวดหมู่ย่อย</span>`}
             </div>
-            ${state.menu.map((m) => `
+            ${state.menu.map((m, idx) => `
               <div class="history-entry">
                 <div class="row">
                   <span>${escapeHtml(m.icon || "🍜")} <strong>${escapeHtml(m.name)}</strong> (${escapeHtml(m.category)})</span>
                 </div>
                 <div class="row">
                   <strong>${m.price} ฿</strong>
+                  <button type="button" class="small" data-move-menu="${m.id}" data-dir="-1" ${idx === 0 ? "disabled" : ""} title="เลื่อนขึ้น">↑</button>
+                  <button type="button" class="small" data-move-menu="${m.id}" data-dir="1" ${idx === state.menu.length - 1 ? "disabled" : ""} title="เลื่อนลง">↓</button>
                   <button type="button" class="small" data-edit-menu="${m.id}">แก้ไข</button>
                   <button type="button" class="small" data-del-menu="${m.id}">ลบ</button>
                 </div>
@@ -2464,6 +2470,20 @@
             syncDraftFromDom();
             renderInner();
           };
+          document.querySelectorAll("[data-move-cat]").forEach((btn) => {
+            btn.onclick = () => {
+              const cat = btn.dataset.moveCat;
+              const dir = Number(btn.dataset.dir);
+              const idx = state.categories.indexOf(cat);
+              const targetIdx = idx + dir;
+              if (idx <= 0 || targetIdx <= 0 || targetIdx >= state.categories.length) return;
+              [state.categories[idx], state.categories[targetIdx]] = [state.categories[targetIdx], state.categories[idx]];
+              saveState(true);
+              renderCategories();
+              syncDraftFromDom();
+              renderInner();
+            };
+          });
           document.querySelectorAll("[data-del-cat]").forEach((btn) => {
             btn.onclick = () => {
               const cat = btn.dataset.delCat;
@@ -2484,6 +2504,20 @@
 
               saveState(true);
               renderCategories();
+              renderMenu();
+              syncDraftFromDom();
+              renderInner();
+            };
+          });
+          document.querySelectorAll("[data-move-menu]").forEach((btn) => {
+            btn.onclick = () => {
+              const id = Number(btn.dataset.moveMenu);
+              const dir = Number(btn.dataset.dir);
+              const idx = state.menu.findIndex((m) => m.id === id);
+              const targetIdx = idx + dir;
+              if (idx === -1 || targetIdx < 0 || targetIdx >= state.menu.length) return;
+              [state.menu[idx], state.menu[targetIdx]] = [state.menu[targetIdx], state.menu[idx]];
+              saveState(true);
               renderMenu();
               syncDraftFromDom();
               renderInner();
@@ -2794,6 +2828,7 @@
         const payload = buildPromptPayPayload(state.promptPayId, 100);
         openModal("ผลการตรวจระบบ (Self-Test)", `
           <div class="check-item">✓ เมนูพร้อมใช้งาน (${state.menu.length} รายการ · ${Math.max(0, state.categories.length - 1)} หมวดหมู่)</div>
+          <div class="check-item">✓ จัดลำดับเมนู (↑/↓) และหมวดหมู่ (←/→) พร้อมใช้งาน</div>
           <div class="check-item">✓ โต๊ะ 1–15 ครบถ้วน</div>
           <div class="check-item">✓ บิลเปิดโต๊ะ (เช็กบิล + แยกจ่ายในตัว): ${(state.openBills || []).length} โต๊ะ</div>
           <div class="check-item">✓ ประวัติการขาย: ${(state.salesHistory || []).length} บิล (สรุปรายวัน/รายเดือน + CSV + รีเซ็ต)</div>

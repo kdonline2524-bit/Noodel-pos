@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ระบบ POS ร้านก๋วยเตี๋ยว (Noodle POS - Reset Tools + Daily/Monthly Sales + Split Fix)</title>
+  <title>ระบบ POS ร้านก๋วยเตี๋ยว (Noodle POS - Delete Category + Reset Tools + Daily/Monthly Sales + Split Fix)</title>
   <style>
     :root {
       --bg: #f6f4f0;
@@ -2347,6 +2347,13 @@
             </div>
           `).join("");
 
+          const catChipsHtml = state.categories.filter((c) => c !== "ทั้งหมด").map((cat) => `
+            <span class="chip" style="display:inline-flex; align-items:center; gap:6px; padding:4px 10px;">
+              ${escapeHtml(cat)}
+              <button type="button" class="small" style="padding:0 5px; line-height:1.2;" data-del-cat="${escapeHtml(cat)}">✕</button>
+            </span>
+          `).join("");
+
           openModal(editing ? `แก้ไขเมนู: ${editing.name}` : "จัดการเมนู & ตัวเลือก", `
             <div class="row" style="margin-bottom:8px;">
               <input id="editMenuIcon" placeholder="ไอคอน" value="${escapeHtml(draftIcon)}" style="width:62px; padding:8px; text-align:center;" />
@@ -2376,6 +2383,9 @@
             <div class="row" style="margin-bottom:8px;">
               <input id="newCatName" placeholder="เพิ่มหมวดหมู่ใหม่" style="flex:1; padding:7px;" />
               <button type="button" class="small" id="btnAddCat">เพิ่มหมวด</button>
+            </div>
+            <div class="row" style="margin-bottom:12px; gap:6px; flex-wrap:wrap;">
+              ${catChipsHtml || `<span class="muted">ยังไม่มีหมวดหมู่ย่อย</span>`}
             </div>
             ${state.menu.map((m) => `
               <div class="history-entry">
@@ -2454,6 +2464,31 @@
             syncDraftFromDom();
             renderInner();
           };
+          document.querySelectorAll("[data-del-cat]").forEach((btn) => {
+            btn.onclick = () => {
+              const cat = btn.dataset.delCat;
+              const remaining = state.categories.filter((c) => c !== cat);
+              const fallbackCat = remaining.find((c) => c !== "ทั้งหมด") || "ก๋วยเตี๋ยว";
+
+              const affectedCount = state.menu.filter((m) => m.category === cat).length;
+              const msg = affectedCount
+                ? `หมวด "${cat}" มีเมนูอยู่ ${affectedCount} รายการ ยืนยันลบและย้ายไปที่ "${fallbackCat}" ใช่หรือไม่?`
+                : `ยืนยันลบหมวด "${cat}" ใช่หรือไม่?`;
+              if (!confirm(msg)) return;
+
+              state.menu.forEach((m) => {
+                if (m.category === cat) m.category = fallbackCat;
+              });
+              state.categories = remaining.includes("ทั้งหมด") ? remaining : ["ทั้งหมด", ...remaining];
+              if (activeCategory === cat) activeCategory = "ทั้งหมด";
+
+              saveState(true);
+              renderCategories();
+              renderMenu();
+              syncDraftFromDom();
+              renderInner();
+            };
+          });
           document.getElementById("btnSaveMenuItem").onclick = () => {
             syncDraftFromDom();
             const name = document.getElementById("editMenuName").value.trim();
@@ -2758,7 +2793,7 @@
         const noDup = (sampleUrl.match(/https?:\/\//g) || []).length === 1;
         const payload = buildPromptPayPayload(state.promptPayId, 100);
         openModal("ผลการตรวจระบบ (Self-Test)", `
-          <div class="check-item">✓ เมนูพร้อมใช้งาน (${state.menu.length} รายการ)</div>
+          <div class="check-item">✓ เมนูพร้อมใช้งาน (${state.menu.length} รายการ · ${Math.max(0, state.categories.length - 1)} หมวดหมู่)</div>
           <div class="check-item">✓ โต๊ะ 1–15 ครบถ้วน</div>
           <div class="check-item">✓ บิลเปิดโต๊ะ (เช็กบิล + แยกจ่ายในตัว): ${(state.openBills || []).length} โต๊ะ</div>
           <div class="check-item">✓ ประวัติการขาย: ${(state.salesHistory || []).length} บิล (สรุปรายวัน/รายเดือน + CSV + รีเซ็ต)</div>

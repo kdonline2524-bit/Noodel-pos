@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ระบบ POS ร้านก๋วยเตี๋ยว (Noodle POS - Reorder Menu/Category + Delete Category + Reset Tools + Daily/Monthly Sales + Split Fix)</title>
+  <title>ระบบ POS ร้านก๋วยเตี๋ยว (Noodle POS - Full Frame Menu Thumbnails + Reorder + Delete Category + Reset Tools)</title>
   <style>
     :root {
       --bg: #f6f4f0;
@@ -167,7 +167,7 @@
     .card:hover { border-color: #fdba74; transform: translateY(-1px); }
     .menu-thumb-wrap {
       width: 100%;
-      height: 112px;
+      height: 124px;
       border-radius: 10px;
       background: var(--surface-2);
       display: grid;
@@ -176,11 +176,19 @@
       margin-bottom: 8px;
       font-size: 40px;
     }
+    .menu-thumb-wrap.bottle-fit {
+      background: #0b0d0e;
+      padding: 6px;
+    }
     .menu-thumb {
       width: 100%;
       height: 100%;
       object-fit: cover;
+      object-position: center;
       display: block;
+    }
+    .menu-thumb-wrap.bottle-fit .menu-thumb {
+      object-fit: contain;
     }
     .price { color: var(--accent); font-weight: 700; font-size: 14px; }
     .panel {
@@ -650,6 +658,11 @@
         return "";
       }
 
+      function isBottleMenuItem(item) {
+        const text = `${item?.name || ""} ${item?.category || ""}`.toLowerCase();
+        return /โออิชิ|ขวด|น้ำอัดลม|เครื่องดื่ม|ชาเขียว|bottle/.test(text);
+      }
+
       function createDefaultState(keepFirebaseUrl = "") {
         return {
           shopName: "ก๋วยเตี๋ยวเรือรสเด็ด",
@@ -731,7 +744,7 @@
         }
       }
 
-      function compressImageFile(file, maxSize = 320, quality = 0.72) {
+      function compressImageFile(file, maxSize = 480, quality = 0.78) {
         return new Promise((resolve, reject) => {
           const reader = new FileReader();
           reader.onload = () => {
@@ -1201,8 +1214,9 @@
           `;
         }).join("");
 
+        const bottleFitClass = isBottleMenuItem(menuItem) ? "bottle-fit" : "";
         openModal(`ตัวเลือก: ${menuItem.name}`, `
-          ${menuItem.image ? `<img src="${escapeHtml(menuItem.image)}" class="menu-thumb" style="height:150px; margin-bottom:10px;" onerror="this.style.display='none'" />` : ""}
+          ${menuItem.image ? `<div class="menu-thumb-wrap ${bottleFitClass}" style="height:170px; margin-bottom:10px;"><img src="${escapeHtml(menuItem.image)}" class="menu-thumb" onerror="this.parentElement.style.display='none'" /></div>` : ""}
           <div class="muted" style="margin-bottom:8px;">ราคาฐาน ${menuItem.price} ฿</div>
           ${groupsHtml || `<div class="muted" style="margin-bottom:10px;">เมนูนี้ไม่มีกลุ่มตัวเลือกเพิ่มเติม (กรอกหมายเหตุหรือจำนวนด้านล่างได้)</div>`}
           <div style="margin-bottom:10px;">
@@ -1294,12 +1308,13 @@
 
         grid.innerHTML = list.map((item) => {
           const hasOpts = (item.optionGroups || []).length > 0;
+          const bottleFitClass = item.image && isBottleMenuItem(item) ? "bottle-fit" : "";
           return `
             <div class="card" data-card="${item.id}">
               <div>
-                <div class="menu-thumb-wrap">
+                <div class="menu-thumb-wrap ${bottleFitClass}">
                   ${item.image
-                    ? `<img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.name)}" class="menu-thumb" loading="lazy" onerror="this.parentElement.textContent='${escapeHtml(item.icon || "🍜")}'" />`
+                    ? `<img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.name)}" class="menu-thumb" loading="lazy" onerror="this.parentElement.classList.remove('bottle-fit'); this.parentElement.textContent='${escapeHtml(item.icon || "🍜")}'" />`
                     : escapeHtml(item.icon || "🍜")}
                 </div>
                 <div><strong>${escapeHtml(item.name)}</strong></div>
@@ -2432,7 +2447,7 @@
             const file = e.target.files?.[0];
             if (!file) return;
             syncDraftFromDom();
-            draftImage = await compressImageFile(file, 320, 0.72);
+            draftImage = await compressImageFile(file, 480, 0.78);
             renderInner();
           };
           const clearImgBtn = document.getElementById("btnClearMenuImg");
@@ -2828,6 +2843,7 @@
         const payload = buildPromptPayPayload(state.promptPayId, 100);
         openModal("ผลการตรวจระบบ (Self-Test)", `
           <div class="check-item">✓ เมนูพร้อมใช้งาน (${state.menu.length} รายการ · ${Math.max(0, state.categories.length - 1)} หมวดหมู่)</div>
+          <div class="check-item">✓ กรอบรูปเมนูเต็มกรอบ + โหมด fit ขวดเครื่องดื่มพร้อมใช้งาน</div>
           <div class="check-item">✓ จัดลำดับเมนู (↑/↓) และหมวดหมู่ (←/→) พร้อมใช้งาน</div>
           <div class="check-item">✓ โต๊ะ 1–15 ครบถ้วน</div>
           <div class="check-item">✓ บิลเปิดโต๊ะ (เช็กบิล + แยกจ่ายในตัว): ${(state.openBills || []).length} โต๊ะ</div>

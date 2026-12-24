@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ระบบ POS ร้านก๋วยเตี๋ยว (Noodle POS - Full Cloud Catalog + Images + Options)</title>
+  <title>ระบบ POS ร้านก๋วยเตี๋ยว (Noodle POS - Full Frame Menu Gallery + Cloud Sync)</title>
   <style>
     :root {
       --bg: #f6f4f0;
@@ -117,7 +117,7 @@
       margin: 0 auto;
       align-items: start;
     }
-    .layout.order-only { grid-template-columns: 1fr; max-width: 840px; }
+    .layout.order-only { grid-template-columns: 1fr; max-width: 880px; }
     @media (max-width: 960px) {
       .layout { grid-template-columns: 1fr; }
     }
@@ -149,47 +149,104 @@
     }
     .grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
       gap: 12px;
+    }
+    .layout.order-only .grid {
+      grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+      gap: 14px;
     }
     .card {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 14px;
+      border-radius: 16px;
       padding: 10px;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
       gap: 8px;
       cursor: pointer;
-      transition: transform 0.12s ease, border-color 0.12s ease;
+      transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+      box-shadow: 0 2px 8px rgba(31, 35, 40, 0.04);
     }
-    .card:hover { border-color: #fdba74; transform: translateY(-1px); }
+    .card:hover {
+      border-color: #fdba74;
+      transform: translateY(-2px);
+      box-shadow: 0 8px 18px rgba(234, 88, 12, 0.09);
+    }
+    .menu-title {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      line-height: 1.35;
+      min-height: 2.7em;
+    }
     .menu-thumb-wrap {
       width: 100%;
-      height: 124px;
-      border-radius: 10px;
-      background: var(--surface-2);
+      aspect-ratio: 4 / 3;
+      height: auto;
+      border-radius: 12px;
+      background: linear-gradient(180deg, #fffaf4 0%, #f4ebe0 100%);
+      border: 1px solid var(--border);
       display: grid;
       place-items: center;
       overflow: hidden;
       margin-bottom: 8px;
-      font-size: 40px;
-    }
-    .menu-thumb-wrap.bottle-fit {
-      background: #0b0d0e;
       padding: 6px;
+      font-size: 42px;
     }
     .menu-thumb {
       width: 100%;
       height: 100%;
-      object-fit: cover;
+      object-fit: contain;
       object-position: center;
+      border-radius: 8px;
       display: block;
+    }
+    .menu-thumb-wrap.fit-cover {
+      padding: 0;
+      background: var(--surface-2);
+    }
+    .menu-thumb-wrap.fit-cover .menu-thumb {
+      object-fit: cover;
+      border-radius: 0;
+    }
+    .menu-thumb-wrap.fit-contain {
+      padding: 8px;
+      background: radial-gradient(circle at top, #ffffff 0%, #f3ece2 100%);
+    }
+    .menu-thumb-wrap.fit-contain .menu-thumb {
+      object-fit: contain;
+    }
+    .menu-thumb-wrap.bottle-fit {
+      padding: 10px;
+      background: radial-gradient(circle at top, #ffffff 0%, #efe7de 100%);
     }
     .menu-thumb-wrap.bottle-fit .menu-thumb {
       object-fit: contain;
     }
+    .picker-hero {
+      width: 100%;
+      height: 215px;
+      border-radius: 14px;
+      margin-bottom: 12px;
+      padding: 10px;
+      background: linear-gradient(180deg, #fffaf4 0%, #f2e8dc 100%);
+      border: 1px solid var(--border);
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+    }
+    .picker-hero.fit-cover { padding: 0; }
+    .picker-hero img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      border-radius: 10px;
+      display: block;
+    }
+    .picker-hero.fit-cover img { object-fit: cover; border-radius: 0; }
     .price { color: var(--accent); font-weight: 700; font-size: 14px; }
     .panel {
       background: var(--surface);
@@ -291,25 +348,6 @@
       margin-bottom: 6px;
       font-size: 13px;
     }
-    .summary-kpi-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-      gap: 8px;
-      margin-bottom: 12px;
-    }
-    .kpi-card {
-      border: 1px solid var(--border);
-      background: #faf8f5;
-      border-radius: 10px;
-      padding: 10px;
-    }
-    .danger-zone {
-      border: 1px solid #fecaca;
-      background: #fff5f5;
-      border-radius: 12px;
-      padding: 12px;
-      margin-top: 14px;
-    }
     .pending-card {
       background: #fffbeb;
       border: 1px solid #f59e0b;
@@ -324,17 +362,6 @@
       padding: 10px;
       margin-bottom: 8px;
     }
-    .split-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-      padding: 9px 10px;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      margin-bottom: 8px;
-      background: #faf8f5;
-    }
     .kds-card {
       background: #fffaf5;
       border: 1px solid #fdba74;
@@ -342,12 +369,6 @@
       padding: 12px;
       margin-bottom: 10px;
     }
-    .kds-item-line {
-      padding: 6px 0;
-      border-bottom: 1px dashed var(--border);
-      font-size: 14px;
-    }
-    .kds-item-line:last-child { border-bottom: 0; }
     .count-pill {
       display: inline-block;
       background: var(--danger);
@@ -358,17 +379,6 @@
       margin-left: 4px;
     }
     .count-pill.ok { background: var(--ok); }
-    .tag-addon {
-      display: inline-block;
-      background: var(--accent-soft);
-      color: #9a3412;
-      border: 1px solid #fdba74;
-      font-size: 11px;
-      padding: 1px 6px;
-      border-radius: 999px;
-      margin-left: 6px;
-      font-weight: 600;
-    }
     .option-group {
       border: 1px solid var(--border);
       border-radius: 10px;
@@ -384,52 +394,9 @@
       padding: 4px 0;
       font-size: 14px;
     }
-    .slip {
-      width: var(--slip-width);
-      max-width: 100%;
-      margin: 0 auto;
-      background: #fff;
-      color: #111;
-      border: 1px dashed var(--border);
-      border-radius: 8px;
-      padding: 14px;
-      font-size: 15px;
-      line-height: 1.7;
-    }
-    .slip.size-58 { width: 58mm; font-size: 14px; padding: 10px; }
-    .slip.size-80 { width: 80mm; font-size: 16px; padding: 14px; }
-    .slip.size-a4 { width: 100%; max-width: 620px; font-size: 18px; padding: 22px; }
-    .slip-logo {
-      display: block;
-      margin: 0 auto 8px;
-      max-height: 52px;
-      max-width: 100%;
-      object-fit: contain;
-      filter: grayscale(100%) contrast(1.25);
-    }
-    .slip-center { text-align: center; }
     .slip-hr { border: 0; border-top: 1px dashed #999; margin: 12px 0; }
     .slip-row { display: flex; justify-content: space-between; gap: 8px; }
-    .slip-item-img {
-      width: 34px;
-      height: 34px;
-      object-fit: cover;
-      border-radius: 4px;
-      margin-right: 6px;
-      vertical-align: middle;
-    }
     .hidden { display: none !important; }
-    @media print {
-      body * { visibility: hidden; }
-      #modalBody, #modalBody * { visibility: visible; }
-      .no-print { display: none !important; }
-      #modalBackdrop { position: static; background: #fff; padding: 0; }
-      .modal { border: none; box-shadow: none; max-height: none; padding: 0; }
-      #modalBody { position: static; width: 100%; }
-      .slip.size-58 { width: 58mm; margin: 0; border: none; }
-      .slip.size-80 { width: 80mm; margin: 0; border: none; }
-      .slip.size-a4 { width: 100%; max-width: none; margin: 0; border: none; }
-    }
   </style>
 </head>
 <body>
@@ -561,9 +528,7 @@
         }
       ];
 
-      function cloneOptions(groups) {
-        return JSON.parse(JSON.stringify(groups || []));
-      }
+      function cloneOptions(groups) { return JSON.parse(JSON.stringify(groups || [])); }
 
       const DEFAULT_OPTION_TEMPLATES = [
         { id: "tpl-noodle", name: "ชุดเส้นก๋วยเตี๋ยว", groups: cloneOptions(DEFAULT_OPTION_GROUPS) },
@@ -572,18 +537,18 @@
       ];
 
       const DEFAULT_MENU = [
-        { id: 1, name: "ก๋วยเตี๋ยวเรือหมูน้ำตก", category: "ก๋วยเตี๋ยว", price: 50, icon: "🍜", image: "", optionGroups: cloneOptions(DEFAULT_OPTION_GROUPS) },
-        { id: 2, name: "ก๋วยเตี๋ยวเรือเนื้อ", category: "ก๋วยเตี๋ยว", price: 60, icon: "🥩", image: "", optionGroups: cloneOptions(DEFAULT_OPTION_GROUPS) },
-        { id: 3, name: "เย็นตาโฟ", category: "ก๋วยเตี๋ยว", price: 55, icon: "🦑", image: "", optionGroups: cloneOptions(DEFAULT_OPTION_GROUPS) },
-        { id: 4, name: "ก๋วยเตี๋ยวต้มยำ", category: "ก๋วยเตี๋ยว", price: 55, icon: "🌶️", image: "", optionGroups: cloneOptions(DEFAULT_OPTION_GROUPS) },
-        { id: 5, name: "ข้าวหมูแดง", category: "ข้าว", price: 55, icon: "🍚", image: "", optionGroups: [] },
-        { id: 6, name: "ข้าวหมูกรอบ", category: "ข้าว", price: 60, icon: "🥓", image: "", optionGroups: [{ id: "egg", name: "ไข่", type: "multi", choices: [{ id: "fried-egg", label: "เพิ่มไข่ดาว", priceDelta: 10 }, { id: "no-coriander", label: "ไม่ผักชี", priceDelta: 0 }] }] },
-        { id: 7, name: "ข้าวกะเพราหมูไข่ดาว", category: "ข้าว", price: 60, icon: "🍳", image: "", optionGroups: [{ id: "spicy", name: "ความเผ็ด", type: "single", choices: [{ id: "mild", label: "เผ็ดน้อย", priceDelta: 0 }, { id: "normal", label: "เผ็ดปกติ", priceDelta: 0 }, { id: "extra-spicy", label: "เผ็ดมาก", priceDelta: 0 }] }] },
-        { id: 8, name: "ข้าวเปล่า", category: "ข้าว", price: 10, icon: "🍙", image: "", optionGroups: [] },
-        { id: 9, name: "น้ำเก๊กฮวย", category: "เครื่องดื่ม", price: 20, icon: "🌼", image: "", optionGroups: [] },
-        { id: 10, name: "ชาไทยเย็น", category: "เครื่องดื่ม", price: 25, icon: "🧋", image: "", optionGroups: [{ id: "sweet", name: "ความหวาน", type: "single", choices: [{ id: "less", label: "หวานน้อย", priceDelta: 0 }, { id: "normal", label: "ปกติ", priceDelta: 0 }] }] },
-        { id: 11, name: "แคบหมู", category: "ของทานเล่น", price: 20, icon: "🥓", image: "", optionGroups: [] },
-        { id: 12, name: "เกี๊ยวทอด", category: "ของทานเล่น", price: 25, icon: "🥟", image: "", optionGroups: [] }
+        { id: 1, name: "ก๋วยเตี๋ยวเรือหมูน้ำตก", category: "ก๋วยเตี๋ยว", price: 50, icon: "🍜", image: "", imageFit: "auto", optionGroups: cloneOptions(DEFAULT_OPTION_GROUPS) },
+        { id: 2, name: "ก๋วยเตี๋ยวเรือเนื้อ", category: "ก๋วยเตี๋ยว", price: 60, icon: "🥩", image: "", imageFit: "auto", optionGroups: cloneOptions(DEFAULT_OPTION_GROUPS) },
+        { id: 3, name: "เย็นตาโฟ", category: "ก๋วยเตี๋ยว", price: 55, icon: "🦑", image: "", imageFit: "auto", optionGroups: cloneOptions(DEFAULT_OPTION_GROUPS) },
+        { id: 4, name: "ก๋วยเตี๋ยวต้มยำ", category: "ก๋วยเตี๋ยว", price: 55, icon: "🌶️", image: "", imageFit: "auto", optionGroups: cloneOptions(DEFAULT_OPTION_GROUPS) },
+        { id: 5, name: "ข้าวหมูแดง", category: "ข้าว", price: 55, icon: "🍚", image: "", imageFit: "auto", optionGroups: [] },
+        { id: 6, name: "ข้าวหมูกรอบ", category: "ข้าว", price: 60, icon: "🥓", image: "", imageFit: "auto", optionGroups: [{ id: "egg", name: "ไข่", type: "multi", choices: [{ id: "fried-egg", label: "เพิ่มไข่ดาว", priceDelta: 10 }, { id: "no-coriander", label: "ไม่ผักชี", priceDelta: 0 }] }] },
+        { id: 7, name: "ข้าวกะเพราหมูไข่ดาว", category: "ข้าว", price: 60, icon: "🍳", image: "", imageFit: "auto", optionGroups: [{ id: "spicy", name: "ความเผ็ด", type: "single", choices: [{ id: "mild", label: "เผ็ดน้อย", priceDelta: 0 }, { id: "normal", label: "เผ็ดปกติ", priceDelta: 0 }, { id: "extra-spicy", label: "เผ็ดมาก", priceDelta: 0 }] }] },
+        { id: 8, name: "ข้าวเปล่า", category: "ข้าว", price: 10, icon: "🍙", image: "", imageFit: "auto", optionGroups: [] },
+        { id: 9, name: "น้ำเก๊กฮวย", category: "เครื่องดื่ม", price: 20, icon: "🌼", image: "", imageFit: "contain", optionGroups: [] },
+        { id: 10, name: "ชาไทยเย็น", category: "เครื่องดื่ม", price: 25, icon: "🧋", image: "", imageFit: "contain", optionGroups: [{ id: "sweet", name: "ความหวาน", type: "single", choices: [{ id: "less", label: "หวานน้อย", priceDelta: 0 }, { id: "normal", label: "ปกติ", priceDelta: 0 }] }] },
+        { id: 11, name: "แคบหมู", category: "ของทานเล่น", price: 20, icon: "🥓", image: "", imageFit: "auto", optionGroups: [] },
+        { id: 12, name: "เกี๊ยวทอด", category: "ของทานเล่น", price: 25, icon: "🥟", image: "", imageFit: "auto", optionGroups: [] }
       ];
 
       const params = new URLSearchParams(window.location.search);
@@ -591,58 +556,44 @@
       const urlTable = Math.min(15, Math.max(1, parseInt(params.get("table") || "1", 10) || 1));
       const urlDb = params.get("db") || "";
 
-      function getTodayKey() {
-        const d = new Date();
-        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-      }
+      function getTodayKey() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
       function normalizeDateKey(raw) { return (typeof raw === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw)) ? raw : getTodayKey(); }
       function escapeHtml(str) { return String(str || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
 
       function sanitizeBaseUrl(raw) {
-        const fallback = DEFAULT_BASE_URL;
-        const input = String(raw || "").trim();
+        const fallback = DEFAULT_BASE_URL, input = String(raw || "").trim();
         if (!input) return fallback;
-        try {
-          const u = new URL(input);
-          if (!/^https?:$/.test(u.protocol)) return fallback;
-          u.search = ""; u.hash = "";
-          let path = u.pathname || "/";
-          if (!path.endsWith("/")) path += "/";
-          return u.origin + path;
-        } catch { return fallback; }
+        try { const u = new URL(input); if (!/^https?:$/.test(u.protocol)) return fallback; u.search = ""; u.hash = ""; let p = u.pathname || "/"; if (!p.endsWith("/")) p += "/"; return u.origin + p; } catch { return fallback; }
       }
-
       function sanitizeDbUrl(raw) {
-        let s = String(raw || "").trim();
-        if (!s) return "";
-        try { const decoded = decodeURIComponent(s); if (decoded.startsWith("http")) s = decoded.trim(); } catch {}
+        let s = String(raw || "").trim(); if (!s) return "";
+        try { const d = decodeURIComponent(s); if (d.startsWith("http")) s = d.trim(); } catch {}
         s = s.replace(/\/+$/, "");
-        try {
-          const u = new URL(s);
-          if (u.protocol !== "https:" || !u.hostname.endsWith(".firebasedatabase.app")) return "";
-          return `${u.origin}${u.pathname.replace(/\/+$/, "")}`;
-        } catch { return ""; }
+        try { const u = new URL(s); if (u.protocol !== "https:" || !u.hostname.endsWith(".firebasedatabase.app")) return ""; return `${u.origin}${u.pathname.replace(/\/+$/, "")}`; } catch { return ""; }
       }
-
       function sanitizeImageUrl(raw) {
-        const s = String(raw || "").trim();
-        if (!s) return "";
+        const s = String(raw || "").trim(); if (!s) return "";
         if (/^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(s)) return s;
         try { const u = new URL(s); if (/^https?:$/.test(u.protocol)) return u.toString(); } catch {}
         return "";
       }
-
-      function isBottleMenuItem(item) {
-        return /โออิชิ|ขวด|น้ำอัดลม|เครื่องดื่ม|ชาเขียว|bottle/.test(`${item?.name || ""} ${item?.category || ""}`.toLowerCase());
+      function normalizeFit(raw) { return ["auto", "contain", "cover"].includes(raw) ? raw : "auto"; }
+      function isBottleMenuItem(item) { return /โออิชิ|ขวด|น้ำอัดลม|เครื่องดื่ม|ชาเขียว|bottle/.test(`${item?.name || ""} ${item?.category || ""}`.toLowerCase()); }
+      function getThumbFitClass(item) {
+        const fit = normalizeFit(item?.imageFit);
+        if (fit === "cover") return "fit-cover";
+        if (fit === "contain") return "fit-contain";
+        if (isBottleMenuItem(item)) return "bottle-fit";
+        return isOrderMode ? "fit-contain" : "fit-cover";
       }
 
       function createDefaultState(keepFirebaseUrl = "") {
         return {
-          shopName: "ก๋วยเตี๋ยวเรือรสเด็ด", shopLogo: "", promptPayId: "0812345678",
-          slipSize: "58", printMenuImages: false, skipPrintOnCheckout: false,
-          baseUrl: DEFAULT_BASE_URL, firebaseUrl: sanitizeDbUrl(keepFirebaseUrl || urlDb),
-          categories: [...DEFAULT_CATEGORIES], optionTemplates: cloneOptions(DEFAULT_OPTION_TEMPLATES),
-          menu: cloneOptions(DEFAULT_MENU), openBills: [], pendingOrders: [], kitchenQueue: [], salesHistory: [], inputHistory: []
+          shopName: "ก๋วยเตี๋ยวเรือรสเด็ด", shopLogo: "", promptPayId: "0812345678", slipSize: "58",
+          printMenuImages: false, skipPrintOnCheckout: false, baseUrl: DEFAULT_BASE_URL,
+          firebaseUrl: sanitizeDbUrl(keepFirebaseUrl || urlDb), categories: [...DEFAULT_CATEGORIES],
+          optionTemplates: cloneOptions(DEFAULT_OPTION_TEMPLATES), menu: cloneOptions(DEFAULT_MENU),
+          openBills: [], pendingOrders: [], kitchenQueue: [], salesHistory: [], inputHistory: []
         };
       }
 
@@ -660,7 +611,8 @@
               optionTemplates: Array.isArray(p.optionTemplates) ? p.optionTemplates : cloneOptions(DEFAULT_OPTION_TEMPLATES),
               menu: Array.isArray(p.menu) && p.menu.length ? p.menu.map((m) => ({
                 id: m.id, name: m.name, category: m.category || "ก๋วยเตี๋ยว", price: Number(m.price || 0),
-                icon: m.icon || "🍜", image: sanitizeImageUrl(m.image || ""), optionGroups: Array.isArray(m.optionGroups) ? m.optionGroups : []
+                icon: m.icon || "🍜", image: sanitizeImageUrl(m.image || ""), imageFit: normalizeFit(m.imageFit),
+                optionGroups: Array.isArray(m.optionGroups) ? m.optionGroups : []
               })) : cloneOptions(DEFAULT_MENU),
               openBills: Array.isArray(p.openBills) ? p.openBills : [], pendingOrders: Array.isArray(p.pendingOrders) ? p.pendingOrders : [],
               kitchenQueue: Array.isArray(p.kitchenQueue) ? p.kitchenQueue : [],
@@ -675,12 +627,11 @@
       let state = loadState();
       let activeCategory = "ทั้งหมด", searchQuery = "", orderType = "dinein", currentTable = isOrderMode ? urlTable : 1;
       let cart = [], soundEnabled = false, audioCtx = null, lastPendingIds = new Set(state.pendingOrders.map((o) => o.id));
-      let pollTimer = null, kdsTab = "bills", historyTab = "all", historyDateFilter = "";
+      let pollTimer = null;
       const channel = "BroadcastChannel" in window ? new BroadcastChannel(CHANNEL_NAME) : null;
 
       function pausePolling() { if (pollTimer) { clearInterval(pollTimer); pollTimer = null; } }
-
-      function compressImageDataUrl(src, maxSize = 220, quality = 0.62) {
+      function compressImageDataUrl(src, maxSize = 240, quality = 0.65) {
         return new Promise((resolve) => {
           const clean = sanitizeImageUrl(src);
           if (!clean) return resolve("");
@@ -689,18 +640,15 @@
           img.onload = () => {
             const scale = Math.min(1, maxSize / Math.max(img.width, img.height));
             const canvas = document.createElement("canvas");
-            canvas.width = Math.max(1, Math.round(img.width * scale));
-            canvas.height = Math.max(1, Math.round(img.height * scale));
+            canvas.width = Math.max(1, Math.round(img.width * scale)); canvas.height = Math.max(1, Math.round(img.height * scale));
             canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
             const out = canvas.toDataURL("image/jpeg", quality);
-            resolve(out.length <= 28000 ? out : "");
+            resolve(out.length <= 32000 ? out : "");
           };
-          img.onerror = () => resolve("");
-          img.src = clean;
+          img.onerror = () => resolve(""); img.src = clean;
         });
       }
-
-      function compressImageFile(file, maxSize = 480, quality = 0.78) {
+      function compressImageFile(file, maxSize = 520, quality = 0.8) {
         return new Promise((resolve, reject) => {
           const reader = new FileReader();
           reader.onload = () => {
@@ -708,8 +656,7 @@
             img.onload = () => {
               const scale = Math.min(1, maxSize / Math.max(img.width, img.height));
               const canvas = document.createElement("canvas");
-              canvas.width = Math.max(1, Math.round(img.width * scale));
-              canvas.height = Math.max(1, Math.round(img.height * scale));
+              canvas.width = Math.max(1, Math.round(img.width * scale)); canvas.height = Math.max(1, Math.round(img.height * scale));
               canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
               resolve(canvas.toDataURL("image/jpeg", quality));
             };
@@ -719,20 +666,12 @@
         });
       }
 
-      function crc16Ccitt(str) {
-        let crc = 0xffff;
-        for (let i = 0; i < str.length; i++) {
-          crc ^= str.charCodeAt(i) << 8;
-          for (let b = 0; b < 8; b++) crc = (crc & 0x8000) ? ((crc << 1) ^ 0x1021) & 0xffff : (crc << 1) & 0xffff;
-        }
-        return crc.toString(16).toUpperCase().padStart(4, "0");
-      }
+      function crc16Ccitt(str) { let crc = 0xffff; for (let i = 0; i < str.length; i++) { crc ^= str.charCodeAt(i) << 8; for (let b = 0; b < 8; b++) crc = (crc & 0x8000) ? ((crc << 1) ^ 0x1021) & 0xffff : (crc << 1) & 0xffff; } return crc.toString(16).toUpperCase().padStart(4, "0"); }
       function tlv(id, value) { const v = String(value || ""); return `${id}${String(v.length).padStart(2, "0")}${v}`; }
       function buildPromptPayPayload(mobile, amount) {
         const digits = String(mobile || "").replace(/\D/g, "");
         const merchantAccount = digits.length >= 13 ? tlv("00", "A000000677010112") + tlv("02", digits.slice(0, 13)) : tlv("00", "A000000677010111") + tlv("01", (digits.slice(-10).length === 10 ? "0066" + digits.slice(-10).slice(1) : "0066812345678"));
-        const amtNum = Number(amount || 0);
-        const body = tlv("00", "01") + tlv("01", amtNum > 0 ? "12" : "11") + tlv("29", merchantAccount) + tlv("52", "0000") + tlv("53", "764") + (amtNum > 0 ? tlv("54", amtNum.toFixed(2)) : "") + tlv("58", "TH") + "6304";
+        const amtNum = Number(amount || 0), body = tlv("00", "01") + tlv("01", amtNum > 0 ? "12" : "11") + tlv("29", merchantAccount) + tlv("52", "0000") + tlv("53", "764") + (amtNum > 0 ? tlv("54", amtNum.toFixed(2)) : "") + tlv("58", "TH") + "6304";
         return body + crc16Ccitt(body);
       }
       function getQrImageUrl(text, size = 220) { return `https://api.qrserver.com/v1/create-qr-code/?size=${size}x${size}&data=${encodeURIComponent(text)}`; }
@@ -760,26 +699,22 @@
         if (!state.firebaseUrl || isOrderMode) return false;
         const menuWithCloudImg = await Promise.all((state.menu || []).map(async (m) => ({
           id: m.id, name: m.name, category: m.category || "ก๋วยเตี๋ยว", price: Number(m.price || 0),
-          icon: m.icon || "🍜", image: await compressImageDataUrl(m.image || "", 220, 0.62), optionGroups: cloneOptions(m.optionGroups || [])
+          icon: m.icon || "🍜", image: await compressImageDataUrl(m.image || "", 240, 0.65),
+          imageFit: normalizeFit(m.imageFit), optionGroups: cloneOptions(m.optionGroups || [])
         })));
         const catalog = {
           shopName: state.shopName || "ก๋วยเตี๋ยวเรือรสเด็ด", shopLogo: await compressImageDataUrl(state.shopLogo || "", 180, 0.62),
           categories: state.categories || [...DEFAULT_CATEGORIES], optionTemplates: cloneOptions(state.optionTemplates || []),
           menu: menuWithCloudImg, updatedAt: Date.now()
         };
-        try {
-          const res = await fetch(`${state.firebaseUrl}/menuCatalog.json`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(catalog) });
-          return res.ok;
-        } catch { return false; }
+        try { const res = await fetch(`${state.firebaseUrl}/menuCatalog.json`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(catalog) }); return res.ok; } catch { return false; }
       }
 
       async function pullMenuCatalogFromCloud() {
         if (!state.firebaseUrl) return false;
         try {
-          const res = await fetch(`${state.firebaseUrl}/menuCatalog.json`);
-          if (!res.ok) return false;
-          const data = await res.json();
-          if (!data || !Array.isArray(data.menu) || !data.menu.length) return false;
+          const res = await fetch(`${state.firebaseUrl}/menuCatalog.json`); if (!res.ok) return false;
+          const data = await res.json(); if (!data || !Array.isArray(data.menu) || !data.menu.length) return false;
           if (data.shopName) state.shopName = data.shopName;
           if (data.shopLogo) state.shopLogo = sanitizeImageUrl(data.shopLogo) || state.shopLogo;
           if (Array.isArray(data.categories) && data.categories.length) state.categories = data.categories;
@@ -788,10 +723,9 @@
           state.menu = data.menu.map((m) => ({
             id: m.id, name: m.name, category: m.category || "ก๋วยเตี๋ยว", price: Number(m.price || 0),
             icon: m.icon || "🍜", image: sanitizeImageUrl(m.image || "") || localImgMap.get(m.id) || "",
-            optionGroups: Array.isArray(m.optionGroups) ? m.optionGroups : []
+            imageFit: normalizeFit(m.imageFit), optionGroups: Array.isArray(m.optionGroups) ? m.optionGroups : []
           }));
-          saveState(false);
-          return true;
+          saveState(false); return true;
         } catch { return false; }
       }
 
@@ -800,8 +734,7 @@
         for (const inc of (incomingList || [])) {
           const incOpts = JSON.stringify(inc.selectedOptions || []), incNote = inc.itemNote || "";
           const match = out.find((x) => x.id === inc.id && JSON.stringify(x.selectedOptions || []) === incOpts && (x.itemNote || "") === incNote && Boolean(x.isAddon) === Boolean(isAddon));
-          if (match) match.qty = Number(match.qty || 0) + Number(inc.qty || 0);
-          else out.push({ ...inc, isAddon: Boolean(isAddon) });
+          if (match) match.qty = Number(match.qty || 0) + Number(inc.qty || 0); else out.push({ ...inc, isAddon: Boolean(isAddon) });
         }
         return out;
       }
@@ -819,11 +752,9 @@
           existing.updatedAt = new Date().toLocaleTimeString("th-TH");
           return { bill: existing, isAddon };
         }
-        const subtotal = (record.items || []).reduce((s, i) => s + Number(i.price || 0) * Number(i.qty || 0), 0);
-        const discount = Number(record.discount || 0);
+        const subtotal = (record.items || []).reduce((s, i) => s + Number(i.price || 0) * Number(i.qty || 0), 0), discount = Number(record.discount || 0);
         const bill = { id: record.id || String(Date.now()), table: Number(record.table), orderType: record.orderType || "dinein", items: (record.items || []).map((i) => ({ ...i, isAddon: false })), subtotal, discount, total: Math.max(0, subtotal - discount), note: record.note || "", rounds: 1, createdAt: record.createdAt || new Date().toLocaleTimeString("th-TH"), updatedAt: new Date().toLocaleTimeString("th-TH") };
-        state.openBills.unshift(bill);
-        return { bill, isAddon: false };
+        state.openBills.unshift(bill); return { bill, isAddon: false };
       }
 
       async function pushOrderToCloud(record) {
@@ -847,11 +778,6 @@
         if (!state.firebaseUrl) return;
         try { const lite = { ...record, items: (record.items || []).map((it) => ({ ...it, image: it.image && it.image.startsWith("data:") ? "" : (it.image || "") })) }; await fetch(`${state.firebaseUrl}/kitchenQueue/${record.id}.json`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(lite) }); } catch {}
       }
-      async function removeKitchenFromCloud(id) { if (state.firebaseUrl) try { await fetch(`${state.firebaseUrl}/kitchenQueue/${id}.json`, { method: "DELETE" }); } catch {} }
-      async function clearCloudQueues() {
-        if (!state.firebaseUrl) return;
-        try { await Promise.all([fetch(`${state.firebaseUrl}/openBills.json`, { method: "DELETE" }), fetch(`${state.firebaseUrl}/pendingOrders.json`, { method: "DELETE" }), fetch(`${state.firebaseUrl}/kitchenQueue.json`, { method: "DELETE" })]); } catch {}
-      }
 
       async function pollCloudOrders() {
         if (!state.firebaseUrl) return;
@@ -859,19 +785,16 @@
         try {
           const res = await fetch(`${state.firebaseUrl}/pendingOrders.json`);
           if (res.ok) {
-            const data = await res.json();
-            const cloudList = data ? Object.values(data).sort((a, b) => Number(b.id) - Number(a.id)) : [];
+            const data = await res.json(), cloudList = data ? Object.values(data).sort((a, b) => Number(b.id) - Number(a.id)) : [];
             const hasNew = cloudList.some((o) => !lastPendingIds.has(o.id));
             state.pendingOrders = cloudList; lastPendingIds = new Set(cloudList.map((o) => o.id));
             renderPendingQueue(); if (hasNew) playAlertSound();
           }
           const bRes = await fetch(`${state.firebaseUrl}/openBills.json`);
           if (bRes.ok) {
-            const bData = await bRes.json(), byTable = new Map();
-            const rawList = Array.isArray(bData) ? bData.filter(Boolean) : (bData && typeof bData === "object" ? Object.values(bData).filter(Boolean) : []);
+            const bData = await bRes.json(), byTable = new Map(), rawList = Array.isArray(bData) ? bData.filter(Boolean) : (bData && typeof bData === "object" ? Object.values(bData).filter(Boolean) : []);
             for (const bill of rawList) { const t = Number(bill.table); if (!t) continue; const prev = byTable.get(t); if (!prev || Number(bill.rounds || 1) >= Number(prev.rounds || 1)) byTable.set(t, { ...bill, table: t }); }
-            state.openBills = Array.from(byTable.values()).sort((a, b) => Number(a.table) - Number(b.table));
-            renderOpenBills();
+            state.openBills = Array.from(byTable.values()).sort((a, b) => Number(a.table) - Number(b.table)); renderOpenBills();
           }
           const kRes = await fetch(`${state.firebaseUrl}/kitchenQueue.json`);
           if (kRes.ok) { const kData = await kRes.json(); state.kitchenQueue = kData ? Object.values(kData).sort((a, b) => Number(a.id) - Number(b.id)) : []; updateKdsBadge(); }
@@ -885,7 +808,6 @@
         state.kitchenQueue.push(kRecord); updateKdsBadge(); pushKitchenToCloud(kRecord);
       }
 
-      function forceResetBaseUrl() { state.baseUrl = DEFAULT_BASE_URL; localStorage.removeItem("noodle_pos_base_url_override"); saveState(true); renderHeader(); }
       function getTableOrderUrl(tableNo) { const u = new URL(sanitizeBaseUrl(state.baseUrl)); u.searchParams.set("mode", "order"); u.searchParams.set("table", String(tableNo)); if (state.firebaseUrl) u.searchParams.set("db", state.firebaseUrl); return u.toString(); }
       function openModal(title, html) { document.getElementById("modalTitle").textContent = title; document.getElementById("modalBody").innerHTML = html; document.getElementById("modalBackdrop").classList.add("open"); }
       function closeModal() { document.getElementById("modalBackdrop").classList.remove("open"); startPolling(); }
@@ -935,9 +857,9 @@
           }).join("");
           return `<div class="option-group"><strong>${escapeHtml(g.name)}</strong> <span class="muted">(${isSingle ? "เลือกได้ 1 อย่าง" : "เลือกได้หลายอย่าง"})</span><div style="margin-top:6px;">${choicesHtml}</div></div>`;
         }).join("");
-        const bottleFitClass = isBottleMenuItem(menuItem) ? "bottle-fit" : "";
+        const heroFitClass = normalizeFit(menuItem.imageFit) === "cover" ? "fit-cover" : "";
         openModal(`ตัวเลือก: ${menuItem.name}`, `
-          ${menuItem.image ? `<div class="menu-thumb-wrap ${bottleFitClass}" style="height:170px; margin-bottom:10px;"><img src="${escapeHtml(menuItem.image)}" class="menu-thumb" onerror="this.parentElement.style.display='none'" /></div>` : ""}
+          ${menuItem.image ? `<div class="picker-hero ${heroFitClass}"><img src="${escapeHtml(menuItem.image)}" alt="${escapeHtml(menuItem.name)}" onerror="this.parentElement.style.display='none'" /></div>` : ""}
           <div class="muted" style="margin-bottom:8px;">ราคาฐาน ${menuItem.price} ฿</div>
           ${groupsHtml || `<div class="muted" style="margin-bottom:10px;">เมนูนี้ไม่มีกลุ่มตัวเลือกเพิ่มเติม (กรอกหมายเหตุหรือจำนวนด้านล่างได้)</div>`}
           <div style="margin-bottom:10px;"><input id="optItemNote" placeholder="หมายเหตุเฉพาะรายการนี้ เช่น ไม่ผัก, เผ็ดน้อย" value="${escapeHtml(initialNote)}" style="width:100%; padding:8px;" /></div>
@@ -947,8 +869,7 @@
           </div>
         `);
         const calcPreview = () => {
-          const qty = Math.max(1, Number(document.getElementById("optQty").value || 1));
-          let delta = 0;
+          const qty = Math.max(1, Number(document.getElementById("optQty").value || 1)); let delta = 0;
           document.querySelectorAll("#modalBody [data-g]").forEach((inp) => { if (!inp.checked) return; const c = groups[Number(inp.dataset.g)]?.choices?.[Number(inp.dataset.c)]; if (c) delta += Number(c.priceDelta || 0); });
           document.getElementById("optPreviewPrice").textContent = `รวม ${(menuItem.price + delta) * qty} ฿`;
         };
@@ -957,25 +878,18 @@
           const selectedOptions = []; let delta = 0;
           document.querySelectorAll("#modalBody [data-g]").forEach((inp) => {
             if (!inp.checked) return;
-            const g = groups[Number(inp.dataset.g)], c = g?.choices?.[Number(inp.dataset.c)];
-            if (!c) return;
-            const priceDelta = Number(c.priceDelta || 0); delta += priceDelta;
-            selectedOptions.push({ groupName: g.name, label: c.label, priceDelta });
+            const g = groups[Number(inp.dataset.g)], c = g?.choices?.[Number(inp.dataset.c)]; if (!c) return;
+            const priceDelta = Number(c.priceDelta || 0); delta += priceDelta; selectedOptions.push({ groupName: g.name, label: c.label, priceDelta });
           });
-          const qty = Math.max(1, Number(document.getElementById("optQty").value || 1));
-          const itemNote = document.getElementById("optItemNote").value.trim();
-          const unitPrice = Number(menuItem.price || 0) + delta;
-          if (onConfirm) onConfirm({ selectedOptions, unitPrice, qty, itemNote });
-          else addCartEntry(menuItem, selectedOptions, unitPrice, qty, itemNote);
+          const qty = Math.max(1, Number(document.getElementById("optQty").value || 1)), itemNote = document.getElementById("optItemNote").value.trim(), unitPrice = Number(menuItem.price || 0) + delta;
+          if (onConfirm) onConfirm({ selectedOptions, unitPrice, qty, itemNote }); else addCartEntry(menuItem, selectedOptions, unitPrice, qty, itemNote);
           closeModal();
         };
       }
 
       function addCartEntry(menuItem, selectedOptions, unitPrice, qty, itemNote) {
-        const key = `${menuItem.id}|${JSON.stringify(selectedOptions)}|${itemNote}`;
-        const existing = cart.find((c) => c.key === key);
-        if (existing) existing.qty += qty;
-        else cart.push({ key, id: menuItem.id, name: menuItem.name, basePrice: Number(menuItem.price || 0), price: unitPrice, qty, image: menuItem.image || "", selectedOptions, itemNote });
+        const key = `${menuItem.id}|${JSON.stringify(selectedOptions)}|${itemNote}`, existing = cart.find((c) => c.key === key);
+        if (existing) existing.qty += qty; else cart.push({ key, id: menuItem.id, name: menuItem.name, basePrice: Number(menuItem.price || 0), price: unitPrice, qty, image: menuItem.image || "", selectedOptions, itemNote });
         renderCart();
       }
 
@@ -983,16 +897,15 @@
         const grid = document.getElementById("menuGrid"), q = searchQuery.trim().toLowerCase();
         const list = state.menu.filter((m) => (activeCategory === "ทั้งหมด" || m.category === activeCategory) && (!q || m.name.toLowerCase().includes(q) || m.category.toLowerCase().includes(q)));
         grid.innerHTML = list.map((item) => {
-          const hasOpts = getEffectiveOptionGroups(item).length > 0;
-          const bottleFitClass = item.image && isBottleMenuItem(item) ? "bottle-fit" : "";
-          return `<div class="card" data-card="${item.id}"><div><div class="menu-thumb-wrap ${bottleFitClass}">${item.image ? `<img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.name)}" class="menu-thumb" loading="lazy" onerror="this.parentElement.classList.remove('bottle-fit'); this.parentElement.textContent='${escapeHtml(item.icon || "🍜")}'" />` : escapeHtml(item.icon || "🍜")}</div><div><strong>${escapeHtml(item.name)}</strong></div></div><div class="row" style="justify-content:space-between;"><span class="price">${item.price} ฿</span><button type="button" class="small ${hasOpts ? "soft-accent" : ""}" data-add="${item.id}">${hasOpts ? "เลือกเส้น" : "+ เพิ่ม"}</button></div></div>`;
+          const hasOpts = getEffectiveOptionGroups(item).length > 0, fitClass = item.image ? getThumbFitClass(item) : "";
+          return `<div class="card" data-card="${item.id}"><div><div class="menu-thumb-wrap ${fitClass}">${item.image ? `<img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.name)}" class="menu-thumb" loading="lazy" onerror="this.parentElement.className='menu-thumb-wrap'; this.parentElement.textContent='${escapeHtml(item.icon || "🍜")}'" />` : escapeHtml(item.icon || "🍜")}</div><div class="menu-title"><strong>${escapeHtml(item.name)}</strong></div></div><div class="row" style="justify-content:space-between;"><span class="price">${item.price} ฿</span><button type="button" class="small ${hasOpts ? "soft-accent" : ""}" data-add="${item.id}">${hasOpts ? "เลือกเส้น" : "+ เพิ่ม"}</button></div></div>`;
         }).join("");
         const openForId = (rawId) => { const found = state.menu.find((m) => m.id === Number(rawId)); if (found) openOptionPicker(found); };
         grid.querySelectorAll("[data-add]").forEach((btn) => { btn.onclick = (e) => { e.stopPropagation(); openForId(btn.getAttribute("data-add")); }; });
         grid.querySelectorAll("[data-card]").forEach((card) => { card.onclick = () => openForId(card.getAttribute("data-card")); });
       }
 
-      function getCartTotals() { const subtotal = cart.reduce((sum, item) => sum + item.price * item.qty, 0); const discount = isOrderMode ? 0 : Math.max(0, Math.min(subtotal, Number(document.getElementById("discountInput").value || 0))); return { subtotal, discount, total: subtotal - discount }; }
+      function getCartTotals() { const subtotal = cart.reduce((sum, item) => sum + item.price * item.qty, 0), discount = isOrderMode ? 0 : Math.max(0, Math.min(subtotal, Number(document.getElementById("discountInput").value || 0))); return { subtotal, discount, total: subtotal - discount }; }
 
       function renderCart() {
         const box = document.getElementById("cartItems");
@@ -1001,29 +914,22 @@
         box.innerHTML = cart.map((c, idx) => { const optsText = (c.selectedOptions || []).map((o) => `${o.label}${o.priceDelta ? ` (+${o.priceDelta})` : ""}`).join(", "); return `<div class="cart-item"><div><div><strong>${escapeHtml(c.name)}</strong> × ${c.qty}</div>${optsText ? `<div class="muted">${escapeHtml(optsText)}</div>` : ""}${c.itemNote ? `<div class="muted">* ${escapeHtml(c.itemNote)}</div>` : ""}</div><div class="row"><span>${c.price * c.qty} ฿</span><button type="button" class="small" data-edit-cart="${idx}">แก้</button><button type="button" class="small" data-rm="${idx}">-</button></div></div>`; }).join("");
         const { subtotal, total } = getCartTotals(); document.getElementById("subtotalText").textContent = `${subtotal} ฿`; document.getElementById("cartTotal").textContent = `${total} ฿`;
         box.querySelectorAll("[data-rm]").forEach((btn) => { btn.onclick = () => { const idx = Number(btn.dataset.rm); cart[idx].qty -= 1; if (cart[idx].qty <= 0) cart.splice(idx, 1); renderCart(); }; });
-        box.querySelectorAll("[data-edit-cart]").forEach((btn) => {
-          btn.onclick = () => {
-            const idx = Number(btn.dataset.editCart), item = cart[idx];
-            const menuObj = state.menu.find((m) => m.id === item.id) || { id: item.id, name: item.name, price: item.basePrice || item.price, image: item.image || "", optionGroups: [] };
-            openOptionPicker(menuObj, item, (res) => { cart[idx] = { ...item, qty: res.qty, price: res.unitPrice, selectedOptions: res.selectedOptions, itemNote: res.itemNote, key: `${item.id}|${JSON.stringify(res.selectedOptions)}|${res.itemNote}` }; renderCart(); });
-          };
-        });
+        box.querySelectorAll("[data-edit-cart]").forEach((btn) => { btn.onclick = () => { const idx = Number(btn.dataset.editCart), item = cart[idx], menuObj = state.menu.find((m) => m.id === item.id) || { id: item.id, name: item.name, price: item.basePrice || item.price, image: item.image || "", optionGroups: [] }; openOptionPicker(menuObj, item, (res) => { cart[idx] = { ...item, qty: res.qty, price: res.unitPrice, selectedOptions: res.selectedOptions, itemNote: res.itemNote, key: `${item.id}|${JSON.stringify(res.selectedOptions)}|${res.itemNote}` }; renderCart(); }); }; });
       }
 
       function showMenuModal(editingId = null) {
         const editing = editingId != null ? state.menu.find((m) => m.id === editingId) : null;
-        let draftGroups = cloneOptions(editing?.optionGroups || []), draftImage = editing?.image || "", draftIcon = editing?.icon || "🍜";
+        let draftGroups = cloneOptions(editing?.optionGroups || []), draftImage = editing?.image || "", draftIcon = editing?.icon || "🍜", draftFit = normalizeFit(editing?.imageFit);
         const renderInner = () => {
           const groupsEditorHtml = draftGroups.map((g, gi) => `<div class="option-group"><div class="row" style="justify-content:space-between;"><input data-gname="${gi}" value="${escapeHtml(g.name)}" placeholder="ชื่อกลุ่ม" style="flex:1; padding:6px;" /><select data-gtype="${gi}" style="padding:6px;"><option value="single" ${g.type === "single" ? "selected" : ""}>เลือก 1 อย่าง</option><option value="multi" ${g.type === "multi" ? "selected" : ""}>เลือกหลายอย่าง</option></select><button type="button" class="small" data-del-g="${gi}">ลบกลุ่ม</button></div><div style="margin-top:6px;">${(g.choices || []).map((c, ci) => `<div class="row" style="margin-bottom:4px;"><input data-clabel="${gi}_${ci}" value="${escapeHtml(c.label)}" placeholder="ตัวเลือก" style="flex:2; padding:5px;" /><input data-cdelta="${gi}_${ci}" type="number" value="${Number(c.priceDelta || 0)}" placeholder="+บาท" style="width:80px; padding:5px;" /><button type="button" class="small" data-del-c="${gi}_${ci}">✕</button></div>`).join("")}<button type="button" class="small" data-add-c="${gi}">+ เพิ่มตัวเลือกย่อย</button></div></div>`).join("");
           const sourceMenuOptionsHtml = state.menu.filter((m) => (m.optionGroups || []).length > 0 && (!editing || m.id !== editing.id)).map((m) => `<option value="${m.id}">เมนู: ${escapeHtml(m.name)} (${m.optionGroups.length} กลุ่ม)</option>`).join("");
-          const templates = Array.isArray(state.optionTemplates) ? state.optionTemplates : [];
-          const templateOptionsHtml = templates.map((t) => `<option value="${escapeHtml(t.id)}">เทมเพลต: ${escapeHtml(t.name)} (${(t.groups || []).length} กลุ่ม)</option>`).join("");
+          const templates = Array.isArray(state.optionTemplates) ? state.optionTemplates : [], templateOptionsHtml = templates.map((t) => `<option value="${escapeHtml(t.id)}">เทมเพลต: ${escapeHtml(t.name)} (${(t.groups || []).length} กลุ่ม)</option>`).join("");
           const editableCats = state.categories.filter((c) => c !== "ทั้งหมด");
           const catChipsHtml = editableCats.map((cat, idx) => `<span class="chip" style="display:inline-flex; align-items:center; gap:4px; padding:4px 8px;"><button type="button" class="small" style="padding:0 4px;" data-move-cat="${escapeHtml(cat)}" data-dir="-1" ${idx === 0 ? "disabled" : ""}>←</button><button type="button" class="small" style="padding:0 4px;" data-move-cat="${escapeHtml(cat)}" data-dir="1" ${idx === editableCats.length - 1 ? "disabled" : ""}>→</button><span>${escapeHtml(cat)}</span><button type="button" class="small" style="padding:0 5px;" data-del-cat="${escapeHtml(cat)}">✕</button></span>`).join("");
 
           openModal(editing ? `แก้ไขเมนู: ${editing.name}` : "จัดการเมนู & ตัวเลือก", `
             <div class="row" style="margin-bottom:8px;"><input id="editMenuIcon" value="${escapeHtml(draftIcon)}" style="width:62px; padding:8px; text-align:center;" /><input id="editMenuName" placeholder="ชื่อเมนู" value="${escapeHtml(editing?.name || "")}" style="flex:2; padding:8px;" /><select id="editMenuCat" style="padding:8px;">${editableCats.map((c) => `<option value="${escapeHtml(c)}" ${editing?.category === c ? "selected" : ""}>${escapeHtml(c)}</option>`).join("")}</select><input id="editMenuPrice" type="number" placeholder="ราคา" value="${editing?.price || ""}" style="width:90px; padding:8px;" /></div>
-            <div class="row" style="margin-bottom:10px;"><input id="editMenuImgUrl" placeholder="ลิงก์รูปภาพ (https://...)" value="${escapeHtml(draftImage.startsWith("data:") ? "" : draftImage)}" style="flex:1; padding:8px;" /><input id="editMenuImgFile" type="file" accept="image/*" style="max-width:220px;" />${draftImage ? `<button type="button" class="small" id="btnClearMenuImg">ลบรูป</button>` : ""}</div>
+            <div class="row" style="margin-bottom:10px;"><input id="editMenuImgUrl" placeholder="ลิงก์รูปภาพ (https://...)" value="${escapeHtml(draftImage.startsWith("data:") ? "" : draftImage)}" style="flex:1; padding:8px;" /><select id="editMenuFit" style="padding:8px;"><option value="auto" ${draftFit === "auto" ? "selected" : ""}>กรอบ: อัตโนมัติ</option><option value="contain" ${draftFit === "contain" ? "selected" : ""}>กรอบ: เต็มภาพ (contain)</option><option value="cover" ${draftFit === "cover" ? "selected" : ""}>กรอบ: เต็มกรอบ (cover)</option></select><input id="editMenuImgFile" type="file" accept="image/*" style="max-width:190px;" />${draftImage ? `<button type="button" class="small" id="btnClearMenuImg">ลบรูป</button>` : ""}</div>
             <div style="margin-bottom:8px;">
               <div class="row" style="justify-content:space-between; margin-bottom:6px;"><strong>กลุ่มตัวเลือก (Options)</strong><div class="row"><select id="copyOptFromMenu" style="padding:5px; max-width:230px;"><option value="">-- ดึงจากเมนูอื่น / เทมเพลต --</option>${templateOptionsHtml}${sourceMenuOptionsHtml}</select><button type="button" class="small soft-accent" id="btnCopyOptReplace">แทนที่</button><button type="button" class="small" id="btnCopyOptAppend">+ ต่อท้าย</button><button type="button" class="small" id="btnAddOptGroup">+ เพิ่มกลุ่มตัวเลือก</button></div></div>
               <div class="row" style="margin-bottom:8px;"><input id="optTemplateName" placeholder="ชื่อเทมเพลต เช่น ชุดเส้นก๋วยเตี๋ยว" style="flex:1; padding:5px 8px;" /><button type="button" class="small ok" id="btnSaveOptTemplate">บันทึกเป็นเทมเพลต</button>${templates.length ? `<button type="button" class="small" id="btnDeleteOptTemplate">ลบเทมเพลตที่เลือก</button>` : ""}</div>
@@ -1033,46 +939,30 @@
             <hr class="slip-hr" />
             <div class="row" style="margin-bottom:8px;"><input id="newCatName" placeholder="เพิ่มหมวดหมู่ใหม่" style="flex:1; padding:7px;" /><button type="button" class="small" id="btnAddCat">เพิ่มหมวด</button></div>
             <div class="row" style="margin-bottom:12px; gap:6px; flex-wrap:wrap;">${catChipsHtml || `<span class="muted">ยังไม่มีหมวดหมู่ย่อย</span>`}</div>
-            ${state.menu.map((m, idx) => `<div class="history-entry"><div class="row"><span>${escapeHtml(m.icon || "🍜")} <strong>${escapeHtml(m.name)}</strong> (${escapeHtml(m.category)}) ${(m.optionGroups || []).length ? `<span class="chip">${m.optionGroups.length} กลุ่มตัวเลือก</span>` : ""}</span></div><div class="row"><strong>${m.price} ฿</strong><button type="button" class="small" data-move-menu="${m.id}" data-dir="-1" ${idx === 0 ? "disabled" : ""}>↑</button><button type="button" class="small" data-move-menu="${m.id}" data-dir="1" ${idx === state.menu.length - 1 ? "disabled" : ""}>↓</button><button type="button" class="small" data-edit-menu="${m.id}">แก้ไข</button><button type="button" class="small" data-del-menu="${m.id}">ลบ</button></div></div>`).join("")}
+            ${state.menu.map((m, idx) => `<div class="history-entry"><div class="row"><span>${escapeHtml(m.icon || "🍜")} <strong>${escapeHtml(m.name)}</strong> (${escapeHtml(m.category)} · ${normalizeFit(m.imageFit)}) ${(m.optionGroups || []).length ? `<span class="chip">${m.optionGroups.length} กลุ่มตัวเลือก</span>` : ""}</span></div><div class="row"><strong>${m.price} ฿</strong><button type="button" class="small" data-move-menu="${m.id}" data-dir="-1" ${idx === 0 ? "disabled" : ""}>↑</button><button type="button" class="small" data-move-menu="${m.id}" data-dir="1" ${idx === state.menu.length - 1 ? "disabled" : ""}>↓</button><button type="button" class="small" data-edit-menu="${m.id}">แก้ไข</button><button type="button" class="small" data-del-menu="${m.id}">ลบ</button></div></div>`).join("")}
           `);
 
           const syncDraftFromDom = () => {
             draftIcon = (document.getElementById("editMenuIcon")?.value || "🍜").trim() || "🍜";
+            draftFit = normalizeFit(document.getElementById("editMenuFit")?.value || draftFit);
             draftGroups.forEach((g, gi) => {
               const gn = document.querySelector(`[data-gname="${gi}"]`), gt = document.querySelector(`[data-gtype="${gi}"]`);
               if (gn) g.name = gn.value.trim() || "ตัวเลือก"; if (gt) g.type = gt.value;
-              (g.choices || []).forEach((c, ci) => {
-                const cl = document.querySelector(`[data-clabel="${gi}_${ci}"]`), cd = document.querySelector(`[data-cdelta="${gi}_${ci}"]`);
-                if (cl) c.label = cl.value.trim() || "ตัวเลือกย่อย"; if (cd) c.priceDelta = Number(cd.value || 0);
-              });
+              (g.choices || []).forEach((c, ci) => { const cl = document.querySelector(`[data-clabel="${gi}_${ci}"]`), cd = document.querySelector(`[data-cdelta="${gi}_${ci}"]`); if (cl) c.label = cl.value.trim() || "ตัวเลือกย่อย"; if (cd) c.priceDelta = Number(cd.value || 0); });
             });
-            const urlInp = document.getElementById("editMenuImgUrl");
-            if (urlInp && urlInp.value.trim()) { const clean = sanitizeImageUrl(urlInp.value.trim()); if (clean) draftImage = clean; }
+            const urlInp = document.getElementById("editMenuImgUrl"); if (urlInp && urlInp.value.trim()) { const clean = sanitizeImageUrl(urlInp.value.trim()); if (clean) draftImage = clean; }
           };
           const resolveSourceGroups = (rawVal) => {
             if (!rawVal) return null;
-            const tpl = (state.optionTemplates || []).find((t) => String(t.id) === rawVal);
-            if (tpl) return cloneOptions(tpl.groups || []);
-            const srcMenu = state.menu.find((m) => String(m.id) === rawVal);
-            return srcMenu ? cloneOptions(srcMenu.optionGroups || []) : null;
+            const tpl = (state.optionTemplates || []).find((t) => String(t.id) === rawVal); if (tpl) return cloneOptions(tpl.groups || []);
+            const srcMenu = state.menu.find((m) => String(m.id) === rawVal); return srcMenu ? cloneOptions(srcMenu.optionGroups || []) : null;
           };
 
           document.getElementById("btnCopyOptReplace").onclick = () => { const p = resolveSourceGroups(document.getElementById("copyOptFromMenu")?.value || ""); if (!p) return alert("กรุณาเลือกเมนูต้นแบบหรือเทมเพลตก่อน"); syncDraftFromDom(); draftGroups = p; renderInner(); };
           document.getElementById("btnCopyOptAppend").onclick = () => { const p = resolveSourceGroups(document.getElementById("copyOptFromMenu")?.value || ""); if (!p) return alert("กรุณาเลือกเมนูต้นแบบหรือเทมเพลตก่อน"); syncDraftFromDom(); draftGroups = [...draftGroups, ...p]; renderInner(); };
-          document.getElementById("btnSaveOptTemplate").onclick = () => {
-            syncDraftFromDom(); const tplName = (document.getElementById("optTemplateName")?.value || "").trim();
-            if (!tplName || !draftGroups.length) return alert("กรอกชื่อเทมเพลตและมีกลุ่มตัวเลือกก่อน");
-            const idx = (state.optionTemplates || []).findIndex((t) => t.name === tplName);
-            if (idx >= 0) state.optionTemplates[idx].groups = cloneOptions(draftGroups); else state.optionTemplates.push({ id: "tpl_" + Date.now(), name: tplName, groups: cloneOptions(draftGroups) });
-            saveState(true); pushMenuCatalogToCloud(); renderInner();
-          };
-          document.getElementById("btnDeleteOptTemplate")?.addEventListener("click", () => {
-            const tpl = (state.optionTemplates || []).find((t) => String(t.id) === (document.getElementById("copyOptFromMenu")?.value || ""));
-            if (!tpl || !confirm(`ยืนยันลบเทมเพลต "${tpl.name}"?`)) return;
-            state.optionTemplates = state.optionTemplates.filter((t) => t.id !== tpl.id);
-            saveState(true); pushMenuCatalogToCloud(); syncDraftFromDom(); renderInner();
-          });
-          document.getElementById("editMenuImgFile").onchange = async (e) => { const f = e.target.files?.[0]; if (!f) return; syncDraftFromDom(); draftImage = await compressImageFile(f, 480, 0.78); renderInner(); };
+          document.getElementById("btnSaveOptTemplate").onclick = () => { syncDraftFromDom(); const tplName = (document.getElementById("optTemplateName")?.value || "").trim(); if (!tplName || !draftGroups.length) return alert("กรอกชื่อเทมเพลตและมีกลุ่มตัวเลือกก่อน"); const idx = (state.optionTemplates || []).findIndex((t) => t.name === tplName); if (idx >= 0) state.optionTemplates[idx].groups = cloneOptions(draftGroups); else state.optionTemplates.push({ id: "tpl_" + Date.now(), name: tplName, groups: cloneOptions(draftGroups) }); saveState(true); pushMenuCatalogToCloud(); renderInner(); };
+          document.getElementById("btnDeleteOptTemplate")?.addEventListener("click", () => { const tpl = (state.optionTemplates || []).find((t) => String(t.id) === (document.getElementById("copyOptFromMenu")?.value || "")); if (!tpl || !confirm(`ยืนยันลบเทมเพลต "${tpl.name}"?`)) return; state.optionTemplates = state.optionTemplates.filter((t) => t.id !== tpl.id); saveState(true); pushMenuCatalogToCloud(); syncDraftFromDom(); renderInner(); });
+          document.getElementById("editMenuImgFile").onchange = async (e) => { const f = e.target.files?.[0]; if (!f) return; syncDraftFromDom(); draftImage = await compressImageFile(f, 520, 0.8); renderInner(); };
           document.getElementById("btnClearMenuImg")?.addEventListener("click", () => { syncDraftFromDom(); draftImage = ""; renderInner(); });
           document.getElementById("btnAddOptGroup").onclick = () => { syncDraftFromDom(); draftGroups.push({ id: "g_" + Date.now(), name: "กลุ่มใหม่", type: "single", choices: [{ id: "c_" + Date.now(), label: "ปกติ", priceDelta: 0 }] }); renderInner(); };
           document.querySelectorAll("[data-del-g]").forEach((btn) => { btn.onclick = () => { syncDraftFromDom(); draftGroups.splice(Number(btn.dataset.delG), 1); renderInner(); }; });
@@ -1085,8 +975,7 @@
               const cat = btn.dataset.delCat, remaining = state.categories.filter((c) => c !== cat), fallbackCat = remaining.find((c) => c !== "ทั้งหมด") || "ก๋วยเตี๋ยว";
               if (!confirm(`ยืนยันลบหมวด "${cat}" และย้ายเมนูไปที่ "${fallbackCat}"?`)) return;
               state.menu.forEach((m) => { if (m.category === cat) m.category = fallbackCat; });
-              state.categories = remaining.includes("ทั้งหมด") ? remaining : ["ทั้งหมด", ...remaining];
-              if (activeCategory === cat) activeCategory = "ทั้งหมด";
+              state.categories = remaining.includes("ทั้งหมด") ? remaining : ["ทั้งหมด", ...remaining]; if (activeCategory === cat) activeCategory = "ทั้งหมด";
               saveState(true); pushMenuCatalogToCloud(); renderCategories(); renderMenu(); syncDraftFromDom(); renderInner();
             };
           });
@@ -1095,11 +984,11 @@
             syncDraftFromDom(); const name = document.getElementById("editMenuName").value.trim(), category = document.getElementById("editMenuCat").value, price = Number(document.getElementById("editMenuPrice").value || 0);
             if (!name || price <= 0) return alert("กรุณากรอกชื่อเมนูและราคา");
             const cleanGroups = draftGroups.map((g) => ({ id: g.id || ("g_" + Date.now()), name: g.name || "ตัวเลือก", type: g.type === "multi" ? "multi" : "single", choices: (g.choices || []).filter((c) => c.label).map((c) => ({ id: c.id || ("c_" + Math.random().toString(36).slice(2, 7)), label: c.label, priceDelta: Number(c.priceDelta || 0) })) })).filter((g) => g.choices.length > 0);
-            if (editing) Object.assign(editing, { name, category, price, icon: draftIcon, image: draftImage, optionGroups: cleanGroups });
-            else state.menu.push({ id: Date.now(), name, category, price, icon: draftIcon, image: draftImage, optionGroups: cleanGroups });
+            if (editing) Object.assign(editing, { name, category, price, icon: draftIcon, image: draftImage, imageFit: draftFit, optionGroups: cleanGroups });
+            else state.menu.push({ id: Date.now(), name, category, price, icon: draftIcon, image: draftImage, imageFit: draftFit, optionGroups: cleanGroups });
             saveState(true); pushMenuCatalogToCloud(); renderMenu(); showMenuModal(null);
           };
-          document.getElementById("btnPushCatalogNow").onclick = async () => { const ok = await pushMenuCatalogToCloud(); alert(ok ? "อัปโหลดเมนู ตัวเลือก และรูปภาพไปหน้าลูกค้าแล้ว" : "ยังไม่ได้ตั้งค่า Firebase DB URL หรือซิงค์ไม่สำเร็จ"); };
+          document.getElementById("btnPushCatalogNow").onclick = async () => { const ok = await pushMenuCatalogToCloud(); alert(ok ? "อัปโหลดเมนู ตัวเลือก รูปภาพ และโหมดกรอบรูปไปหน้าลูกค้าแล้ว" : "ยังไม่ได้ตั้งค่า Firebase DB URL หรือซิงค์ไม่สำเร็จ"); };
           document.getElementById("btnCancelEditMenu")?.addEventListener("click", () => showMenuModal(null));
           document.querySelectorAll("[data-edit-menu]").forEach((btn) => { btn.onclick = () => showMenuModal(Number(btn.dataset.editMenu)); });
           document.querySelectorAll("[data-del-menu]").forEach((btn) => { btn.onclick = () => { const id = Number(btn.dataset.delMenu); state.menu = state.menu.filter((m) => m.id !== id); saveState(true); pushMenuCatalogToCloud(); renderMenu(); showMenuModal(editingId === id ? null : editingId); }; });
@@ -1142,10 +1031,7 @@
         document.getElementById("btnSaveCfg").onclick = async () => {
           const rawDb = document.getElementById("cfgDb").value.trim(), cleanDb = sanitizeDbUrl(rawDb);
           if (rawDb && !cleanDb) return alert("รูปแบบ Firebase DB URL ไม่ถูกต้อง");
-          state.shopName = document.getElementById("cfgShop").value.trim() || "ก๋วยเตี๋ยวเรือรสเด็ด";
-          state.promptPayId = document.getElementById("cfgPp").value.trim();
-          state.baseUrl = sanitizeBaseUrl(document.getElementById("cfgBase").value);
-          state.firebaseUrl = cleanDb;
+          state.shopName = document.getElementById("cfgShop").value.trim() || "ก๋วยเตี๋ยวเรือรสเด็ด"; state.promptPayId = document.getElementById("cfgPp").value.trim(); state.baseUrl = sanitizeBaseUrl(document.getElementById("cfgBase").value); state.firebaseUrl = cleanDb;
           saveState(true); renderHeader(); await pushMenuCatalogToCloud(); startPolling(); closeModal();
         };
       }
@@ -1161,7 +1047,7 @@
       document.getElementById("btnQrModal").onclick = showQrModal;
       document.getElementById("btnMenuModal").onclick = () => showMenuModal(null);
       document.getElementById("btnSettingsModal").onclick = showSettingsModal;
-      document.getElementById("btnSelfTest").onclick = () => openModal("Self-Test", `<div class="check-item">✓ เมนู ${state.menu.length} รายการ · ซิงค์ menuCatalog + รูปย่อพร้อมใช้งาน</div>`);
+      document.getElementById("btnSelfTest").onclick = () => openModal("Self-Test", `<div class="check-item">✓ เมนู ${state.menu.length} รายการ · กรอบเต็มภาพ + ซิงค์ menuCatalog พร้อมใช้งาน</div>`);
       document.getElementById("btnKitchenModal").onclick = () => openModal("คิวครัว", (state.kitchenQueue || []).map((k) => `<div class="kds-card"><strong>โต๊ะ ${k.table}</strong> · ${(k.items || []).map((i) => `${escapeHtml(i.name)}×${i.qty}`).join(", ")}</div>`).join("") || `<div class="muted">ไม่มีคิว</div>`);
       document.getElementById("btnHistoryModal").onclick = () => openModal("ประวัติการขาย", (state.salesHistory || []).map((s) => `<div class="history-entry"><span>โต๊ะ ${s.table} · ${s.dateKey}</span><strong>${s.total} ฿</strong></div>`).join("") || `<div class="muted">ยังไม่มีประวัติ</div>`);
       document.getElementById("btnSoundToggle").onclick = () => { soundEnabled = !soundEnabled; document.getElementById("btnSoundToggle").textContent = soundEnabled ? "เสียงเตือน: เปิดอยู่" : "เปิดเสียงเตือน"; };

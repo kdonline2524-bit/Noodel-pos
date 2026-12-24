@@ -586,7 +586,7 @@
       function createDefaultState(keepFirebaseUrl = "") {
         return {
           shopName: "ก๋วยเตี๋ยวเรือรสเด็ด", shopLogo: "", promptPayId: "0812345678",
-          qrMode: "promptpay", qrImage: "", slipSize: "58",
+          qrMode: "promptpay", qrImage: "", slipSize: "58", autoPrintOnBill: true,
           baseUrl: DEFAULT_BASE_URL, firebaseUrl: sanitizeDbUrl(keepFirebaseUrl || urlDb),
           categories: [...DEFAULT_CATEGORIES], optionTemplates: cloneOptions(DEFAULT_OPTION_TEMPLATES),
           menu: cloneOptions(DEFAULT_MENU), openBills: [], pendingOrders: [], kitchenQueue: [],
@@ -605,6 +605,7 @@
               qrMode: p.qrMode === "image" ? "image" : "promptpay",
               qrImage: sanitizeImageUrl(p.qrImage || ""),
               slipSize: ["58", "80", "a4"].includes(p.slipSize) ? p.slipSize : "58",
+              autoPrintOnBill: p.autoPrintOnBill !== false,
               baseUrl: sanitizeBaseUrl(p.baseUrl || DEFAULT_BASE_URL), firebaseUrl: sanitizeDbUrl(urlDb || p.firebaseUrl || ""),
               categories: Array.isArray(p.categories) && p.categories.length ? p.categories : [...DEFAULT_CATEGORIES],
               optionTemplates: Array.isArray(p.optionTemplates) ? p.optionTemplates : cloneOptions(DEFAULT_OPTION_TEMPLATES),
@@ -638,9 +639,9 @@
         btn.classList.toggle("ok", connected);
       }
 
-      async function connectBluetoothPrinter() {
+      async function connectBluetoothPrinter(silent = false) {
         if (!navigator.bluetooth) {
-          alert("เบราว์เซอร์นี้ไม่รองรับ Web Bluetooth (ใช้ Chrome/Edge บน Android หรือ PC ผ่าน HTTPS)");
+          if (!silent) alert("เบราว์เซอร์นี้ไม่รองรับ Web Bluetooth (ใช้ Chrome/Edge บน Android หรือ PC ผ่าน HTTPS)");
           return false;
         }
         try {
@@ -666,15 +667,15 @@
           updateBtBadge();
           return true;
         } catch (err) {
-          alert("เชื่อมบลูทูธไม่สำเร็จ: " + (err?.message || err));
+          if (!silent) alert("เชื่อมบลูทูธไม่สำเร็จ: " + (err?.message || err));
           updateBtBadge();
           return false;
         }
       }
 
-      async function writeBtBytes(bytes) {
+      async function writeBtBytes(bytes, silent = false) {
         if (!btChar || !(btDevice?.gatt?.connected)) {
-          const ok = await connectBluetoothPrinter();
+          const ok = await connectBluetoothPrinter(silent);
           if (!ok || !btChar) return false;
         }
         const chunkSize = 160;
@@ -713,7 +714,8 @@
         return out;
       }
 
-      async function printSlipViaBluetooth({ title, tableNo, timeText, items, note, subtotal, discount, total, paymentLabel }) {
+      async function printSlipViaBluetooth({ title, tableNo, timeText, items, note, subtotal, discount, total, paymentLabel }, opts = {}) {
+        const silent = Boolean(opts.silent);
         const width = state.slipSize === "80" ? 576 : 384;
         const lines = [];
         lines.push({ text: state.shopName, size: 28, bold: true, align: "center" });
@@ -725,8 +727,8 @@
           const qty = Number(c.qty || 1);
           const lineTotal = Number(c.price || 0) * qty;
           lines.push({ left: `${c.name} ×${qty}`, right: `${lineTotal} ฿`, size: 20, bold: true });
-          const opts = (c.selectedOptions || []).map((o) => o.label).join(", ");
-          if (opts) lines.push({ text: `  ${opts}`, size: 16, bold: false });
+          const optsList = (c.selectedOptions || []).map((o) => o.label).join(", ");
+          if (optsList) lines.push({ text: `  ${optsList}`, size: 16, bold: false });
           if (c.itemNote) lines.push({ text: `  * ${c.itemNote}`, size: 16, bold: false });
         }
         if (note) {
@@ -800,8 +802,21 @@
         }
 
         const bytes = canvasToRasterEscPos(canvas);
-        const ok = await writeBtBytes(bytes);
-        if (ok) alert("พิมพ์บลูทูธเรียบร้อย");
+        const ok = await writeBtBytes(bytes, silent);
+        if (ok && !silent) alert("พิมพ์บลูทูธเรียบร้อย");
+        return ok;
+      }
+
+      async function autoPrintKitchenBill(title, record, isAddon = false) {
+        if (state.autoPrintOnBill === false) return false;
+        return printSlipViaBluetooth({
+          title: isAddon ? `${title} (สั่งเพิ่ม)` : title,
+          tableNo: record.table,
+          timeText: record.createdAt || new Date().toLocaleTimeString("th-TH"),
+          items: record.items || [],
+          note: record.note || "",
+          total: Number(record.total || 0)
+        }, { silent: true });
       }
 
       function pausePolling() { if (pollTimer) { clearInterval(pollTimer); pollTimer = null; } }
@@ -1170,6 +1185,7 @@
             saveState(true);
             renderPendingQueue();
             renderOpenBills();
+            await autoPrintKitchenBill("บิลเตรียมทำ QR", { ...order, table: bill.table }, isAddon);
             if (onAfterMerge) onAfterMerge();
           };
         });
@@ -1536,12 +1552,14 @@
         let draftQrMode = state.qrMode === "image" ? "image" : "promptpay";
         let draftQrImage = state.qrImage || "";
         let draftSlipSize = ["58", "80"].includes(state.slipSize) ? state.slipSize : "58";
+        let draftAutoPrint = state.autoPrintOnBill !== false;
 
         const renderCfg = () => {
           openModal("ตั้งค่า & ซิงค์ข้ามเครื่อง", `
             <div class="row" style="margin-bottom:10px;"><label style="width:140px;">ชื่อร้าน</label><input id="cfgShop" value="${escapeHtml(state.shopName)}" style="flex:1; padding:8px;" /></div>
             <div class="row" style="margin-bottom:10px;"><label style="width:140px;">PromptPay</label><input id="cfgPp" value="${escapeHtml(state.promptPayId)}" style="flex:1; padding:8px;" /></div>
             <div class="row" style="margin-bottom:10px;"><label style="width:140px;">ขนาดกระดาษ BT</label><select id="cfgSlipSize" style="flex:1; padding:8px;"><option value="58" ${draftSlipSize === "58" ? "selected" : ""}>58 mm</option><option value="80" ${draftSlipSize === "80" ? "selected" : ""}>80 mm</option></select></div>
+            <div class="row" style="margin-bottom:10px;"><label style="width:140px;">พิมพ์ BT อัตโนมัติ</label><label class="row" style="flex:1;"><input id="cfgAutoPrint" type="checkbox" ${draftAutoPrint ? "checked" : ""} /> สั่งพิมพ์ทันทีเมื่อกดรับคิว QR หรือเพิ่มเข้าบิลโต๊ะ</label></div>
             <div class="row" style="margin-bottom:10px;"><label style="width:140px;">โหมด QR ชำระเงิน</label><select id="cfgQrMode" style="flex:1; padding:8px;"><option value="promptpay" ${draftQrMode === "promptpay" ? "selected" : ""}>สร้าง QR จาก PromptPay อัตโนมัติ</option><option value="image" ${draftQrMode === "image" ? "selected" : ""}>ใช้รูป QR ธนาคารที่อัปโหลด</option></select></div>
             <div class="option-group">
               <div class="row" style="justify-content:space-between; margin-bottom:6px;">
@@ -1559,6 +1577,7 @@
           `);
 
           document.getElementById("cfgSlipSize").onchange = (e) => { draftSlipSize = e.target.value === "80" ? "80" : "58"; };
+          document.getElementById("cfgAutoPrint").onchange = (e) => { draftAutoPrint = Boolean(e.target.checked); };
           document.getElementById("cfgQrMode").onchange = (e) => { draftQrMode = e.target.value === "image" ? "image" : "promptpay"; };
           document.getElementById("cfgQrFile").onchange = async (e) => {
             const f = e.target.files?.[0];
@@ -1578,6 +1597,7 @@
             state.shopName = document.getElementById("cfgShop").value.trim() || "ก๋วยเตี๋ยวเรือรสเด็ด";
             state.promptPayId = document.getElementById("cfgPp").value.trim();
             state.slipSize = draftSlipSize;
+            state.autoPrintOnBill = draftAutoPrint;
             state.qrMode = draftQrMode;
             state.qrImage = draftQrImage;
             state.baseUrl = sanitizeBaseUrl(document.getElementById("cfgBase").value);
@@ -1608,7 +1628,7 @@
         document.getElementById("btnBtPrintCart").onclick = () => printSlipViaBluetooth({ title: "ใบสรุปรายการ", tableNo: currentTable, timeText, items: cart, note: document.getElementById("orderNote").value.trim(), subtotal, discount, total });
       }
 
-      document.getElementById("btnBtConnect").onclick = connectBluetoothPrinter;
+      document.getElementById("btnBtConnect").onclick = () => connectBluetoothPrinter(false);
       document.getElementById("btnQuickSync").onclick = async () => { if (isOrderMode) { await pullMenuCatalogFromCloud(); renderHeader(); renderCategories(); renderMenu(); } else { await pushMenuCatalogToCloud(); await pollCloudOrders(); updateSyncBadge(); } };
       document.getElementById("btnCloseModal").onclick = closeModal;
       document.getElementById("modalBackdrop").onclick = (e) => { if (e.target.id === "modalBackdrop") closeModal(); };
@@ -1621,7 +1641,7 @@
       document.getElementById("btnQrModal").onclick = showQrModal;
       document.getElementById("btnMenuModal").onclick = () => showMenuModal(null);
       document.getElementById("btnSettingsModal").onclick = showSettingsModal;
-      document.getElementById("btnSelfTest").onclick = () => openModal("Self-Test", `<div class="check-item">✓ การพิมพ์ทุกรายการเป็นบลูทูธ ESC/POS Raster (บิล QR, ตะกร้า, ใบเสร็จ, ประวัติการขาย) พร้อมใช้งาน</div>`);
+      document.getElementById("btnSelfTest").onclick = () => openModal("Self-Test", `<div class="check-item">✓ Auto-print BT (${state.autoPrintOnBill !== false ? "ON" : "OFF"}) + ESC/POS Raster + QR + CSV + Void Log พร้อมใช้งาน</div>`);
       document.getElementById("btnKitchenModal").onclick = showKitchenModal;
       document.getElementById("btnPendingModal").onclick = showPendingModal;
       document.getElementById("btnHistoryModal").onclick = () => { historyViewMode = "sales"; showHistoryModal(getTodayKey(), getTodayKey().slice(0, 7)); };
@@ -1632,6 +1652,7 @@
         const { discount, total } = getCartTotals(), record = { id: String(Date.now()), table: currentTable, orderType, discount, items: cart.map((i) => ({ ...i })), total, note: document.getElementById("orderNote").value.trim(), createdAt: new Date().toLocaleTimeString("th-TH") };
         const { bill, isAddon } = mergeIntoOpenBill(record); enqueueKitchenOrder({ ...record, id: bill.id }, isAddon); await pushOpenBillToCloud(bill);
         saveState(true); cart = []; document.getElementById("orderNote").value = ""; renderCart(); renderOpenBills();
+        await autoPrintKitchenBill("บิลเตรียมทำ", record, isAddon);
       };
 
       document.getElementById("btnSubmitOrder").onclick = async () => {

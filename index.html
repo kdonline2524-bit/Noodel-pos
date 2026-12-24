@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ระบบ POS ร้านก๋วยเตี๋ยว (Noodle POS - Customer Options Sync + Copy Option Groups)</title>
+  <title>ระบบ POS ร้านก๋วยเตี๋ยว (Noodle POS - Full Cloud Catalog + Images + Options)</title>
   <style>
     :root {
       --bg: #f6f4f0;
@@ -543,10 +543,7 @@
       const DEFAULT_CATEGORIES = ["ทั้งหมด", "ก๋วยเตี๋ยว", "ข้าว", "เครื่องดื่ม", "ของทานเล่น"];
       const DEFAULT_OPTION_GROUPS = [
         {
-          id: "noodle-type",
-          name: "เส้น",
-          type: "single",
-          required: false,
+          id: "noodle-type", name: "เส้น", type: "single", required: false,
           choices: [
             { id: "sen-lek", label: "เส้นเล็ก", priceDelta: 0 },
             { id: "sen-yai", label: "เส้นใหญ่", priceDelta: 0 },
@@ -555,10 +552,7 @@
           ]
         },
         {
-          id: "addon",
-          name: "เพิ่มเติม",
-          type: "multi",
-          required: false,
+          id: "addon", name: "เพิ่มเติม", type: "multi", required: false,
           choices: [
             { id: "special", label: "พิเศษ", priceDelta: 10 },
             { id: "no-veg", label: "ไม่ผัก", priceDelta: 0 },
@@ -601,18 +595,8 @@
         const d = new Date();
         return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
       }
-
-      function normalizeDateKey(raw) {
-        return (typeof raw === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw)) ? raw : getTodayKey();
-      }
-
-      function escapeHtml(str) {
-        return String(str || "")
-          .replace(/&/g, "&amp;")
-          .replace(/</g, "&lt;")
-          .replace(/>/g, "&gt;")
-          .replace(/"/g, "&quot;");
-      }
+      function normalizeDateKey(raw) { return (typeof raw === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw)) ? raw : getTodayKey(); }
+      function escapeHtml(str) { return String(str || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
 
       function sanitizeBaseUrl(raw) {
         const fallback = DEFAULT_BASE_URL;
@@ -654,22 +638,11 @@
 
       function createDefaultState(keepFirebaseUrl = "") {
         return {
-          shopName: "ก๋วยเตี๋ยวเรือรสเด็ด",
-          shopLogo: "",
-          promptPayId: "0812345678",
-          slipSize: "58",
-          printMenuImages: false,
-          skipPrintOnCheckout: false,
-          baseUrl: DEFAULT_BASE_URL,
-          firebaseUrl: sanitizeDbUrl(keepFirebaseUrl || urlDb),
-          categories: [...DEFAULT_CATEGORIES],
-          optionTemplates: cloneOptions(DEFAULT_OPTION_TEMPLATES),
-          menu: cloneOptions(DEFAULT_MENU),
-          openBills: [],
-          pendingOrders: [],
-          kitchenQueue: [],
-          salesHistory: [],
-          inputHistory: []
+          shopName: "ก๋วยเตี๋ยวเรือรสเด็ด", shopLogo: "", promptPayId: "0812345678",
+          slipSize: "58", printMenuImages: false, skipPrintOnCheckout: false,
+          baseUrl: DEFAULT_BASE_URL, firebaseUrl: sanitizeDbUrl(keepFirebaseUrl || urlDb),
+          categories: [...DEFAULT_CATEGORIES], optionTemplates: cloneOptions(DEFAULT_OPTION_TEMPLATES),
+          menu: cloneOptions(DEFAULT_MENU), openBills: [], pendingOrders: [], kitchenQueue: [], salesHistory: [], inputHistory: []
         };
       }
 
@@ -677,29 +650,22 @@
         try {
           const raw = localStorage.getItem(STORAGE_KEY);
           if (raw) {
-            const parsed = JSON.parse(raw);
+            const p = JSON.parse(raw);
             return {
-              shopName: parsed.shopName || "ก๋วยเตี๋ยวเรือรสเด็ด",
-              shopLogo: sanitizeImageUrl(parsed.shopLogo || ""),
-              promptPayId: parsed.promptPayId || "0812345678",
-              slipSize: ["58", "80", "a4"].includes(parsed.slipSize) ? parsed.slipSize : "58",
-              printMenuImages: Boolean(parsed.printMenuImages),
-              skipPrintOnCheckout: Boolean(parsed.skipPrintOnCheckout),
-              baseUrl: sanitizeBaseUrl(parsed.baseUrl || DEFAULT_BASE_URL),
-              firebaseUrl: sanitizeDbUrl(urlDb || parsed.firebaseUrl || ""),
-              categories: Array.isArray(parsed.categories) && parsed.categories.length ? parsed.categories : [...DEFAULT_CATEGORIES],
-              optionTemplates: Array.isArray(parsed.optionTemplates) ? parsed.optionTemplates : cloneOptions(DEFAULT_OPTION_TEMPLATES),
-              menu: Array.isArray(parsed.menu) && parsed.menu.length ? parsed.menu.map((m) => ({
-                id: m.id, name: m.name, category: m.category || "ก๋วยเตี๋ยว",
-                price: Number(m.price || 0), icon: m.icon || "🍜",
-                image: sanitizeImageUrl(m.image || ""),
-                optionGroups: Array.isArray(m.optionGroups) ? m.optionGroups : []
+              shopName: p.shopName || "ก๋วยเตี๋ยวเรือรสเด็ด", shopLogo: sanitizeImageUrl(p.shopLogo || ""),
+              promptPayId: p.promptPayId || "0812345678", slipSize: ["58", "80", "a4"].includes(p.slipSize) ? p.slipSize : "58",
+              printMenuImages: Boolean(p.printMenuImages), skipPrintOnCheckout: Boolean(p.skipPrintOnCheckout),
+              baseUrl: sanitizeBaseUrl(p.baseUrl || DEFAULT_BASE_URL), firebaseUrl: sanitizeDbUrl(urlDb || p.firebaseUrl || ""),
+              categories: Array.isArray(p.categories) && p.categories.length ? p.categories : [...DEFAULT_CATEGORIES],
+              optionTemplates: Array.isArray(p.optionTemplates) ? p.optionTemplates : cloneOptions(DEFAULT_OPTION_TEMPLATES),
+              menu: Array.isArray(p.menu) && p.menu.length ? p.menu.map((m) => ({
+                id: m.id, name: m.name, category: m.category || "ก๋วยเตี๋ยว", price: Number(m.price || 0),
+                icon: m.icon || "🍜", image: sanitizeImageUrl(m.image || ""), optionGroups: Array.isArray(m.optionGroups) ? m.optionGroups : []
               })) : cloneOptions(DEFAULT_MENU),
-              openBills: Array.isArray(parsed.openBills) ? parsed.openBills : [],
-              pendingOrders: Array.isArray(parsed.pendingOrders) ? parsed.pendingOrders : [],
-              kitchenQueue: Array.isArray(parsed.kitchenQueue) ? parsed.kitchenQueue : [],
-              salesHistory: Array.isArray(parsed.salesHistory) ? parsed.salesHistory.map((s) => ({ ...s, dateKey: normalizeDateKey(s.dateKey) })) : [],
-              inputHistory: Array.isArray(parsed.inputHistory) ? parsed.inputHistory : []
+              openBills: Array.isArray(p.openBills) ? p.openBills : [], pendingOrders: Array.isArray(p.pendingOrders) ? p.pendingOrders : [],
+              kitchenQueue: Array.isArray(p.kitchenQueue) ? p.kitchenQueue : [],
+              salesHistory: Array.isArray(p.salesHistory) ? p.salesHistory.map((s) => ({ ...s, dateKey: normalizeDateKey(s.dateKey) })) : [],
+              inputHistory: Array.isArray(p.inputHistory) ? p.inputHistory : []
             };
           }
         } catch {}
@@ -707,23 +673,31 @@
       }
 
       let state = loadState();
-      let activeCategory = "ทั้งหมด";
-      let searchQuery = "";
-      let orderType = "dinein";
-      let currentTable = isOrderMode ? urlTable : 1;
-      let cart = [];
-      let soundEnabled = false;
-      let audioCtx = null;
-      let lastPendingIds = new Set(state.pendingOrders.map((o) => o.id));
-      let pollTimer = null;
-      let kdsTab = "bills";
-      let historyTab = "all";
-      let historyDateFilter = "";
-
+      let activeCategory = "ทั้งหมด", searchQuery = "", orderType = "dinein", currentTable = isOrderMode ? urlTable : 1;
+      let cart = [], soundEnabled = false, audioCtx = null, lastPendingIds = new Set(state.pendingOrders.map((o) => o.id));
+      let pollTimer = null, kdsTab = "bills", historyTab = "all", historyDateFilter = "";
       const channel = "BroadcastChannel" in window ? new BroadcastChannel(CHANNEL_NAME) : null;
 
-      function pausePolling() {
-        if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+      function pausePolling() { if (pollTimer) { clearInterval(pollTimer); pollTimer = null; } }
+
+      function compressImageDataUrl(src, maxSize = 220, quality = 0.62) {
+        return new Promise((resolve) => {
+          const clean = sanitizeImageUrl(src);
+          if (!clean) return resolve("");
+          if (!clean.startsWith("data:")) return resolve(clean);
+          const img = new Image();
+          img.onload = () => {
+            const scale = Math.min(1, maxSize / Math.max(img.width, img.height));
+            const canvas = document.createElement("canvas");
+            canvas.width = Math.max(1, Math.round(img.width * scale));
+            canvas.height = Math.max(1, Math.round(img.height * scale));
+            canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+            const out = canvas.toDataURL("image/jpeg", quality);
+            resolve(out.length <= 28000 ? out : "");
+          };
+          img.onerror = () => resolve("");
+          img.src = clean;
+        });
       }
 
       function compressImageFile(file, maxSize = 480, quality = 0.78) {
@@ -733,11 +707,10 @@
             const img = new Image();
             img.onload = () => {
               const scale = Math.min(1, maxSize / Math.max(img.width, img.height));
-              const w = Math.max(1, Math.round(img.width * scale));
-              const h = Math.max(1, Math.round(img.height * scale));
               const canvas = document.createElement("canvas");
-              canvas.width = w; canvas.height = h;
-              canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+              canvas.width = Math.max(1, Math.round(img.width * scale));
+              canvas.height = Math.max(1, Math.round(img.height * scale));
+              canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
               resolve(canvas.toDataURL("image/jpeg", quality));
             };
             img.onerror = reject; img.src = reader.result;
@@ -754,85 +727,48 @@
         }
         return crc.toString(16).toUpperCase().padStart(4, "0");
       }
-
-      function tlv(id, value) {
-        const v = String(value || "");
-        return `${id}${String(v.length).padStart(2, "0")}${v}`;
-      }
-
+      function tlv(id, value) { const v = String(value || ""); return `${id}${String(v.length).padStart(2, "0")}${v}`; }
       function buildPromptPayPayload(mobile, amount) {
         const digits = String(mobile || "").replace(/\D/g, "");
-        const merchantAccount = digits.length >= 13
-          ? tlv("00", "A000000677010112") + tlv("02", digits.slice(0, 13))
-          : tlv("00", "A000000677010111") + tlv("01", (digits.slice(-10).length === 10 ? "0066" + digits.slice(-10).slice(1) : "0066812345678"));
+        const merchantAccount = digits.length >= 13 ? tlv("00", "A000000677010112") + tlv("02", digits.slice(0, 13)) : tlv("00", "A000000677010111") + tlv("01", (digits.slice(-10).length === 10 ? "0066" + digits.slice(-10).slice(1) : "0066812345678"));
         const amtNum = Number(amount || 0);
         const body = tlv("00", "01") + tlv("01", amtNum > 0 ? "12" : "11") + tlv("29", merchantAccount) + tlv("52", "0000") + tlv("53", "764") + (amtNum > 0 ? tlv("54", amtNum.toFixed(2)) : "") + tlv("58", "TH") + "6304";
         return body + crc16Ccitt(body);
       }
-
-      function getQrImageUrl(text, size = 220) {
-        return `https://api.qrserver.com/v1/create-qr-code/?size=${size}x${size}&data=${encodeURIComponent(text)}`;
-      }
+      function getQrImageUrl(text, size = 220) { return `https://api.qrserver.com/v1/create-qr-code/?size=${size}x${size}&data=${encodeURIComponent(text)}`; }
 
       function playAlertSound() {
         if (!soundEnabled || isOrderMode) return;
         try {
           if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
           if (audioCtx.state === "suspended") audioCtx.resume();
-          const osc = audioCtx.createOscillator();
-          const gain = audioCtx.createGain();
-          osc.type = "sine";
-          osc.frequency.setValueAtTime(880, audioCtx.currentTime);
-          osc.frequency.exponentialRampToValueAtTime(1320, audioCtx.currentTime + 0.12);
-          gain.gain.setValueAtTime(0.25, audioCtx.currentTime);
-          gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.35);
-          osc.connect(gain); gain.connect(audioCtx.destination);
-          osc.start(); osc.stop(audioCtx.currentTime + 0.36);
+          const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+          osc.type = "sine"; osc.frequency.setValueAtTime(880, audioCtx.currentTime); osc.frequency.exponentialRampToValueAtTime(1320, audioCtx.currentTime + 0.12);
+          gain.gain.setValueAtTime(0.25, audioCtx.currentTime); gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.35);
+          osc.connect(gain); gain.connect(audioCtx.destination); osc.start(); osc.stop(audioCtx.currentTime + 0.36);
         } catch {}
       }
 
       function saveState(broadcast = true) {
-        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
-        catch { alert("พื้นที่จัดเก็บ localStorage เต็ม กรุณาลดขนาดรูปหรือลบรูปบางรายการ"); }
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch { alert("พื้นที่จัดเก็บ localStorage เต็ม กรุณาลดขนาดรูปหรือลบรูปบางรายการ"); }
         if (broadcast && channel) channel.postMessage({ type: "STATE_UPDATED", at: Date.now() });
       }
-
-      function updateSyncBadge() {
-        const el = document.getElementById("syncBadge");
-        el.textContent = state.firebaseUrl ? "Cloud พร้อมซิงค์" : "Local พร้อมใช้งาน";
-        el.classList.toggle("warn", !state.firebaseUrl);
-      }
-
-      function updateKdsBadge() {
-        const badge = document.getElementById("kdsHeaderBadge");
-        const count = (state.kitchenQueue || []).length;
-        badge.textContent = String(count);
-        badge.classList.toggle("hidden", !count);
-      }
+      function updateSyncBadge() { const el = document.getElementById("syncBadge"); el.textContent = state.firebaseUrl ? "Cloud พร้อมซิงค์" : "Local พร้อมใช้งาน"; el.classList.toggle("warn", !state.firebaseUrl); }
+      function updateKdsBadge() { const b = document.getElementById("kdsHeaderBadge"), c = (state.kitchenQueue || []).length; b.textContent = String(c); b.classList.toggle("hidden", !c); }
 
       async function pushMenuCatalogToCloud() {
         if (!state.firebaseUrl || isOrderMode) return false;
+        const menuWithCloudImg = await Promise.all((state.menu || []).map(async (m) => ({
+          id: m.id, name: m.name, category: m.category || "ก๋วยเตี๋ยว", price: Number(m.price || 0),
+          icon: m.icon || "🍜", image: await compressImageDataUrl(m.image || "", 220, 0.62), optionGroups: cloneOptions(m.optionGroups || [])
+        })));
         const catalog = {
-          shopName: state.shopName || "ก๋วยเตี๋ยวเรือรสเด็ด",
-          categories: state.categories || [...DEFAULT_CATEGORIES],
-          optionTemplates: cloneOptions(state.optionTemplates || []),
-          menu: (state.menu || []).map((m) => ({
-            id: m.id,
-            name: m.name,
-            category: m.category || "ก๋วยเตี๋ยว",
-            price: Number(m.price || 0),
-            icon: m.icon || "🍜",
-            image: m.image && m.image.startsWith("data:") ? "" : (m.image || ""),
-            optionGroups: cloneOptions(m.optionGroups || [])
-          })),
-          updatedAt: Date.now()
+          shopName: state.shopName || "ก๋วยเตี๋ยวเรือรสเด็ด", shopLogo: await compressImageDataUrl(state.shopLogo || "", 180, 0.62),
+          categories: state.categories || [...DEFAULT_CATEGORIES], optionTemplates: cloneOptions(state.optionTemplates || []),
+          menu: menuWithCloudImg, updatedAt: Date.now()
         };
         try {
-          const res = await fetch(`${state.firebaseUrl}/menuCatalog.json`, {
-            method: "PUT",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(catalog)
-          });
+          const res = await fetch(`${state.firebaseUrl}/menuCatalog.json`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(catalog) });
           return res.ok;
         } catch { return false; }
       }
@@ -845,16 +781,13 @@
           const data = await res.json();
           if (!data || !Array.isArray(data.menu) || !data.menu.length) return false;
           if (data.shopName) state.shopName = data.shopName;
+          if (data.shopLogo) state.shopLogo = sanitizeImageUrl(data.shopLogo) || state.shopLogo;
           if (Array.isArray(data.categories) && data.categories.length) state.categories = data.categories;
           if (Array.isArray(data.optionTemplates)) state.optionTemplates = data.optionTemplates;
           const localImgMap = new Map((state.menu || []).map((m) => [m.id, m.image]));
           state.menu = data.menu.map((m) => ({
-            id: m.id,
-            name: m.name,
-            category: m.category || "ก๋วยเตี๋ยว",
-            price: Number(m.price || 0),
-            icon: m.icon || "🍜",
-            image: sanitizeImageUrl(m.image || "") || localImgMap.get(m.id) || "",
+            id: m.id, name: m.name, category: m.category || "ก๋วยเตี๋ยว", price: Number(m.price || 0),
+            icon: m.icon || "🍜", image: sanitizeImageUrl(m.image || "") || localImgMap.get(m.id) || "",
             optionGroups: Array.isArray(m.optionGroups) ? m.optionGroups : []
           }));
           saveState(false);
@@ -865,8 +798,7 @@
       function mergeItemsList(baseList, incomingList, isAddon = false) {
         const out = (baseList || []).map((i) => ({ ...i }));
         for (const inc of (incomingList || [])) {
-          const incOpts = JSON.stringify(inc.selectedOptions || []);
-          const incNote = inc.itemNote || "";
+          const incOpts = JSON.stringify(inc.selectedOptions || []), incNote = inc.itemNote || "";
           const match = out.find((x) => x.id === inc.id && JSON.stringify(x.selectedOptions || []) === incOpts && (x.itemNote || "") === incNote && Boolean(x.isAddon) === Boolean(isAddon));
           if (match) match.qty = Number(match.qty || 0) + Number(inc.qty || 0);
           else out.push({ ...inc, isAddon: Boolean(isAddon) });
@@ -889,205 +821,100 @@
         }
         const subtotal = (record.items || []).reduce((s, i) => s + Number(i.price || 0) * Number(i.qty || 0), 0);
         const discount = Number(record.discount || 0);
-        const bill = {
-          id: record.id || String(Date.now()), table: Number(record.table), orderType: record.orderType || "dinein",
-          items: (record.items || []).map((i) => ({ ...i, isAddon: false })),
-          subtotal, discount, total: Math.max(0, subtotal - discount),
-          note: record.note || "", rounds: 1,
-          createdAt: record.createdAt || new Date().toLocaleTimeString("th-TH"),
-          updatedAt: new Date().toLocaleTimeString("th-TH")
-        };
+        const bill = { id: record.id || String(Date.now()), table: Number(record.table), orderType: record.orderType || "dinein", items: (record.items || []).map((i) => ({ ...i, isAddon: false })), subtotal, discount, total: Math.max(0, subtotal - discount), note: record.note || "", rounds: 1, createdAt: record.createdAt || new Date().toLocaleTimeString("th-TH"), updatedAt: new Date().toLocaleTimeString("th-TH") };
         state.openBills.unshift(bill);
         return { bill, isAddon: false };
       }
 
       async function pushOrderToCloud(record) {
         if (!state.firebaseUrl) return false;
-        const liteRecord = { ...record, items: (record.items || []).map((it) => ({ ...it, image: it.image && it.image.startsWith("data:") ? "" : (it.image || "") })) };
-        const res = await fetch(`${state.firebaseUrl}/pendingOrders/${record.id}.json`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(liteRecord) });
+        const lite = { ...record, items: (record.items || []).map((it) => ({ ...it, image: it.image && it.image.startsWith("data:") ? "" : (it.image || "") })) };
+        const res = await fetch(`${state.firebaseUrl}/pendingOrders/${record.id}.json`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(lite) });
         return res.ok;
       }
-
-      async function removeOrderFromCloud(id) {
-        if (!state.firebaseUrl) return;
-        try { await fetch(`${state.firebaseUrl}/pendingOrders/${id}.json`, { method: "DELETE" }); } catch {}
-      }
-
+      async function removeOrderFromCloud(id) { if (state.firebaseUrl) try { await fetch(`${state.firebaseUrl}/pendingOrders/${id}.json`, { method: "DELETE" }); } catch {} }
       async function pushOpenBillToCloud(bill) {
         if (!state.firebaseUrl || !bill) return false;
-        const t = Number(bill.table);
-        const liteBill = { ...bill, table: t, items: (bill.items || []).map((it) => ({ ...it, image: it.image && it.image.startsWith("data:") ? "" : (it.image || "") })) };
-        try {
-          const res = await fetch(`${state.firebaseUrl}/openBills/table_${t}.json`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(liteBill) });
-          return res.ok;
-        } catch { return false; }
+        const t = Number(bill.table), lite = { ...bill, table: t, items: (bill.items || []).map((it) => ({ ...it, image: it.image && it.image.startsWith("data:") ? "" : (it.image || "") })) };
+        try { const res = await fetch(`${state.firebaseUrl}/openBills/table_${t}.json`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(lite) }); return res.ok; } catch { return false; }
       }
-
       async function removeOpenBillFromCloud(tableNo) {
         if (!state.firebaseUrl) return;
         const t = Number(tableNo);
-        try {
-          await fetch(`${state.firebaseUrl}/openBills/table_${t}.json`, { method: "DELETE" });
-          await fetch(`${state.firebaseUrl}/openBills/${t}.json`, { method: "DELETE" });
-        } catch {}
+        try { await fetch(`${state.firebaseUrl}/openBills/table_${t}.json`, { method: "DELETE" }); await fetch(`${state.firebaseUrl}/openBills/${t}.json`, { method: "DELETE" }); } catch {}
       }
-
       async function pushKitchenToCloud(record) {
         if (!state.firebaseUrl) return;
-        try {
-          const liteRecord = { ...record, items: (record.items || []).map((it) => ({ ...it, image: it.image && it.image.startsWith("data:") ? "" : (it.image || "") })) };
-          await fetch(`${state.firebaseUrl}/kitchenQueue/${record.id}.json`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(liteRecord) });
-        } catch {}
+        try { const lite = { ...record, items: (record.items || []).map((it) => ({ ...it, image: it.image && it.image.startsWith("data:") ? "" : (it.image || "") })) }; await fetch(`${state.firebaseUrl}/kitchenQueue/${record.id}.json`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(lite) }); } catch {}
       }
-
-      async function removeKitchenFromCloud(id) {
-        if (!state.firebaseUrl) return;
-        try { await fetch(`${state.firebaseUrl}/kitchenQueue/${id}.json`, { method: "DELETE" }); } catch {}
-      }
-
+      async function removeKitchenFromCloud(id) { if (state.firebaseUrl) try { await fetch(`${state.firebaseUrl}/kitchenQueue/${id}.json`, { method: "DELETE" }); } catch {} }
       async function clearCloudQueues() {
         if (!state.firebaseUrl) return;
-        try {
-          await Promise.all([
-            fetch(`${state.firebaseUrl}/openBills.json`, { method: "DELETE" }),
-            fetch(`${state.firebaseUrl}/pendingOrders.json`, { method: "DELETE" }),
-            fetch(`${state.firebaseUrl}/kitchenQueue.json`, { method: "DELETE" })
-          ]);
-        } catch {}
+        try { await Promise.all([fetch(`${state.firebaseUrl}/openBills.json`, { method: "DELETE" }), fetch(`${state.firebaseUrl}/pendingOrders.json`, { method: "DELETE" }), fetch(`${state.firebaseUrl}/kitchenQueue.json`, { method: "DELETE" })]); } catch {}
       }
 
       async function pollCloudOrders() {
         if (!state.firebaseUrl) return;
-        if (isOrderMode) {
-          const changed = await pullMenuCatalogFromCloud();
-          if (changed) { renderHeader(); renderCategories(); renderMenu(); }
-          return;
-        }
+        if (isOrderMode) { if (await pullMenuCatalogFromCloud()) { renderHeader(); renderCategories(); renderMenu(); } return; }
         try {
           const res = await fetch(`${state.firebaseUrl}/pendingOrders.json`);
           if (res.ok) {
             const data = await res.json();
             const cloudList = data ? Object.values(data).sort((a, b) => Number(b.id) - Number(a.id)) : [];
             const hasNew = cloudList.some((o) => !lastPendingIds.has(o.id));
-            state.pendingOrders = cloudList;
-            lastPendingIds = new Set(cloudList.map((o) => o.id));
-            renderPendingQueue();
-            if (hasNew) playAlertSound();
+            state.pendingOrders = cloudList; lastPendingIds = new Set(cloudList.map((o) => o.id));
+            renderPendingQueue(); if (hasNew) playAlertSound();
           }
           const bRes = await fetch(`${state.firebaseUrl}/openBills.json`);
           if (bRes.ok) {
-            const bData = await bRes.json();
-            const byTable = new Map();
+            const bData = await bRes.json(), byTable = new Map();
             const rawList = Array.isArray(bData) ? bData.filter(Boolean) : (bData && typeof bData === "object" ? Object.values(bData).filter(Boolean) : []);
-            for (const bill of rawList) {
-              const t = Number(bill.table);
-              if (!t) continue;
-              const prev = byTable.get(t);
-              if (!prev || Number(bill.rounds || 1) >= Number(prev.rounds || 1)) byTable.set(t, { ...bill, table: t });
-            }
+            for (const bill of rawList) { const t = Number(bill.table); if (!t) continue; const prev = byTable.get(t); if (!prev || Number(bill.rounds || 1) >= Number(prev.rounds || 1)) byTable.set(t, { ...bill, table: t }); }
             state.openBills = Array.from(byTable.values()).sort((a, b) => Number(a.table) - Number(b.table));
             renderOpenBills();
           }
           const kRes = await fetch(`${state.firebaseUrl}/kitchenQueue.json`);
-          if (kRes.ok) {
-            const kData = await kRes.json();
-            state.kitchenQueue = kData ? Object.values(kData).sort((a, b) => Number(a.id) - Number(b.id)) : [];
-            updateKdsBadge();
-          }
+          if (kRes.ok) { const kData = await kRes.json(); state.kitchenQueue = kData ? Object.values(kData).sort((a, b) => Number(a.id) - Number(b.id)) : []; updateKdsBadge(); }
           saveState(false);
         } catch {}
       }
 
-      function startPolling() {
-        pausePolling();
-        if (!state.firebaseUrl) return;
-        pollCloudOrders();
-        pollTimer = setInterval(pollCloudOrders, isOrderMode ? 10000 : 3000);
-      }
-
+      function startPolling() { pausePolling(); if (!state.firebaseUrl) return; pollCloudOrders(); pollTimer = setInterval(pollCloudOrders, isOrderMode ? 10000 : 3000); }
       function enqueueKitchenOrder(record, isAddon = false) {
-        const kRecord = {
-          id: `k_${record.id}_${Math.random().toString(36).slice(2, 6)}`,
-          orderId: record.id, table: record.table, orderType: record.orderType || "dinein",
-          isAddon: Boolean(isAddon), items: (record.items || []).map((i) => ({ ...i })),
-          note: record.note || "", createdAt: record.approvedAt || record.createdAt || new Date().toLocaleTimeString("th-TH")
-        };
-        state.kitchenQueue.push(kRecord);
-        updateKdsBadge();
-        pushKitchenToCloud(kRecord);
+        const kRecord = { id: `k_${record.id}_${Math.random().toString(36).slice(2, 6)}`, orderId: record.id, table: record.table, orderType: record.orderType || "dinein", isAddon: Boolean(isAddon), items: (record.items || []).map((i) => ({ ...i })), note: record.note || "", createdAt: record.approvedAt || record.createdAt || new Date().toLocaleTimeString("th-TH") };
+        state.kitchenQueue.push(kRecord); updateKdsBadge(); pushKitchenToCloud(kRecord);
       }
 
-      function forceResetBaseUrl() {
-        state.baseUrl = DEFAULT_BASE_URL;
-        localStorage.removeItem("noodle_pos_base_url_override");
-        saveState(true); renderHeader();
-      }
-
-      function getTableOrderUrl(tableNo) {
-        const u = new URL(sanitizeBaseUrl(state.baseUrl));
-        u.searchParams.set("mode", "order");
-        u.searchParams.set("table", String(tableNo));
-        if (state.firebaseUrl) u.searchParams.set("db", state.firebaseUrl);
-        return u.toString();
-      }
-
-      function openModal(title, html) {
-        document.getElementById("modalTitle").textContent = title;
-        document.getElementById("modalBody").innerHTML = html;
-        document.getElementById("modalBackdrop").classList.add("open");
-      }
-
-      function closeModal() {
-        document.getElementById("modalBackdrop").classList.remove("open");
-        startPolling();
-      }
+      function forceResetBaseUrl() { state.baseUrl = DEFAULT_BASE_URL; localStorage.removeItem("noodle_pos_base_url_override"); saveState(true); renderHeader(); }
+      function getTableOrderUrl(tableNo) { const u = new URL(sanitizeBaseUrl(state.baseUrl)); u.searchParams.set("mode", "order"); u.searchParams.set("table", String(tableNo)); if (state.firebaseUrl) u.searchParams.set("db", state.firebaseUrl); return u.toString(); }
+      function openModal(title, html) { document.getElementById("modalTitle").textContent = title; document.getElementById("modalBody").innerHTML = html; document.getElementById("modalBackdrop").classList.add("open"); }
+      function closeModal() { document.getElementById("modalBackdrop").classList.remove("open"); startPolling(); }
 
       function renderHeader() {
         document.getElementById("shopTitle").textContent = state.shopName;
         document.getElementById("headerLogoBox").innerHTML = state.shopLogo ? `<img src="${escapeHtml(state.shopLogo)}" alt="โลโก้" />` : "🍜";
-        const badge = document.getElementById("modeBadge");
-        const isCust = isOrderMode;
-        badge.textContent = isCust ? `โหมดลูกค้า · โต๊ะ ${urlTable}` : "หน้าร้าน POS";
-        document.getElementById("posToolbar").classList.toggle("hidden", isCust);
-        document.getElementById("mainLayout").classList.toggle("order-only", isCust);
-        document.getElementById("pendingQueueWrap").classList.toggle("hidden", isCust);
-        document.getElementById("openBillsWrap").classList.toggle("hidden", isCust);
-        document.getElementById("btnAddToOpenBill").classList.toggle("hidden", isCust);
-        document.getElementById("discountRow").classList.toggle("hidden", isCust);
-        document.getElementById("paymentRow").classList.toggle("hidden", isCust);
-        document.getElementById("btnPrintCartSlip").classList.toggle("hidden", isCust);
-        document.getElementById("btnSubmitOrder").textContent = isCust ? "ส่งออเดอร์เข้าครัว" : "ชำระเงิน / สร้าง QR";
+        document.getElementById("modeBadge").textContent = isOrderMode ? `โหมดลูกค้า · โต๊ะ ${urlTable}` : "หน้าร้าน POS";
+        document.getElementById("posToolbar").classList.toggle("hidden", isOrderMode);
+        document.getElementById("mainLayout").classList.toggle("order-only", isOrderMode);
+        document.getElementById("pendingQueueWrap").classList.toggle("hidden", isOrderMode);
+        document.getElementById("openBillsWrap").classList.toggle("hidden", isOrderMode);
+        document.getElementById("btnAddToOpenBill").classList.toggle("hidden", isOrderMode);
+        document.getElementById("discountRow").classList.toggle("hidden", isOrderMode);
+        document.getElementById("paymentRow").classList.toggle("hidden", isOrderMode);
+        document.getElementById("btnPrintCartSlip").classList.toggle("hidden", isOrderMode);
+        document.getElementById("btnSubmitOrder").textContent = isOrderMode ? "ส่งออเดอร์เข้าครัว" : "ชำระเงิน / สร้าง QR";
         updateSyncBadge(); updateKdsBadge();
       }
 
       function renderTableSelect() {
-        const sel = document.getElementById("tableSelect");
-        sel.innerHTML = "";
-        for (let i = 1; i <= 15; i++) {
-          const opt = document.createElement("option");
-          opt.value = String(i); opt.textContent = `โต๊ะ ${i}`;
-          if (i === currentTable) opt.selected = true;
-          sel.appendChild(opt);
-        }
+        const sel = document.getElementById("tableSelect"); sel.innerHTML = "";
+        for (let i = 1; i <= 15; i++) { const opt = document.createElement("option"); opt.value = String(i); opt.textContent = `โต๊ะ ${i}`; if (i === currentTable) opt.selected = true; sel.appendChild(opt); }
         sel.disabled = isOrderMode;
       }
 
       function renderCategories() {
-        const wrap = document.getElementById("categoryTabs");
-        wrap.innerHTML = "";
-        state.categories.forEach((cat) => {
-          const btn = document.createElement("button");
-          btn.type = "button"; btn.textContent = cat;
-          if (cat === activeCategory) btn.classList.add("active");
-          btn.onclick = () => { activeCategory = cat; renderCategories(); renderMenu(); };
-          wrap.appendChild(btn);
-        });
-      }
-
-      function findMenuImage(item) {
-        if (item.image) return sanitizeImageUrl(item.image);
-        const m = state.menu.find((x) => x.id === item.id);
-        return m ? sanitizeImageUrl(m.image) : "";
+        const wrap = document.getElementById("categoryTabs"); wrap.innerHTML = "";
+        state.categories.forEach((cat) => { const btn = document.createElement("button"); btn.type = "button"; btn.textContent = cat; if (cat === activeCategory) btn.classList.add("active"); btn.onclick = () => { activeCategory = cat; renderCategories(); renderMenu(); }; wrap.appendChild(btn); });
       }
 
       function getEffectiveOptionGroups(menuItem) {
@@ -1098,25 +925,16 @@
 
       function openOptionPicker(menuItem, existingCartItem = null, onConfirm = null) {
         const groups = getEffectiveOptionGroups(menuItem);
-        const initialSelected = existingCartItem?.selectedOptions || [];
-        const initialQty = existingCartItem?.qty || 1;
-        const initialNote = existingCartItem?.itemNote || "";
-
+        const initialSelected = existingCartItem?.selectedOptions || [], initialQty = existingCartItem?.qty || 1, initialNote = existingCartItem?.itemNote || "";
         const groupsHtml = groups.map((g, gi) => {
           const isSingle = g.type === "single";
           const choicesHtml = (g.choices || []).map((c, ci) => {
             const checked = initialSelected.some((s) => s.groupName === g.name && s.label === c.label);
             const deltaText = Number(c.priceDelta || 0) > 0 ? ` (+${c.priceDelta} ฿)` : "";
-            return `
-              <label class="option-choice">
-                <span><input type="${isSingle ? "radio" : "checkbox"}" name="opt_g_${gi}" data-g="${gi}" data-c="${ci}" ${checked ? "checked" : ""} /> ${escapeHtml(c.label)}</span>
-                <span class="price">${deltaText || "0 ฿"}</span>
-              </label>
-            `;
+            return `<label class="option-choice"><span><input type="${isSingle ? "radio" : "checkbox"}" name="opt_g_${gi}" data-g="${gi}" data-c="${ci}" ${checked ? "checked" : ""} /> ${escapeHtml(c.label)}</span><span class="price">${deltaText || "0 ฿"}</span></label>`;
           }).join("");
           return `<div class="option-group"><strong>${escapeHtml(g.name)}</strong> <span class="muted">(${isSingle ? "เลือกได้ 1 อย่าง" : "เลือกได้หลายอย่าง"})</span><div style="margin-top:6px;">${choicesHtml}</div></div>`;
         }).join("");
-
         const bottleFitClass = isBottleMenuItem(menuItem) ? "bottle-fit" : "";
         openModal(`ตัวเลือก: ${menuItem.name}`, `
           ${menuItem.image ? `<div class="menu-thumb-wrap ${bottleFitClass}" style="height:170px; margin-bottom:10px;"><img src="${escapeHtml(menuItem.image)}" class="menu-thumb" onerror="this.parentElement.style.display='none'" /></div>` : ""}
@@ -1128,28 +946,20 @@
             <div class="row"><strong id="optPreviewPrice">รวม ${menuItem.price * initialQty} ฿</strong><button type="button" class="primary" id="btnConfirmOption">${existingCartItem ? "บันทึกตัวเลือก" : "เพิ่มลงตะกร้า"}</button></div>
           </div>
         `);
-
         const calcPreview = () => {
           const qty = Math.max(1, Number(document.getElementById("optQty").value || 1));
           let delta = 0;
-          document.querySelectorAll("#modalBody [data-g]").forEach((inp) => {
-            if (!inp.checked) return;
-            const c = groups[Number(inp.dataset.g)]?.choices?.[Number(inp.dataset.c)];
-            if (c) delta += Number(c.priceDelta || 0);
-          });
+          document.querySelectorAll("#modalBody [data-g]").forEach((inp) => { if (!inp.checked) return; const c = groups[Number(inp.dataset.g)]?.choices?.[Number(inp.dataset.c)]; if (c) delta += Number(c.priceDelta || 0); });
           document.getElementById("optPreviewPrice").textContent = `รวม ${(menuItem.price + delta) * qty} ฿`;
         };
         document.querySelectorAll("#modalBody [data-g], #optQty").forEach((el) => { el.addEventListener("change", calcPreview); el.addEventListener("input", calcPreview); });
         document.getElementById("btnConfirmOption").onclick = () => {
-          const selectedOptions = [];
-          let delta = 0;
+          const selectedOptions = []; let delta = 0;
           document.querySelectorAll("#modalBody [data-g]").forEach((inp) => {
             if (!inp.checked) return;
-            const g = groups[Number(inp.dataset.g)];
-            const c = g?.choices?.[Number(inp.dataset.c)];
+            const g = groups[Number(inp.dataset.g)], c = g?.choices?.[Number(inp.dataset.c)];
             if (!c) return;
-            const priceDelta = Number(c.priceDelta || 0);
-            delta += priceDelta;
+            const priceDelta = Number(c.priceDelta || 0); delta += priceDelta;
             selectedOptions.push({ groupName: g.name, label: c.label, priceDelta });
           });
           const qty = Math.max(1, Number(document.getElementById("optQty").value || 1));
@@ -1170,59 +980,30 @@
       }
 
       function renderMenu() {
-        const grid = document.getElementById("menuGrid");
-        const q = searchQuery.trim().toLowerCase();
+        const grid = document.getElementById("menuGrid"), q = searchQuery.trim().toLowerCase();
         const list = state.menu.filter((m) => (activeCategory === "ทั้งหมด" || m.category === activeCategory) && (!q || m.name.toLowerCase().includes(q) || m.category.toLowerCase().includes(q)));
         grid.innerHTML = list.map((item) => {
           const hasOpts = getEffectiveOptionGroups(item).length > 0;
           const bottleFitClass = item.image && isBottleMenuItem(item) ? "bottle-fit" : "";
-          return `
-            <div class="card" data-card="${item.id}">
-              <div>
-                <div class="menu-thumb-wrap ${bottleFitClass}">
-                  ${item.image ? `<img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.name)}" class="menu-thumb" loading="lazy" onerror="this.parentElement.classList.remove('bottle-fit'); this.parentElement.textContent='${escapeHtml(item.icon || "🍜")}'" />` : escapeHtml(item.icon || "🍜")}
-                </div>
-                <div><strong>${escapeHtml(item.name)}</strong></div>
-              </div>
-              <div class="row" style="justify-content:space-between;">
-                <span class="price">${item.price} ฿</span>
-                <button type="button" class="small ${hasOpts ? "soft-accent" : ""}" data-add="${item.id}">${hasOpts ? "เลือกเส้น" : "+ เพิ่ม"}</button>
-              </div>
-            </div>
-          `;
+          return `<div class="card" data-card="${item.id}"><div><div class="menu-thumb-wrap ${bottleFitClass}">${item.image ? `<img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.name)}" class="menu-thumb" loading="lazy" onerror="this.parentElement.classList.remove('bottle-fit'); this.parentElement.textContent='${escapeHtml(item.icon || "🍜")}'" />` : escapeHtml(item.icon || "🍜")}</div><div><strong>${escapeHtml(item.name)}</strong></div></div><div class="row" style="justify-content:space-between;"><span class="price">${item.price} ฿</span><button type="button" class="small ${hasOpts ? "soft-accent" : ""}" data-add="${item.id}">${hasOpts ? "เลือกเส้น" : "+ เพิ่ม"}</button></div></div>`;
         }).join("");
         const openForId = (rawId) => { const found = state.menu.find((m) => m.id === Number(rawId)); if (found) openOptionPicker(found); };
         grid.querySelectorAll("[data-add]").forEach((btn) => { btn.onclick = (e) => { e.stopPropagation(); openForId(btn.getAttribute("data-add")); }; });
         grid.querySelectorAll("[data-card]").forEach((card) => { card.onclick = () => openForId(card.getAttribute("data-card")); });
       }
 
-      function getCartTotals() {
-        const subtotal = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
-        const discount = isOrderMode ? 0 : Math.max(0, Math.min(subtotal, Number(document.getElementById("discountInput").value || 0)));
-        return { subtotal, discount, total: subtotal - discount };
-      }
+      function getCartTotals() { const subtotal = cart.reduce((sum, item) => sum + item.price * item.qty, 0); const discount = isOrderMode ? 0 : Math.max(0, Math.min(subtotal, Number(document.getElementById("discountInput").value || 0))); return { subtotal, discount, total: subtotal - discount }; }
 
       function renderCart() {
         const box = document.getElementById("cartItems");
         document.getElementById("cartCountPill").textContent = String(cart.reduce((s, c) => s + c.qty, 0));
-        if (!cart.length) {
-          box.innerHTML = `<div class="muted" style="text-align:center; padding:24px 0;">ยังไม่มีรายการในโต๊ะ ${currentTable}</div>`;
-          const { subtotal, discount, total } = getCartTotals();
-          document.getElementById("subtotalText").textContent = `${subtotal} ฿`;
-          document.getElementById("cartTotal").textContent = `${Math.max(0, total - discount)} ฿`;
-          return;
-        }
-        box.innerHTML = cart.map((c, idx) => {
-          const optsText = (c.selectedOptions || []).map((o) => `${o.label}${o.priceDelta ? ` (+${o.priceDelta})` : ""}`).join(", ");
-          return `<div class="cart-item"><div><div><strong>${escapeHtml(c.name)}</strong> × ${c.qty}</div>${optsText ? `<div class="muted">${escapeHtml(optsText)}</div>` : ""}${c.itemNote ? `<div class="muted">* ${escapeHtml(c.itemNote)}</div>` : ""}</div><div class="row"><span>${c.price * c.qty} ฿</span><button type="button" class="small" data-edit-cart="${idx}">แก้</button><button type="button" class="small" data-rm="${idx}">-</button></div></div>`;
-        }).join("");
-        const { subtotal, total } = getCartTotals();
-        document.getElementById("subtotalText").textContent = `${subtotal} ฿`;
-        document.getElementById("cartTotal").textContent = `${total} ฿`;
+        if (!cart.length) { box.innerHTML = `<div class="muted" style="text-align:center; padding:24px 0;">ยังไม่มีรายการในโต๊ะ ${currentTable}</div>`; const { subtotal, discount, total } = getCartTotals(); document.getElementById("subtotalText").textContent = `${subtotal} ฿`; document.getElementById("cartTotal").textContent = `${Math.max(0, total - discount)} ฿`; return; }
+        box.innerHTML = cart.map((c, idx) => { const optsText = (c.selectedOptions || []).map((o) => `${o.label}${o.priceDelta ? ` (+${o.priceDelta})` : ""}`).join(", "); return `<div class="cart-item"><div><div><strong>${escapeHtml(c.name)}</strong> × ${c.qty}</div>${optsText ? `<div class="muted">${escapeHtml(optsText)}</div>` : ""}${c.itemNote ? `<div class="muted">* ${escapeHtml(c.itemNote)}</div>` : ""}</div><div class="row"><span>${c.price * c.qty} ฿</span><button type="button" class="small" data-edit-cart="${idx}">แก้</button><button type="button" class="small" data-rm="${idx}">-</button></div></div>`; }).join("");
+        const { subtotal, total } = getCartTotals(); document.getElementById("subtotalText").textContent = `${subtotal} ฿`; document.getElementById("cartTotal").textContent = `${total} ฿`;
         box.querySelectorAll("[data-rm]").forEach((btn) => { btn.onclick = () => { const idx = Number(btn.dataset.rm); cart[idx].qty -= 1; if (cart[idx].qty <= 0) cart.splice(idx, 1); renderCart(); }; });
         box.querySelectorAll("[data-edit-cart]").forEach((btn) => {
           btn.onclick = () => {
-            const idx = Number(btn.dataset.editCart); const item = cart[idx];
+            const idx = Number(btn.dataset.editCart), item = cart[idx];
             const menuObj = state.menu.find((m) => m.id === item.id) || { id: item.id, name: item.name, price: item.basePrice || item.price, image: item.image || "", optionGroups: [] };
             openOptionPicker(menuObj, item, (res) => { cart[idx] = { ...item, qty: res.qty, price: res.unitPrice, selectedOptions: res.selectedOptions, itemNote: res.itemNote, key: `${item.id}|${JSON.stringify(res.selectedOptions)}|${res.itemNote}` }; renderCart(); });
           };
@@ -1231,28 +1012,9 @@
 
       function showMenuModal(editingId = null) {
         const editing = editingId != null ? state.menu.find((m) => m.id === editingId) : null;
-        let draftGroups = cloneOptions(editing?.optionGroups || []);
-        let draftImage = editing?.image || "";
-        let draftIcon = editing?.icon || "🍜";
-
+        let draftGroups = cloneOptions(editing?.optionGroups || []), draftImage = editing?.image || "", draftIcon = editing?.icon || "🍜";
         const renderInner = () => {
-          const groupsEditorHtml = draftGroups.map((g, gi) => `
-            <div class="option-group">
-              <div class="row" style="justify-content:space-between;">
-                <input data-gname="${gi}" value="${escapeHtml(g.name)}" placeholder="ชื่อกลุ่ม เช่น เส้น, ท็อปปิ้ง" style="flex:1; padding:6px;" />
-                <select data-gtype="${gi}" style="padding:6px;">
-                  <option value="single" ${g.type === "single" ? "selected" : ""}>เลือก 1 อย่าง</option>
-                  <option value="multi" ${g.type === "multi" ? "selected" : ""}>เลือกหลายอย่าง</option>
-                </select>
-                <button type="button" class="small" data-del-g="${gi}">ลบกลุ่ม</button>
-              </div>
-              <div style="margin-top:6px;">
-                ${(g.choices || []).map((c, ci) => `<div class="row" style="margin-bottom:4px;"><input data-clabel="${gi}_${ci}" value="${escapeHtml(c.label)}" placeholder="ตัวเลือก" style="flex:2; padding:5px;" /><input data-cdelta="${gi}_${ci}" type="number" value="${Number(c.priceDelta || 0)}" placeholder="+บาท" style="width:80px; padding:5px;" /><button type="button" class="small" data-del-c="${gi}_${ci}">✕</button></div>`).join("")}
-                <button type="button" class="small" data-add-c="${gi}">+ เพิ่มตัวเลือกย่อย</button>
-              </div>
-            </div>
-          `).join("");
-
+          const groupsEditorHtml = draftGroups.map((g, gi) => `<div class="option-group"><div class="row" style="justify-content:space-between;"><input data-gname="${gi}" value="${escapeHtml(g.name)}" placeholder="ชื่อกลุ่ม" style="flex:1; padding:6px;" /><select data-gtype="${gi}" style="padding:6px;"><option value="single" ${g.type === "single" ? "selected" : ""}>เลือก 1 อย่าง</option><option value="multi" ${g.type === "multi" ? "selected" : ""}>เลือกหลายอย่าง</option></select><button type="button" class="small" data-del-g="${gi}">ลบกลุ่ม</button></div><div style="margin-top:6px;">${(g.choices || []).map((c, ci) => `<div class="row" style="margin-bottom:4px;"><input data-clabel="${gi}_${ci}" value="${escapeHtml(c.label)}" placeholder="ตัวเลือก" style="flex:2; padding:5px;" /><input data-cdelta="${gi}_${ci}" type="number" value="${Number(c.priceDelta || 0)}" placeholder="+บาท" style="width:80px; padding:5px;" /><button type="button" class="small" data-del-c="${gi}_${ci}">✕</button></div>`).join("")}<button type="button" class="small" data-add-c="${gi}">+ เพิ่มตัวเลือกย่อย</button></div></div>`).join("");
           const sourceMenuOptionsHtml = state.menu.filter((m) => (m.optionGroups || []).length > 0 && (!editing || m.id !== editing.id)).map((m) => `<option value="${m.id}">เมนู: ${escapeHtml(m.name)} (${m.optionGroups.length} กลุ่ม)</option>`).join("");
           const templates = Array.isArray(state.optionTemplates) ? state.optionTemplates : [];
           const templateOptionsHtml = templates.map((t) => `<option value="${escapeHtml(t.id)}">เทมเพลต: ${escapeHtml(t.name)} (${(t.groups || []).length} กลุ่ม)</option>`).join("");
@@ -1260,39 +1022,14 @@
           const catChipsHtml = editableCats.map((cat, idx) => `<span class="chip" style="display:inline-flex; align-items:center; gap:4px; padding:4px 8px;"><button type="button" class="small" style="padding:0 4px;" data-move-cat="${escapeHtml(cat)}" data-dir="-1" ${idx === 0 ? "disabled" : ""}>←</button><button type="button" class="small" style="padding:0 4px;" data-move-cat="${escapeHtml(cat)}" data-dir="1" ${idx === editableCats.length - 1 ? "disabled" : ""}>→</button><span>${escapeHtml(cat)}</span><button type="button" class="small" style="padding:0 5px;" data-del-cat="${escapeHtml(cat)}">✕</button></span>`).join("");
 
           openModal(editing ? `แก้ไขเมนู: ${editing.name}` : "จัดการเมนู & ตัวเลือก", `
-            <div class="row" style="margin-bottom:8px;">
-              <input id="editMenuIcon" placeholder="ไอคอน" value="${escapeHtml(draftIcon)}" style="width:62px; padding:8px; text-align:center;" />
-              <input id="editMenuName" placeholder="ชื่อเมนู" value="${escapeHtml(editing?.name || "")}" style="flex:2; padding:8px;" />
-              <select id="editMenuCat" style="padding:8px;">${editableCats.map((c) => `<option value="${escapeHtml(c)}" ${editing?.category === c ? "selected" : ""}>${escapeHtml(c)}</option>`).join("")}</select>
-              <input id="editMenuPrice" type="number" placeholder="ราคา" value="${editing?.price || ""}" style="width:90px; padding:8px;" />
-            </div>
-            <div class="row" style="margin-bottom:10px;">
-              <input id="editMenuImgUrl" placeholder="ลิงก์รูปภาพ (https://...)" value="${escapeHtml(draftImage.startsWith("data:") ? "" : draftImage)}" style="flex:1; padding:8px;" />
-              <input id="editMenuImgFile" type="file" accept="image/*" style="max-width:220px;" />
-              ${draftImage ? `<button type="button" class="small" id="btnClearMenuImg">ลบรูป</button>` : ""}
-            </div>
+            <div class="row" style="margin-bottom:8px;"><input id="editMenuIcon" value="${escapeHtml(draftIcon)}" style="width:62px; padding:8px; text-align:center;" /><input id="editMenuName" placeholder="ชื่อเมนู" value="${escapeHtml(editing?.name || "")}" style="flex:2; padding:8px;" /><select id="editMenuCat" style="padding:8px;">${editableCats.map((c) => `<option value="${escapeHtml(c)}" ${editing?.category === c ? "selected" : ""}>${escapeHtml(c)}</option>`).join("")}</select><input id="editMenuPrice" type="number" placeholder="ราคา" value="${editing?.price || ""}" style="width:90px; padding:8px;" /></div>
+            <div class="row" style="margin-bottom:10px;"><input id="editMenuImgUrl" placeholder="ลิงก์รูปภาพ (https://...)" value="${escapeHtml(draftImage.startsWith("data:") ? "" : draftImage)}" style="flex:1; padding:8px;" /><input id="editMenuImgFile" type="file" accept="image/*" style="max-width:220px;" />${draftImage ? `<button type="button" class="small" id="btnClearMenuImg">ลบรูป</button>` : ""}</div>
             <div style="margin-bottom:8px;">
-              <div class="row" style="justify-content:space-between; margin-bottom:6px;">
-                <strong>กลุ่มตัวเลือก (Options)</strong>
-                <div class="row">
-                  <select id="copyOptFromMenu" style="padding:5px; max-width:230px;"><option value="">-- ดึงจากเมนูอื่น / เทมเพลต --</option>${templateOptionsHtml}${sourceMenuOptionsHtml}</select>
-                  <button type="button" class="small soft-accent" id="btnCopyOptReplace">แทนที่</button>
-                  <button type="button" class="small" id="btnCopyOptAppend">+ ต่อท้าย</button>
-                  <button type="button" class="small" id="btnAddOptGroup">+ เพิ่มกลุ่มตัวเลือก</button>
-                </div>
-              </div>
-              <div class="row" style="margin-bottom:8px;">
-                <input id="optTemplateName" placeholder="ชื่อเทมเพลต เช่น ชุดเส้นก๋วยเตี๋ยว" style="flex:1; padding:5px 8px;" />
-                <button type="button" class="small ok" id="btnSaveOptTemplate">บันทึกเป็นเทมเพลต</button>
-                ${templates.length ? `<button type="button" class="small" id="btnDeleteOptTemplate">ลบเทมเพลตที่เลือก</button>` : ""}
-              </div>
+              <div class="row" style="justify-content:space-between; margin-bottom:6px;"><strong>กลุ่มตัวเลือก (Options)</strong><div class="row"><select id="copyOptFromMenu" style="padding:5px; max-width:230px;"><option value="">-- ดึงจากเมนูอื่น / เทมเพลต --</option>${templateOptionsHtml}${sourceMenuOptionsHtml}</select><button type="button" class="small soft-accent" id="btnCopyOptReplace">แทนที่</button><button type="button" class="small" id="btnCopyOptAppend">+ ต่อท้าย</button><button type="button" class="small" id="btnAddOptGroup">+ เพิ่มกลุ่มตัวเลือก</button></div></div>
+              <div class="row" style="margin-bottom:8px;"><input id="optTemplateName" placeholder="ชื่อเทมเพลต เช่น ชุดเส้นก๋วยเตี๋ยว" style="flex:1; padding:5px 8px;" /><button type="button" class="small ok" id="btnSaveOptTemplate">บันทึกเป็นเทมเพลต</button>${templates.length ? `<button type="button" class="small" id="btnDeleteOptTemplate">ลบเทมเพลตที่เลือก</button>` : ""}</div>
               ${groupsEditorHtml || `<div class="muted">ยังไม่มีกลุ่มตัวเลือก</div>`}
             </div>
-            <div class="row" style="margin-bottom:14px;">
-              <button type="button" class="primary" id="btnSaveMenuItem">${editing ? "บันทึกการแก้ไข" : "เพิ่มเมนู"}</button>
-              <button type="button" class="ok" id="btnPushCatalogNow">ซิงค์เมนูไปหน้าลูกค้า</button>
-              ${editing ? `<button type="button" id="btnCancelEditMenu">ยกเลิกแก้ไข</button>` : ""}
-            </div>
+            <div class="row" style="margin-bottom:14px;"><button type="button" class="primary" id="btnSaveMenuItem">${editing ? "บันทึกการแก้ไข" : "เพิ่มเมนู"}</button><button type="button" class="ok" id="btnPushCatalogNow">ซิงค์เมนู+รูปไปหน้าลูกค้า</button>${editing ? `<button type="button" id="btnCancelEditMenu">ยกเลิกแก้ไข</button>` : ""}</div>
             <hr class="slip-hr" />
             <div class="row" style="margin-bottom:8px;"><input id="newCatName" placeholder="เพิ่มหมวดหมู่ใหม่" style="flex:1; padding:7px;" /><button type="button" class="small" id="btnAddCat">เพิ่มหมวด</button></div>
             <div class="row" style="margin-bottom:12px; gap:6px; flex-wrap:wrap;">${catChipsHtml || `<span class="muted">ยังไม่มีหมวดหมู่ย่อย</span>`}</div>
@@ -1302,41 +1039,36 @@
           const syncDraftFromDom = () => {
             draftIcon = (document.getElementById("editMenuIcon")?.value || "🍜").trim() || "🍜";
             draftGroups.forEach((g, gi) => {
-              const gn = document.querySelector(`[data-gname="${gi}"]`); const gt = document.querySelector(`[data-gtype="${gi}"]`);
+              const gn = document.querySelector(`[data-gname="${gi}"]`), gt = document.querySelector(`[data-gtype="${gi}"]`);
               if (gn) g.name = gn.value.trim() || "ตัวเลือก"; if (gt) g.type = gt.value;
               (g.choices || []).forEach((c, ci) => {
-                const cl = document.querySelector(`[data-clabel="${gi}_${ci}"]`); const cd = document.querySelector(`[data-cdelta="${gi}_${ci}"]`);
+                const cl = document.querySelector(`[data-clabel="${gi}_${ci}"]`), cd = document.querySelector(`[data-cdelta="${gi}_${ci}"]`);
                 if (cl) c.label = cl.value.trim() || "ตัวเลือกย่อย"; if (cd) c.priceDelta = Number(cd.value || 0);
               });
             });
             const urlInp = document.getElementById("editMenuImgUrl");
             if (urlInp && urlInp.value.trim()) { const clean = sanitizeImageUrl(urlInp.value.trim()); if (clean) draftImage = clean; }
           };
-
           const resolveSourceGroups = (rawVal) => {
             if (!rawVal) return null;
             const tpl = (state.optionTemplates || []).find((t) => String(t.id) === rawVal);
             if (tpl) return cloneOptions(tpl.groups || []);
             const srcMenu = state.menu.find((m) => String(m.id) === rawVal);
-            if (srcMenu) return cloneOptions(srcMenu.optionGroups || []);
-            return null;
+            return srcMenu ? cloneOptions(srcMenu.optionGroups || []) : null;
           };
 
           document.getElementById("btnCopyOptReplace").onclick = () => { const p = resolveSourceGroups(document.getElementById("copyOptFromMenu")?.value || ""); if (!p) return alert("กรุณาเลือกเมนูต้นแบบหรือเทมเพลตก่อน"); syncDraftFromDom(); draftGroups = p; renderInner(); };
           document.getElementById("btnCopyOptAppend").onclick = () => { const p = resolveSourceGroups(document.getElementById("copyOptFromMenu")?.value || ""); if (!p) return alert("กรุณาเลือกเมนูต้นแบบหรือเทมเพลตก่อน"); syncDraftFromDom(); draftGroups = [...draftGroups, ...p]; renderInner(); };
           document.getElementById("btnSaveOptTemplate").onclick = () => {
-            syncDraftFromDom();
-            const tplName = (document.getElementById("optTemplateName")?.value || "").trim();
-            if (!tplName) return alert("กรุณาตั้งชื่อเทมเพลตก่อน");
-            if (!draftGroups.length) return alert("ยังไม่มีกลุ่มตัวเลือกให้บันทึกเป็นเทมเพลต");
+            syncDraftFromDom(); const tplName = (document.getElementById("optTemplateName")?.value || "").trim();
+            if (!tplName || !draftGroups.length) return alert("กรอกชื่อเทมเพลตและมีกลุ่มตัวเลือกก่อน");
             const idx = (state.optionTemplates || []).findIndex((t) => t.name === tplName);
-            if (idx >= 0) state.optionTemplates[idx].groups = cloneOptions(draftGroups);
-            else state.optionTemplates.push({ id: "tpl_" + Date.now(), name: tplName, groups: cloneOptions(draftGroups) });
+            if (idx >= 0) state.optionTemplates[idx].groups = cloneOptions(draftGroups); else state.optionTemplates.push({ id: "tpl_" + Date.now(), name: tplName, groups: cloneOptions(draftGroups) });
             saveState(true); pushMenuCatalogToCloud(); renderInner();
           };
           document.getElementById("btnDeleteOptTemplate")?.addEventListener("click", () => {
             const tpl = (state.optionTemplates || []).find((t) => String(t.id) === (document.getElementById("copyOptFromMenu")?.value || ""));
-            if (!tpl || !confirm(`ยืนยันลบเทมเพลต "${tpl.name}" ใช่หรือไม่?`)) return;
+            if (!tpl || !confirm(`ยืนยันลบเทมเพลต "${tpl.name}"?`)) return;
             state.optionTemplates = state.optionTemplates.filter((t) => t.id !== tpl.id);
             saveState(true); pushMenuCatalogToCloud(); syncDraftFromDom(); renderInner();
           });
@@ -1347,35 +1079,27 @@
           document.querySelectorAll("[data-add-c]").forEach((btn) => { btn.onclick = () => { syncDraftFromDom(); draftGroups[Number(btn.dataset.addC)].choices.push({ id: "c_" + Date.now(), label: "เพิ่ม", priceDelta: 10 }); renderInner(); }; });
           document.querySelectorAll("[data-del-c]").forEach((btn) => { btn.onclick = () => { syncDraftFromDom(); const [gi, ci] = btn.dataset.delC.split("_").map(Number); draftGroups[gi].choices.splice(ci, 1); renderInner(); }; });
           document.getElementById("btnAddCat").onclick = () => { const cat = document.getElementById("newCatName").value.trim(); if (!cat || state.categories.includes(cat)) return; state.categories.push(cat); saveState(true); pushMenuCatalogToCloud(); renderCategories(); syncDraftFromDom(); renderInner(); };
-          document.querySelectorAll("[data-move-cat]").forEach((btn) => { btn.onclick = () => { const cat = btn.dataset.moveCat; const dir = Number(btn.dataset.dir); const idx = state.categories.indexOf(cat); const t = idx + dir; if (idx <= 0 || t <= 0 || t >= state.categories.length) return; [state.categories[idx], state.categories[t]] = [state.categories[t], state.categories[idx]]; saveState(true); pushMenuCatalogToCloud(); renderCategories(); syncDraftFromDom(); renderInner(); }; });
+          document.querySelectorAll("[data-move-cat]").forEach((btn) => { btn.onclick = () => { const cat = btn.dataset.moveCat, dir = Number(btn.dataset.dir), idx = state.categories.indexOf(cat), t = idx + dir; if (idx <= 0 || t <= 0 || t >= state.categories.length) return; [state.categories[idx], state.categories[t]] = [state.categories[t], state.categories[idx]]; saveState(true); pushMenuCatalogToCloud(); renderCategories(); syncDraftFromDom(); renderInner(); }; });
           document.querySelectorAll("[data-del-cat]").forEach((btn) => {
             btn.onclick = () => {
-              const cat = btn.dataset.delCat; const remaining = state.categories.filter((c) => c !== cat);
-              const fallbackCat = remaining.find((c) => c !== "ทั้งหมด") || "ก๋วยเตี๋ยว";
-              const affected = state.menu.filter((m) => m.category === cat).length;
-              if (!confirm(affected ? `หมวด "${cat}" มีเมนูอยู่ ${affected} รายการ ยืนยันลบและย้ายไปที่ "${fallbackCat}"?` : `ยืนยันลบหมวด "${cat}"?`)) return;
+              const cat = btn.dataset.delCat, remaining = state.categories.filter((c) => c !== cat), fallbackCat = remaining.find((c) => c !== "ทั้งหมด") || "ก๋วยเตี๋ยว";
+              if (!confirm(`ยืนยันลบหมวด "${cat}" และย้ายเมนูไปที่ "${fallbackCat}"?`)) return;
               state.menu.forEach((m) => { if (m.category === cat) m.category = fallbackCat; });
               state.categories = remaining.includes("ทั้งหมด") ? remaining : ["ทั้งหมด", ...remaining];
               if (activeCategory === cat) activeCategory = "ทั้งหมด";
               saveState(true); pushMenuCatalogToCloud(); renderCategories(); renderMenu(); syncDraftFromDom(); renderInner();
             };
           });
-          document.querySelectorAll("[data-move-menu]").forEach((btn) => { btn.onclick = () => { const id = Number(btn.dataset.moveMenu); const dir = Number(btn.dataset.dir); const idx = state.menu.findIndex((m) => m.id === id); const t = idx + dir; if (idx === -1 || t < 0 || t >= state.menu.length) return; [state.menu[idx], state.menu[t]] = [state.menu[t], state.menu[idx]]; saveState(true); pushMenuCatalogToCloud(); renderMenu(); syncDraftFromDom(); renderInner(); }; });
+          document.querySelectorAll("[data-move-menu]").forEach((btn) => { btn.onclick = () => { const id = Number(btn.dataset.moveMenu), dir = Number(btn.dataset.dir), idx = state.menu.findIndex((m) => m.id === id), t = idx + dir; if (idx === -1 || t < 0 || t >= state.menu.length) return; [state.menu[idx], state.menu[t]] = [state.menu[t], state.menu[idx]]; saveState(true); pushMenuCatalogToCloud(); renderMenu(); syncDraftFromDom(); renderInner(); }; });
           document.getElementById("btnSaveMenuItem").onclick = () => {
-            syncDraftFromDom();
-            const name = document.getElementById("editMenuName").value.trim();
-            const category = document.getElementById("editMenuCat").value;
-            const price = Number(document.getElementById("editMenuPrice").value || 0);
-            if (!name || price <= 0) return alert("กรุณากรอกชื่อเมนูและราคาให้ถูกต้อง");
+            syncDraftFromDom(); const name = document.getElementById("editMenuName").value.trim(), category = document.getElementById("editMenuCat").value, price = Number(document.getElementById("editMenuPrice").value || 0);
+            if (!name || price <= 0) return alert("กรุณากรอกชื่อเมนูและราคา");
             const cleanGroups = draftGroups.map((g) => ({ id: g.id || ("g_" + Date.now()), name: g.name || "ตัวเลือก", type: g.type === "multi" ? "multi" : "single", choices: (g.choices || []).filter((c) => c.label).map((c) => ({ id: c.id || ("c_" + Math.random().toString(36).slice(2, 7)), label: c.label, priceDelta: Number(c.priceDelta || 0) })) })).filter((g) => g.choices.length > 0);
-            if (editing) { editing.name = name; editing.category = category; editing.price = price; editing.icon = draftIcon; editing.image = draftImage; editing.optionGroups = cleanGroups; }
+            if (editing) Object.assign(editing, { name, category, price, icon: draftIcon, image: draftImage, optionGroups: cleanGroups });
             else state.menu.push({ id: Date.now(), name, category, price, icon: draftIcon, image: draftImage, optionGroups: cleanGroups });
             saveState(true); pushMenuCatalogToCloud(); renderMenu(); showMenuModal(null);
           };
-          document.getElementById("btnPushCatalogNow").onclick = async () => {
-            const ok = await pushMenuCatalogToCloud();
-            alert(ok ? "อัปโหลดเมนูและตัวเลือกไปที่ Cloud สำเร็จแล้ว (ลูกค้ากดซิงค์ได้เลย)" : "ยังไม่ได้ตั้งค่า Firebase DB URL หรือซิงค์ไม่สำเร็จ");
-          };
+          document.getElementById("btnPushCatalogNow").onclick = async () => { const ok = await pushMenuCatalogToCloud(); alert(ok ? "อัปโหลดเมนู ตัวเลือก และรูปภาพไปหน้าลูกค้าแล้ว" : "ยังไม่ได้ตั้งค่า Firebase DB URL หรือซิงค์ไม่สำเร็จ"); };
           document.getElementById("btnCancelEditMenu")?.addEventListener("click", () => showMenuModal(null));
           document.querySelectorAll("[data-edit-menu]").forEach((btn) => { btn.onclick = () => showMenuModal(Number(btn.dataset.editMenu)); });
           document.querySelectorAll("[data-del-menu]").forEach((btn) => { btn.onclick = () => { const id = Number(btn.dataset.delMenu); state.menu = state.menu.filter((m) => m.id !== id); saveState(true); pushMenuCatalogToCloud(); renderMenu(); showMenuModal(editingId === id ? null : editingId); }; });
@@ -1384,50 +1108,24 @@
       }
 
       function renderOpenBills() {
-        const box = document.getElementById("openBillsList");
-        const countEl = document.getElementById("openBillsCount");
+        const box = document.getElementById("openBillsList"), countEl = document.getElementById("openBillsCount");
         if (!state.openBills.length) { box.innerHTML = `<div class="muted">ไม่มีบิลเปิดโต๊ะ</div>`; countEl.classList.add("hidden"); return; }
         countEl.textContent = String(state.openBills.length); countEl.classList.remove("hidden");
-        box.innerHTML = state.openBills.map((b) => `<div class="open-bill-card"><div class="row" style="justify-content:space-between;"><strong>โต๊ะ ${b.table} · ${b.total} ฿ <span class="muted">(${b.rounds || 1} รอบ)</span></strong><div class="row"><button type="button" class="small ok" data-bill-checkout="${b.id}">เช็กบิล</button></div></div><div class="muted" style="margin-top:4px;">${(b.items || []).map((i) => `${escapeHtml(i.name)}×${i.qty}`).join(", ")}</div></div>`).join("");
-        box.querySelectorAll("[data-bill-checkout]").forEach((btn) => {
-          btn.onclick = () => {
-            const idx = state.openBills.findIndex((b) => b.id === btn.dataset.billCheckout);
-            if (idx === -1) return;
-            const [bill] = state.openBills.splice(idx, 1);
-            state.salesHistory.unshift({ ...bill, paymentMethod: "cash", dateKey: getTodayKey(), approvedAt: new Date().toLocaleTimeString("th-TH") });
-            saveState(true); renderOpenBills(); removeOpenBillFromCloud(bill.table);
-          };
-        });
+        box.innerHTML = state.openBills.map((b) => `<div class="open-bill-card"><div class="row" style="justify-content:space-between;"><strong>โต๊ะ ${b.table} · ${b.total} ฿ <span class="muted">(${b.rounds || 1} รอบ)</span></strong><button type="button" class="small ok" data-bill-checkout="${b.id}">เช็กบิล</button></div><div class="muted" style="margin-top:4px;">${(b.items || []).map((i) => `${escapeHtml(i.name)}×${i.qty}`).join(", ")}</div></div>`).join("");
+        box.querySelectorAll("[data-bill-checkout]").forEach((btn) => { btn.onclick = () => { const idx = state.openBills.findIndex((b) => b.id === btn.dataset.billCheckout); if (idx === -1) return; const [bill] = state.openBills.splice(idx, 1); state.salesHistory.unshift({ ...bill, paymentMethod: "cash", dateKey: getTodayKey(), approvedAt: new Date().toLocaleTimeString("th-TH") }); saveState(true); renderOpenBills(); removeOpenBillFromCloud(bill.table); }; });
       }
 
       function renderPendingQueue() {
-        const box = document.getElementById("pendingQueue");
-        const countEl = document.getElementById("pendingCount");
+        const box = document.getElementById("pendingQueue"), countEl = document.getElementById("pendingCount");
         if (!state.pendingOrders.length) { box.innerHTML = `<div class="muted">ไม่มีออเดอร์ค้าง</div>`; countEl.classList.add("hidden"); return; }
         countEl.textContent = String(state.pendingOrders.length); countEl.classList.remove("hidden");
         box.innerHTML = state.pendingOrders.map((o) => `<div class="pending-card"><div class="row" style="justify-content:space-between;"><strong>โต๊ะ ${o.table} · ${o.total} ฿</strong><button type="button" class="small ok" data-merge="${o.id}">รับเข้าบิลโต๊ะ</button></div><div class="muted" style="margin-top:4px;">${(o.items || []).map((i) => `${escapeHtml(i.name)}×${i.qty}${(i.selectedOptions || []).length ? ` (${i.selectedOptions.map((x) => x.label).join("/")})` : ""}`).join(", ")}</div></div>`).join("");
-        box.querySelectorAll("[data-merge]").forEach((btn) => {
-          btn.onclick = async () => {
-            const id = btn.dataset.merge;
-            const idx = state.pendingOrders.findIndex((o) => o.id === id);
-            if (idx === -1) return;
-            const [order] = state.pendingOrders.splice(idx, 1);
-            lastPendingIds.delete(id);
-            const { bill, isAddon } = mergeIntoOpenBill(order);
-            enqueueKitchenOrder({ ...order, id: bill.id, items: order.items }, isAddon);
-            await removeOrderFromCloud(id);
-            await pushOpenBillToCloud(bill);
-            saveState(true); renderPendingQueue(); renderOpenBills();
-          };
-        });
+        box.querySelectorAll("[data-merge]").forEach((btn) => { btn.onclick = async () => { const id = btn.dataset.merge, idx = state.pendingOrders.findIndex((o) => o.id === id); if (idx === -1) return; const [order] = state.pendingOrders.splice(idx, 1); lastPendingIds.delete(id); const { bill, isAddon } = mergeIntoOpenBill(order); enqueueKitchenOrder({ ...order, id: bill.id, items: order.items }, isAddon); await removeOrderFromCloud(id); await pushOpenBillToCloud(bill); saveState(true); renderPendingQueue(); renderOpenBills(); }; });
       }
 
       function showQrModal() {
         const cards = [];
-        for (let t = 1; t <= 15; t++) {
-          const url = getTableOrderUrl(t);
-          cards.push(`<div class="qr-box"><strong>โต๊ะ ${t}</strong><div style="margin:8px auto;"><img src="${getQrImageUrl(url, 180)}" alt="QR โต๊ะ ${t}" width="140" height="140" loading="lazy" /></div><div style="margin:6px 0; font-size:11px;">${escapeHtml(url)}</div><button type="button" data-copy="${escapeHtml(url)}">คัดลอกลิงก์</button></div>`);
-        }
+        for (let t = 1; t <= 15; t++) { const url = getTableOrderUrl(t); cards.push(`<div class="qr-box"><strong>โต๊ะ ${t}</strong><div style="margin:8px auto;"><img src="${getQrImageUrl(url, 180)}" alt="QR โต๊ะ ${t}" width="140" height="140" loading="lazy" /></div><div style="margin:6px 0; font-size:11px;">${escapeHtml(url)}</div><button type="button" data-copy="${escapeHtml(url)}">คัดลอกลิงก์</button></div>`); }
         openModal("QR โต๊ะ 1–15", `<div class="table-qr-grid">${cards.join("")}</div>`);
         document.querySelectorAll("[data-copy]").forEach((btn) => { btn.onclick = async () => { try { await navigator.clipboard.writeText(btn.dataset.copy); } catch {} btn.textContent = "คัดลอกแล้ว"; }; });
       }
@@ -1439,11 +1137,10 @@
           <div class="row" style="margin-bottom:10px;"><label style="width:140px;">PromptPay</label><input id="cfgPp" value="${escapeHtml(state.promptPayId)}" style="flex:1; padding:8px;" /></div>
           <div class="row" style="margin-bottom:10px;"><label style="width:140px;">Base URL</label><input id="cfgBase" value="${escapeHtml(state.baseUrl)}" style="flex:1; padding:8px;" /></div>
           <div class="row" style="margin-bottom:10px;"><label style="width:140px;">Firebase DB URL</label><input id="cfgDb" placeholder="https://xxx.firebasedatabase.app" value="${escapeHtml(state.firebaseUrl)}" style="flex:1; padding:8px;" /></div>
-          <div class="row"><button type="button" class="primary" id="btnSaveCfg">บันทึก & ซิงค์เมนู</button></div>
+          <div class="row"><button type="button" class="primary" id="btnSaveCfg">บันทึก & ซิงค์เมนู+รูป</button></div>
         `);
         document.getElementById("btnSaveCfg").onclick = async () => {
-          const rawDb = document.getElementById("cfgDb").value.trim();
-          const cleanDb = sanitizeDbUrl(rawDb);
+          const rawDb = document.getElementById("cfgDb").value.trim(), cleanDb = sanitizeDbUrl(rawDb);
           if (rawDb && !cleanDb) return alert("รูปแบบ Firebase DB URL ไม่ถูกต้อง");
           state.shopName = document.getElementById("cfgShop").value.trim() || "ก๋วยเตี๋ยวเรือรสเด็ด";
           state.promptPayId = document.getElementById("cfgPp").value.trim();
@@ -1453,10 +1150,7 @@
         };
       }
 
-      document.getElementById("btnQuickSync").onclick = async () => {
-        if (isOrderMode) { await pullMenuCatalogFromCloud(); renderHeader(); renderCategories(); renderMenu(); }
-        else { await pushMenuCatalogToCloud(); await pollCloudOrders(); updateSyncBadge(); }
-      };
+      document.getElementById("btnQuickSync").onclick = async () => { if (isOrderMode) { await pullMenuCatalogFromCloud(); renderHeader(); renderCategories(); renderMenu(); } else { await pushMenuCatalogToCloud(); await pollCloudOrders(); updateSyncBadge(); } };
       document.getElementById("btnCloseModal").onclick = closeModal;
       document.getElementById("modalBackdrop").onclick = (e) => { if (e.target.id === "modalBackdrop") closeModal(); };
       document.getElementById("menuSearch").oninput = (e) => { searchQuery = e.target.value; renderMenu(); };
@@ -1467,44 +1161,37 @@
       document.getElementById("btnQrModal").onclick = showQrModal;
       document.getElementById("btnMenuModal").onclick = () => showMenuModal(null);
       document.getElementById("btnSettingsModal").onclick = showSettingsModal;
-      document.getElementById("btnSelfTest").onclick = () => openModal("Self-Test", `<div class="check-item">✓ เมนู ${state.menu.length} รายการ · ซิงค์ menuCatalog พร้อมใช้งาน</div>`);
+      document.getElementById("btnSelfTest").onclick = () => openModal("Self-Test", `<div class="check-item">✓ เมนู ${state.menu.length} รายการ · ซิงค์ menuCatalog + รูปย่อพร้อมใช้งาน</div>`);
       document.getElementById("btnKitchenModal").onclick = () => openModal("คิวครัว", (state.kitchenQueue || []).map((k) => `<div class="kds-card"><strong>โต๊ะ ${k.table}</strong> · ${(k.items || []).map((i) => `${escapeHtml(i.name)}×${i.qty}`).join(", ")}</div>`).join("") || `<div class="muted">ไม่มีคิว</div>`);
       document.getElementById("btnHistoryModal").onclick = () => openModal("ประวัติการขาย", (state.salesHistory || []).map((s) => `<div class="history-entry"><span>โต๊ะ ${s.table} · ${s.dateKey}</span><strong>${s.total} ฿</strong></div>`).join("") || `<div class="muted">ยังไม่มีประวัติ</div>`);
       document.getElementById("btnSoundToggle").onclick = () => { soundEnabled = !soundEnabled; document.getElementById("btnSoundToggle").textContent = soundEnabled ? "เสียงเตือน: เปิดอยู่" : "เปิดเสียงเตือน"; };
 
       document.getElementById("btnAddToOpenBill").onclick = async () => {
         if (!cart.length) return;
-        const { discount, total } = getCartTotals();
-        const record = { id: String(Date.now()), table: currentTable, orderType, discount, items: cart.map((i) => ({ ...i })), total, note: document.getElementById("orderNote").value.trim(), createdAt: new Date().toLocaleTimeString("th-TH") };
-        const { bill, isAddon } = mergeIntoOpenBill(record);
-        enqueueKitchenOrder({ ...record, id: bill.id }, isAddon);
-        await pushOpenBillToCloud(bill);
+        const { discount, total } = getCartTotals(), record = { id: String(Date.now()), table: currentTable, orderType, discount, items: cart.map((i) => ({ ...i })), total, note: document.getElementById("orderNote").value.trim(), createdAt: new Date().toLocaleTimeString("th-TH") };
+        const { bill, isAddon } = mergeIntoOpenBill(record); enqueueKitchenOrder({ ...record, id: bill.id }, isAddon); await pushOpenBillToCloud(bill);
         saveState(true); cart = []; document.getElementById("orderNote").value = ""; renderCart(); renderOpenBills();
       };
 
       document.getElementById("btnSubmitOrder").onclick = async () => {
         if (!cart.length) return;
-        const { discount, total } = getCartTotals();
-        const record = { id: String(Date.now()), table: currentTable, orderType, discount, items: cart.map((i) => ({ ...i })), total, note: document.getElementById("orderNote").value.trim(), paymentMethod: document.getElementById("paymentMethod").value || "promptpay", createdAt: new Date().toLocaleTimeString("th-TH") };
+        const { discount, total } = getCartTotals(), record = { id: String(Date.now()), table: currentTable, orderType, discount, items: cart.map((i) => ({ ...i })), total, note: document.getElementById("orderNote").value.trim(), paymentMethod: document.getElementById("paymentMethod").value || "promptpay", createdAt: new Date().toLocaleTimeString("th-TH") };
         if (isOrderMode) {
-          let synced = false;
-          if (state.firebaseUrl) { try { synced = await pushOrderToCloud(record); } catch {} }
+          let synced = false; if (state.firebaseUrl) { try { synced = await pushOrderToCloud(record); } catch {} }
           state.pendingOrders.unshift(record); saveState(true); cart = []; document.getElementById("orderNote").value = ""; renderCart();
           openModal(synced ? "ส่งออเดอร์เข้าครัวแล้ว" : "บันทึกออเดอร์ไว้ในเครื่องนี้", `<div>ส่งรายการของ <strong>โต๊ะ ${currentTable}</strong> ยอด <strong>${total} ฿</strong> เรียบร้อยแล้ว</div>`);
         } else {
-          const { bill, isAddon } = mergeIntoOpenBill(record);
-          enqueueKitchenOrder({ ...record, id: bill.id }, isAddon);
+          const { bill, isAddon } = mergeIntoOpenBill(record); enqueueKitchenOrder({ ...record, id: bill.id }, isAddon);
           state.openBills = state.openBills.filter((b) => b.id !== bill.id);
           state.salesHistory.unshift({ ...bill, paymentMethod: record.paymentMethod, dateKey: getTodayKey(), approvedAt: new Date().toLocaleTimeString("th-TH") });
-          await removeOpenBillFromCloud(bill.table);
-          saveState(true); cart = []; document.getElementById("orderNote").value = ""; renderCart(); renderOpenBills();
+          await removeOpenBillFromCloud(bill.table); saveState(true); cart = []; document.getElementById("orderNote").value = ""; renderCart(); renderOpenBills();
         }
       };
 
       if (channel) channel.onmessage = (ev) => { if (ev.data?.type === "STATE_UPDATED") { state = loadState(); renderHeader(); renderCategories(); renderMenu(); renderPendingQueue(); renderOpenBills(); } };
 
       renderHeader(); renderTableSelect(); renderCategories(); renderMenu(); renderCart(); renderPendingQueue(); renderOpenBills();
-      if (state.firebaseUrl) { pushMenuCatalogToCloud(); startPolling(); }
+      if (state.firebaseUrl) { if (!isOrderMode) pushMenuCatalogToCloud(); startPolling(); }
     })();
   </script>
 </body>

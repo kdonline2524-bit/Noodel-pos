@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ระบบ POS ร้านก๋วยเตี๋ยว (Noodle POS - PromptPay QR + Full Frame Gallery + Cloud Sync)</title>
+  <title>ระบบ POS ร้านก๋วยเตี๋ยว (Noodle POS - Full Complete)</title>
   <style>
     :root {
       --bg: #f6f4f0;
@@ -667,6 +667,29 @@
       }
       function getQrImageUrl(text, size = 240) { return `https://api.qrserver.com/v1/create-qr-code/?size=${size}x${size}&data=${encodeURIComponent(text)}`; }
 
+      function speakThaiText(msg) {
+        if (!("speechSynthesis" in window)) return;
+        try {
+          window.speechSynthesis.cancel();
+          const utter = new SpeechSynthesisUtterance(msg);
+          utter.lang = "th-TH";
+          utter.rate = 0.98;
+          utter.pitch = 1;
+          const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+          const thVoice = voices.find((v) => /th/i.test(v.lang || ""));
+          if (thVoice) utter.voice = thVoice;
+          window.speechSynthesis.speak(utter);
+        } catch {}
+      }
+      function speakAmountThai(amount, tableNo = null) {
+        const amt = Number(amount || 0);
+        speakThaiText(tableNo ? `โต๊ะ ${tableNo} ยอดชำระ ${amt} บาทครับ` : `ยอดชำระ ${amt} บาทครับ`);
+      }
+      function speakPaymentConfirmed(amount, tableNo = null) {
+        const amt = Number(amount || 0);
+        speakThaiText(tableNo ? `โต๊ะ ${tableNo} ชำระเงินสำเร็จ ${amt} บาทครับ` : `ชำระเงินสำเร็จ ${amt} บาทครับ`);
+      }
+
       function showPromptPayQrModal({ tableNo, amount, title = "QR PromptPay", onDone = null, showPrint = true }) {
         const pp = (state.promptPayId || "0812345678").trim();
         const payload = buildPromptPayPayload(pp, amount);
@@ -678,14 +701,20 @@
             <img src="${qrUrl}" alt="QR PromptPay" width="230" height="230" style="border-radius:14px; border:1px solid var(--border); background:#fff; padding:6px;" />
             <div class="muted" style="margin-top:8px;">สแกน QR ด้วยแอปธนาคารเพื่อชำระเงิน</div>
             <div class="row no-print" style="justify-content:center; margin-top:14px;">
+              <button type="button" id="btnQrSpeak">🔊 ฟังยอดเงิน</button>
               ${showPrint ? `<button type="button" id="btnQrPrint">พิมพ์ใบเสร็จ</button>` : ""}
               <button type="button" class="primary" id="btnQrDone">${onDone ? "ยืนยันรับเงินแล้ว" : "ปิดหน้าต่าง"}</button>
             </div>
           </div>
         `);
+        document.getElementById("btnQrSpeak").onclick = () => speakAmountThai(amount, tableNo);
         document.getElementById("btnQrPrint")?.addEventListener("click", () => window.print());
         document.getElementById("btnQrDone").onclick = () => {
-          if (onDone) onDone();
+          window.speechSynthesis?.cancel?.();
+          if (onDone) {
+            onDone();
+            speakPaymentConfirmed(amount, tableNo);
+          }
           closeModal();
         };
       }
@@ -794,6 +823,10 @@
         if (!state.firebaseUrl) return;
         try { const lite = { ...record, items: (record.items || []).map((it) => ({ ...it, image: it.image && it.image.startsWith("data:") ? "" : (it.image || "") })) }; await fetch(`${state.firebaseUrl}/kitchenQueue/${record.id}.json`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(lite) }); } catch {}
       }
+      async function removeKitchenFromCloud(id) {
+        if (!state.firebaseUrl || !id) return;
+        try { await fetch(`${state.firebaseUrl}/kitchenQueue/${id}.json`, { method: "DELETE" }); } catch {}
+      }
 
       async function pollCloudOrders() {
         if (!state.firebaseUrl) return;
@@ -822,6 +855,36 @@
       function enqueueKitchenOrder(record, isAddon = false) {
         const kRecord = { id: `k_${record.id}_${Math.random().toString(36).slice(2, 6)}`, orderId: record.id, table: record.table, orderType: record.orderType || "dinein", isAddon: Boolean(isAddon), items: (record.items || []).map((i) => ({ ...i })), note: record.note || "", createdAt: record.approvedAt || record.createdAt || new Date().toLocaleTimeString("th-TH") };
         state.kitchenQueue.push(kRecord); updateKdsBadge(); pushKitchenToCloud(kRecord);
+      }
+
+      function showKitchenModal() {
+        const list = state.kitchenQueue || [];
+        const html = list.length
+          ? list.map((k) => `
+              <div class="kds-card">
+                <div class="row" style="justify-content:space-between;">
+                  <strong>โต๊ะ ${escapeHtml(k.table)} ${k.isAddon ? `<span class="chip">สั่งเพิ่ม</span>` : ""}</strong>
+                  <button type="button" class="small ok" data-kds-done="${escapeHtml(k.id)}">เสร็จ</button>
+                </div>
+                <div class="muted" style="margin-top:4px;">
+                  ${(k.items || []).map((i) => `${escapeHtml(i.name)}×${i.qty}${(i.selectedOptions || []).length ? ` (${i.selectedOptions.map((x) => x.label).join("/")})` : ""}`).join(", ")}
+                </div>
+                ${k.note ? `<div class="muted" style="margin-top:4px;">* ${escapeHtml(k.note)}</div>` : ""}
+              </div>
+            `).join("")
+          : `<div class="muted">ไม่มีคิว</div>`;
+
+        openModal("คิวครัว", html);
+        document.querySelectorAll("[data-kds-done]").forEach((btn) => {
+          btn.onclick = async () => {
+            const id = btn.dataset.kdsDone;
+            state.kitchenQueue = (state.kitchenQueue || []).filter((k) => k.id !== id);
+            updateKdsBadge();
+            saveState(true);
+            await removeKitchenFromCloud(id);
+            showKitchenModal();
+          };
+        });
       }
 
       function getTableOrderUrl(tableNo) { const u = new URL(sanitizeBaseUrl(state.baseUrl)); u.searchParams.set("mode", "order"); u.searchParams.set("table", String(tableNo)); if (state.firebaseUrl) u.searchParams.set("db", state.firebaseUrl); return u.toString(); }
@@ -1031,7 +1094,7 @@
             };
             const method = document.getElementById("paymentMethod")?.value || "cash";
             if (method === "promptpay") showPromptPayQrModal({ tableNo: bill.table, amount: bill.total, title: "เช็กบิล QR PromptPay", onDone: () => finishCheckout("promptpay") });
-            else finishCheckout("cash");
+            else { finishCheckout("cash"); speakPaymentConfirmed(bill.total, bill.table); }
           };
         });
       }
@@ -1096,8 +1159,8 @@
       document.getElementById("btnQrModal").onclick = showQrModal;
       document.getElementById("btnMenuModal").onclick = () => showMenuModal(null);
       document.getElementById("btnSettingsModal").onclick = showSettingsModal;
-      document.getElementById("btnSelfTest").onclick = () => openModal("Self-Test", `<div class="check-item">✓ เมนู ${state.menu.length} รายการ · QR PromptPay + กรอบเต็มภาพ + ซิงค์ menuCatalog พร้อมใช้งาน</div>`);
-      document.getElementById("btnKitchenModal").onclick = () => openModal("คิวครัว", (state.kitchenQueue || []).map((k) => `<div class="kds-card"><strong>โต๊ะ ${k.table}</strong> · ${(k.items || []).map((i) => `${escapeHtml(i.name)}×${i.qty}`).join(", ")}</div>`).join("") || `<div class="muted">ไม่มีคิว</div>`);
+      document.getElementById("btnSelfTest").onclick = () => openModal("Self-Test", `<div class="check-item">✓ เมนู ${state.menu.length} รายการ · คิวครัว (ปุ่มเสร็จ) + QR PromptPay + เสียงพูด + กรอบเต็มภาพ + ซิงค์ menuCatalog พร้อมใช้งาน</div>`);
+      document.getElementById("btnKitchenModal").onclick = showKitchenModal;
       document.getElementById("btnHistoryModal").onclick = () => openModal("ประวัติการขาย", (state.salesHistory || []).map((s) => `<div class="history-entry"><span>โต๊ะ ${s.table} · ${s.dateKey} (${escapeHtml(s.paymentMethod || "cash")})</span><strong>${s.total} ฿</strong></div>`).join("") || `<div class="muted">ยังไม่มีประวัติ</div>`);
       document.getElementById("btnSoundToggle").onclick = () => { soundEnabled = !soundEnabled; document.getElementById("btnSoundToggle").textContent = soundEnabled ? "เสียงเตือน: เปิดอยู่" : "เปิดเสียงเตือน"; };
 
@@ -1129,7 +1192,7 @@
           state.salesHistory.unshift({ ...bill, paymentMethod: record.paymentMethod, dateKey: getTodayKey(), approvedAt: new Date().toLocaleTimeString("th-TH") });
           await removeOpenBillFromCloud(bill.table); saveState(true); cart = []; document.getElementById("orderNote").value = ""; renderCart(); renderOpenBills();
           if (record.paymentMethod === "promptpay") showPromptPayQrModal({ tableNo: currentTable, amount: total, title: "ชำระเงิน QR PromptPay" });
-          else openModal("รับเงินสดเรียบร้อย", `<div>โต๊ะ ${currentTable} · ยอด <strong>${total} ฿</strong></div>`);
+          else { openModal("รับเงินสดเรียบร้อย", `<div>โต๊ะ ${currentTable} · ยอด <strong>${total} ฿</strong></div>`); speakPaymentConfirmed(total, currentTable); }
         }
       };
 

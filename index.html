@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ระบบ POS ร้านก๋วยเตี๋ยว (Noodle POS - Full Complete)</title>
+  <title>ระบบ POS ร้านก๋วยเตี๋ยว (Noodle POS - All-in-One)</title>
   <style>
     :root {
       --bg: #f6f4f0;
@@ -99,6 +99,12 @@
       background: var(--ok);
       color: #fff;
       border-color: var(--ok);
+      font-weight: 600;
+    }
+    button.danger {
+      background: #fef2f2;
+      color: var(--danger);
+      border-color: #fca5a5;
       font-weight: 600;
     }
     button.small { padding: 4px 8px; font-size: 12px; }
@@ -271,7 +277,7 @@
     .modal {
       background: var(--surface);
       border-radius: 14px;
-      max-width: 860px;
+      max-width: 900px;
       width: 100%;
       max-height: 90vh;
       overflow: auto;
@@ -586,7 +592,8 @@
           shopName: "ก๋วยเตี๋ยวเรือรสเด็ด", shopLogo: "", promptPayId: "0812345678", slipSize: "58",
           baseUrl: DEFAULT_BASE_URL, firebaseUrl: sanitizeDbUrl(keepFirebaseUrl || urlDb),
           categories: [...DEFAULT_CATEGORIES], optionTemplates: cloneOptions(DEFAULT_OPTION_TEMPLATES),
-          menu: cloneOptions(DEFAULT_MENU), openBills: [], pendingOrders: [], kitchenQueue: [], salesHistory: []
+          menu: cloneOptions(DEFAULT_MENU), openBills: [], pendingOrders: [], kitchenQueue: [],
+          salesHistory: [], voidLogs: []
         };
       }
 
@@ -608,7 +615,8 @@
               })) : cloneOptions(DEFAULT_MENU),
               openBills: Array.isArray(p.openBills) ? p.openBills : [], pendingOrders: Array.isArray(p.pendingOrders) ? p.pendingOrders : [],
               kitchenQueue: Array.isArray(p.kitchenQueue) ? p.kitchenQueue : [],
-              salesHistory: Array.isArray(p.salesHistory) ? p.salesHistory.map((s) => ({ ...s, dateKey: normalizeDateKey(s.dateKey) })) : []
+              salesHistory: Array.isArray(p.salesHistory) ? p.salesHistory.map((s) => ({ ...s, dateKey: normalizeDateKey(s.dateKey) })) : [],
+              voidLogs: Array.isArray(p.voidLogs) ? p.voidLogs : []
             };
           }
         } catch {}
@@ -618,7 +626,7 @@
       let state = loadState();
       let activeCategory = "ทั้งหมด", searchQuery = "", orderType = "dinein", currentTable = isOrderMode ? urlTable : 1;
       let cart = [], soundEnabled = false, audioCtx = null, lastPendingIds = new Set(state.pendingOrders.map((o) => o.id));
-      let pollTimer = null;
+      let pollTimer = null, historyViewMode = "sales";
       const channel = "BroadcastChannel" in window ? new BroadcastChannel(CHANNEL_NAME) : null;
 
       function pausePolling() { if (pollTimer) { clearInterval(pollTimer); pollTimer = null; } }
@@ -672,23 +680,15 @@
         try {
           window.speechSynthesis.cancel();
           const utter = new SpeechSynthesisUtterance(msg);
-          utter.lang = "th-TH";
-          utter.rate = 0.98;
-          utter.pitch = 1;
+          utter.lang = "th-TH"; utter.rate = 0.98; utter.pitch = 1;
           const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
           const thVoice = voices.find((v) => /th/i.test(v.lang || ""));
           if (thVoice) utter.voice = thVoice;
           window.speechSynthesis.speak(utter);
         } catch {}
       }
-      function speakAmountThai(amount, tableNo = null) {
-        const amt = Number(amount || 0);
-        speakThaiText(tableNo ? `โต๊ะ ${tableNo} ยอดชำระ ${amt} บาทครับ` : `ยอดชำระ ${amt} บาทครับ`);
-      }
-      function speakPaymentConfirmed(amount, tableNo = null) {
-        const amt = Number(amount || 0);
-        speakThaiText(tableNo ? `โต๊ะ ${tableNo} ชำระเงินสำเร็จ ${amt} บาทครับ` : `ชำระเงินสำเร็จ ${amt} บาทครับ`);
-      }
+      function speakAmountThai(amount, tableNo = null) { speakThaiText(tableNo ? `โต๊ะ ${tableNo} ยอดชำระ ${Number(amount || 0)} บาทครับ` : `ยอดชำระ ${Number(amount || 0)} บาทครับ`); }
+      function speakPaymentConfirmed(amount, tableNo = null) { speakThaiText(tableNo ? `โต๊ะ ${tableNo} ชำระเงินสำเร็จ ${Number(amount || 0)} บาทครับ` : `ชำระเงินสำเร็จ ${Number(amount || 0)} บาทครับ`); }
 
       function showPromptPayQrModal({ tableNo, amount, title = "QR PromptPay", onDone = null, showPrint = true }) {
         const pp = (state.promptPayId || "0812345678").trim();
@@ -711,10 +711,7 @@
         document.getElementById("btnQrPrint")?.addEventListener("click", () => window.print());
         document.getElementById("btnQrDone").onclick = () => {
           window.speechSynthesis?.cancel?.();
-          if (onDone) {
-            onDone();
-            speakPaymentConfirmed(amount, tableNo);
-          }
+          if (onDone) { onDone(); speakPaymentConfirmed(amount, tableNo); }
           closeModal();
         };
       }
@@ -737,6 +734,26 @@
       }
       function updateSyncBadge() { const el = document.getElementById("syncBadge"); el.textContent = state.firebaseUrl ? "Cloud พร้อมซิงค์" : "Local พร้อมใช้งาน"; el.classList.toggle("warn", !state.firebaseUrl); }
       function updateKdsBadge() { const b = document.getElementById("kdsHeaderBadge"), c = (state.kitchenQueue || []).length; b.textContent = String(c); b.classList.toggle("hidden", !c); }
+
+      function ensureSaleId(sale, idx) {
+        if (!sale.saleId) sale.saleId = sale.id ? `sale_${sale.id}` : `sale_${idx}_${Date.now()}`;
+        return sale.saleId;
+      }
+
+      async function pushSaleToCloud(sale) {
+        if (!state.firebaseUrl || !sale) return false;
+        const key = sale.saleId || sale.id || String(Date.now());
+        const lite = { ...sale, saleId: key, items: (sale.items || []).map((it) => ({ ...it, image: "" })) };
+        try { const res = await fetch(`${state.firebaseUrl}/salesHistory/${key}.json`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(lite) }); return res.ok; } catch { return false; }
+      }
+      async function removeSaleFromCloud(saleId) {
+        if (!state.firebaseUrl || !saleId) return;
+        try { await fetch(`${state.firebaseUrl}/salesHistory/${saleId}.json`, { method: "DELETE" }); } catch {}
+      }
+      async function pushVoidLogToCloud(entry) {
+        if (!state.firebaseUrl || !entry) return;
+        try { await fetch(`${state.firebaseUrl}/voidLogs/${entry.voidId}.json`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(entry) }); } catch {}
+      }
 
       async function pushMenuCatalogToCloud() {
         if (!state.firebaseUrl || isOrderMode) return false;
@@ -804,14 +821,14 @@
 
       async function pushOrderToCloud(record) {
         if (!state.firebaseUrl) return false;
-        const lite = { ...record, items: (record.items || []).map((it) => ({ ...it, image: it.image && it.image.startsWith("data:") ? "" : (it.image || "") })) };
+        const lite = { ...record, items: (record.items || []).map((it) => ({ ...it, image: "" })) };
         const res = await fetch(`${state.firebaseUrl}/pendingOrders/${record.id}.json`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(lite) });
         return res.ok;
       }
       async function removeOrderFromCloud(id) { if (state.firebaseUrl) try { await fetch(`${state.firebaseUrl}/pendingOrders/${id}.json`, { method: "DELETE" }); } catch {} }
       async function pushOpenBillToCloud(bill) {
         if (!state.firebaseUrl || !bill) return false;
-        const t = Number(bill.table), lite = { ...bill, table: t, items: (bill.items || []).map((it) => ({ ...it, image: it.image && it.image.startsWith("data:") ? "" : (it.image || "") })) };
+        const t = Number(bill.table), lite = { ...bill, table: t, items: (bill.items || []).map((it) => ({ ...it, image: "" })) };
         try { const res = await fetch(`${state.firebaseUrl}/openBills/table_${t}.json`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(lite) }); return res.ok; } catch { return false; }
       }
       async function removeOpenBillFromCloud(tableNo) {
@@ -821,7 +838,7 @@
       }
       async function pushKitchenToCloud(record) {
         if (!state.firebaseUrl) return;
-        try { const lite = { ...record, items: (record.items || []).map((it) => ({ ...it, image: it.image && it.image.startsWith("data:") ? "" : (it.image || "") })) }; await fetch(`${state.firebaseUrl}/kitchenQueue/${record.id}.json`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(lite) }); } catch {}
+        try { const lite = { ...record, items: (record.items || []).map((it) => ({ ...it, image: "" })) }; await fetch(`${state.firebaseUrl}/kitchenQueue/${record.id}.json`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(lite) }); } catch {}
       }
       async function removeKitchenFromCloud(id) {
         if (!state.firebaseUrl || !id) return;
@@ -847,6 +864,16 @@
           }
           const kRes = await fetch(`${state.firebaseUrl}/kitchenQueue.json`);
           if (kRes.ok) { const kData = await kRes.json(); state.kitchenQueue = kData ? Object.values(kData).sort((a, b) => Number(a.id) - Number(b.id)) : []; updateKdsBadge(); }
+          const sRes = await fetch(`${state.firebaseUrl}/salesHistory.json`);
+          if (sRes.ok) {
+            const sData = await sRes.json();
+            if (sData && typeof sData === "object") {
+              const cloudSales = Object.values(sData).map((s, i) => ({ ...s, saleId: ensureSaleId(s, i), dateKey: normalizeDateKey(s.dateKey) }));
+              const map = new Map((state.salesHistory || []).map((s, i) => [ensureSaleId(s, i), s]));
+              for (const cs of cloudSales) if (!map.has(cs.saleId)) map.set(cs.saleId, cs);
+              state.salesHistory = Array.from(map.values()).sort((a, b) => String(b.saleId).localeCompare(String(a.saleId)));
+            }
+          }
           saveState(false);
         } catch {}
       }
@@ -860,29 +887,113 @@
       function showKitchenModal() {
         const list = state.kitchenQueue || [];
         const html = list.length
-          ? list.map((k) => `
-              <div class="kds-card">
-                <div class="row" style="justify-content:space-between;">
-                  <strong>โต๊ะ ${escapeHtml(k.table)} ${k.isAddon ? `<span class="chip">สั่งเพิ่ม</span>` : ""}</strong>
-                  <button type="button" class="small ok" data-kds-done="${escapeHtml(k.id)}">เสร็จ</button>
-                </div>
-                <div class="muted" style="margin-top:4px;">
-                  ${(k.items || []).map((i) => `${escapeHtml(i.name)}×${i.qty}${(i.selectedOptions || []).length ? ` (${i.selectedOptions.map((x) => x.label).join("/")})` : ""}`).join(", ")}
-                </div>
-                ${k.note ? `<div class="muted" style="margin-top:4px;">* ${escapeHtml(k.note)}</div>` : ""}
-              </div>
-            `).join("")
+          ? list.map((k) => `<div class="kds-card"><div class="row" style="justify-content:space-between;"><strong>โต๊ะ ${escapeHtml(k.table)} ${k.isAddon ? `<span class="chip">สั่งเพิ่ม</span>` : ""}</strong><button type="button" class="small ok" data-kds-done="${escapeHtml(k.id)}">เสร็จ</button></div><div class="muted" style="margin-top:4px;">${(k.items || []).map((i) => `${escapeHtml(i.name)}×${i.qty}${(i.selectedOptions || []).length ? ` (${i.selectedOptions.map((x) => x.label).join("/")})` : ""}`).join(", ")}</div>${k.note ? `<div class="muted" style="margin-top:4px;">* ${escapeHtml(k.note)}</div>` : ""}</div>`).join("")
           : `<div class="muted">ไม่มีคิว</div>`;
-
         openModal("คิวครัว", html);
         document.querySelectorAll("[data-kds-done]").forEach((btn) => {
           btn.onclick = async () => {
             const id = btn.dataset.kdsDone;
             state.kitchenQueue = (state.kitchenQueue || []).filter((k) => k.id !== id);
-            updateKdsBadge();
+            updateKdsBadge(); saveState(true); await removeKitchenFromCloud(id); showKitchenModal();
+          };
+        });
+      }
+
+      function exportSalesCsv(rows, label) {
+        const headers = ["saleId", "dateKey", "time", "table", "paymentMethod", "subtotal", "discount", "total", "items"];
+        const lines = [headers.join(",")];
+        for (const s of rows) {
+          const itemsStr = (s.items || []).map((i) => `${i.name}x${i.qty}`).join(" | ");
+          const vals = [s.saleId || "", s.dateKey || "", s.approvedAt || "", s.table || "", s.paymentMethod || "cash", s.subtotal || 0, s.discount || 0, s.total || 0, itemsStr]
+            .map((v) => `"${String(v).replace(/"/g, '""')}"`);
+          lines.push(vals.join(","));
+        }
+        const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a"); a.href = url; a.download = `sales_${label}.csv`; a.click();
+        URL.revokeObjectURL(url);
+      }
+
+      function showHistoryModal(selectedDate = null, selectedMonth = null) {
+        const list = (state.salesHistory || []).map((s, idx) => ({ ...s, saleId: ensureSaleId(s, idx), dateKey: normalizeDateKey(s.dateKey) }));
+        const todayKey = getTodayKey();
+        const monthKey = selectedMonth || (selectedDate ? selectedDate.slice(0, 7) : todayKey.slice(0, 7));
+        const dayKey = selectedDate || todayKey;
+        const dailySales = list.filter((s) => s.dateKey === dayKey);
+        const monthlySales = list.filter((s) => s.dateKey.startsWith(monthKey));
+        const sumTotal = (arr) => arr.reduce((sum, s) => sum + Number(s.total || 0), 0);
+        const sumMethod = (arr, m) => arr.filter((s) => (s.paymentMethod || "cash") === m).reduce((sum, s) => sum + Number(s.total || 0), 0);
+        const filteredList = selectedDate ? dailySales : monthlySales;
+
+        const itemMap = new Map();
+        for (const s of filteredList) {
+          for (const it of (s.items || [])) {
+            const cur = itemMap.get(it.name) || { name: it.name, qty: 0, revenue: 0 };
+            cur.qty += Number(it.qty || 0);
+            cur.revenue += Number(it.price || 0) * Number(it.qty || 0);
+            itemMap.set(it.name, cur);
+          }
+        }
+        const topItems = Array.from(itemMap.values()).sort((a, b) => b.qty - a.qty).slice(0, 6);
+
+        const salesHtml = filteredList.length
+          ? filteredList.map((s) => `<div class="history-entry"><div><div><strong>โต๊ะ ${escapeHtml(s.table)}</strong> · ${escapeHtml(s.dateKey)} ${escapeHtml(s.approvedAt || "")}</div><div class="muted">วิธีชำระ: ${escapeHtml(s.paymentMethod || "cash")} · ${(s.items || []).map((i) => `${escapeHtml(i.name)}×${i.qty}`).join(", ")}</div></div><div class="row"><strong>${Number(s.total || 0)} ฿</strong><button type="button" class="small danger" data-del-sale="${escapeHtml(s.saleId)}">ลบ</button></div></div>`).join("")
+          : `<div class="muted">ไม่มีรายการในช่วงที่เลือก</div>`;
+
+        const voidHtml = (state.voidLogs || []).length
+          ? (state.voidLogs || []).map((v) => `<div class="history-entry"><div><div><strong>[VOID] โต๊ะ ${escapeHtml(v.table)}</strong> · ${escapeHtml(v.dateKey)} ${escapeHtml(v.voidedAt || "")}</div><div class="muted">เหตุผล: ${escapeHtml(v.reason || "ไม่ได้ขายจริง")} · ${(v.items || []).map((i) => `${escapeHtml(i.name)}×${i.qty}`).join(", ")}</div></div><strong>${Number(v.total || 0)} ฿</strong></div>`).join("")
+          : `<div class="muted">ยังไม่มีประวัติบิลที่ถูกลบ</div>`;
+
+        openModal("ประวัติการขาย", `
+          <div class="row" style="justify-content:space-between; margin-bottom:10px;">
+            <div class="row">
+              <label class="muted">วัน: <input type="date" id="histDateFilter" value="${escapeHtml(dayKey)}" /></label>
+              <label class="muted">เดือน: <input type="month" id="histMonthFilter" value="${escapeHtml(monthKey)}" /></label>
+              <button type="button" class="small" id="btnHistShowMonth">ดูทั้งเดือน</button>
+            </div>
+            <div class="row">
+              <button type="button" class="small ${historyViewMode === "sales" ? "primary" : ""}" id="btnHistTabSales">ยอดขาย (${filteredList.length})</button>
+              <button type="button" class="small ${historyViewMode === "void" ? "primary" : ""}" id="btnHistTabVoid">บิลที่ลบ (${(state.voidLogs || []).length})</button>
+              <button type="button" class="small ok" id="btnExportCsv">ส่งออก CSV</button>
+            </div>
+          </div>
+          <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); margin-bottom:12px;">
+            <div class="open-bill-card">
+              <div class="muted">ยอดรวมรายวัน (${escapeHtml(dayKey)})</div>
+              <div class="price" style="font-size:20px;">${sumTotal(dailySales)} ฿</div>
+              <div class="muted">เงินสด ${sumMethod(dailySales, "cash")} ฿ · QR ${sumMethod(dailySales, "promptpay")} ฿</div>
+            </div>
+            <div class="pending-card">
+              <div class="muted">ยอดรวมรายเดือน (${escapeHtml(monthKey)})</div>
+              <div class="price" style="font-size:20px;">${sumTotal(monthlySales)} ฿</div>
+              <div class="muted">เงินสด ${sumMethod(monthlySales, "cash")} ฿ · QR ${sumMethod(monthlySales, "promptpay")} ฿</div>
+            </div>
+          </div>
+          ${topItems.length ? `<div class="option-group"><strong>เมนูขายดีในช่วงที่เลือก</strong><div class="row" style="margin-top:6px;">${topItems.map((t) => `<span class="chip">${escapeHtml(t.name)} ×${t.qty} (${t.revenue} ฿)</span>`).join("")}</div></div>` : ""}
+          ${historyViewMode === "void" ? voidHtml : salesHtml}
+        `);
+
+        document.getElementById("histDateFilter").onchange = (e) => showHistoryModal(e.target.value, e.target.value.slice(0, 7));
+        document.getElementById("histMonthFilter").onchange = (e) => showHistoryModal(null, e.target.value);
+        document.getElementById("btnHistShowMonth").onclick = () => showHistoryModal(null, document.getElementById("histMonthFilter").value);
+        document.getElementById("btnHistTabSales").onclick = () => { historyViewMode = "sales"; showHistoryModal(selectedDate, monthKey); };
+        document.getElementById("btnHistTabVoid").onclick = () => { historyViewMode = "void"; showHistoryModal(selectedDate, monthKey); };
+        document.getElementById("btnExportCsv").onclick = () => exportSalesCsv(filteredList, selectedDate ? dayKey : monthKey);
+
+        document.querySelectorAll("[data-del-sale]").forEach((btn) => {
+          btn.onclick = async () => {
+            const targetId = btn.dataset.delSale;
+            const target = list.find((s) => s.saleId === targetId);
+            if (!target) return;
+            const reason = prompt(`เหตุผลที่ลบบิลโต๊ะ ${target.table} ยอด ${target.total} ฿ (เช่น กดผิด / ยกเลิก):`, "ไม่ได้ขายจริง / กดผิด");
+            if (reason === null) return;
+            const voidEntry = { voidId: `void_${Date.now()}`, ...target, reason: reason.trim() || "ไม่ได้ขายจริง", voidedAt: new Date().toLocaleTimeString("th-TH") };
+            state.voidLogs.unshift(voidEntry);
+            state.salesHistory = (state.salesHistory || []).filter((s, idx) => ensureSaleId(s, idx) !== targetId);
             saveState(true);
-            await removeKitchenFromCloud(id);
-            showKitchenModal();
+            await removeSaleFromCloud(targetId);
+            await pushVoidLogToCloud(voidEntry);
+            showHistoryModal(selectedDate, monthKey);
           };
         });
       }
@@ -1087,10 +1198,11 @@
           btn.onclick = () => {
             const idx = state.openBills.findIndex((b) => b.id === btn.dataset.billCheckout); if (idx === -1) return;
             const bill = state.openBills[idx];
-            const finishCheckout = (method) => {
+            const finishCheckout = async (method) => {
               state.openBills.splice(idx, 1);
-              state.salesHistory.unshift({ ...bill, paymentMethod: method, dateKey: getTodayKey(), approvedAt: new Date().toLocaleTimeString("th-TH") });
-              saveState(true); renderOpenBills(); removeOpenBillFromCloud(bill.table);
+              const sale = { ...bill, saleId: `sale_${bill.id}_${Date.now()}`, paymentMethod: method, dateKey: getTodayKey(), approvedAt: new Date().toLocaleTimeString("th-TH") };
+              state.salesHistory.unshift(sale);
+              saveState(true); renderOpenBills(); await removeOpenBillFromCloud(bill.table); await pushSaleToCloud(sale);
             };
             const method = document.getElementById("paymentMethod")?.value || "cash";
             if (method === "promptpay") showPromptPayQrModal({ tableNo: bill.table, amount: bill.total, title: "เช็กบิล QR PromptPay", onDone: () => finishCheckout("promptpay") });
@@ -1159,9 +1271,9 @@
       document.getElementById("btnQrModal").onclick = showQrModal;
       document.getElementById("btnMenuModal").onclick = () => showMenuModal(null);
       document.getElementById("btnSettingsModal").onclick = showSettingsModal;
-      document.getElementById("btnSelfTest").onclick = () => openModal("Self-Test", `<div class="check-item">✓ เมนู ${state.menu.length} รายการ · คิวครัว (ปุ่มเสร็จ) + QR PromptPay + เสียงพูด + กรอบเต็มภาพ + ซิงค์ menuCatalog พร้อมใช้งาน</div>`);
+      document.getElementById("btnSelfTest").onclick = () => openModal("Self-Test", `<div class="check-item">✓ เมนู ${state.menu.length} รายการ · CSV + เมนูขายดี + Void Log + ซิงค์ยอดขาย + คิวครัว + QR PromptPay พร้อมใช้งาน</div>`);
       document.getElementById("btnKitchenModal").onclick = showKitchenModal;
-      document.getElementById("btnHistoryModal").onclick = () => openModal("ประวัติการขาย", (state.salesHistory || []).map((s) => `<div class="history-entry"><span>โต๊ะ ${s.table} · ${s.dateKey} (${escapeHtml(s.paymentMethod || "cash")})</span><strong>${s.total} ฿</strong></div>`).join("") || `<div class="muted">ยังไม่มีประวัติ</div>`);
+      document.getElementById("btnHistoryModal").onclick = () => { historyViewMode = "sales"; showHistoryModal(getTodayKey(), getTodayKey().slice(0, 7)); };
       document.getElementById("btnSoundToggle").onclick = () => { soundEnabled = !soundEnabled; document.getElementById("btnSoundToggle").textContent = soundEnabled ? "เสียงเตือน: เปิดอยู่" : "เปิดเสียงเตือน"; };
 
       document.getElementById("btnAddToOpenBill").onclick = async () => {
@@ -1189,8 +1301,9 @@
         } else {
           const { bill, isAddon } = mergeIntoOpenBill(record); enqueueKitchenOrder({ ...record, id: bill.id }, isAddon);
           state.openBills = state.openBills.filter((b) => b.id !== bill.id);
-          state.salesHistory.unshift({ ...bill, paymentMethod: record.paymentMethod, dateKey: getTodayKey(), approvedAt: new Date().toLocaleTimeString("th-TH") });
-          await removeOpenBillFromCloud(bill.table); saveState(true); cart = []; document.getElementById("orderNote").value = ""; renderCart(); renderOpenBills();
+          const sale = { ...bill, saleId: `sale_${bill.id}_${Date.now()}`, paymentMethod: record.paymentMethod, dateKey: getTodayKey(), approvedAt: new Date().toLocaleTimeString("th-TH") };
+          state.salesHistory.unshift(sale);
+          await removeOpenBillFromCloud(bill.table); await pushSaleToCloud(sale); saveState(true); cart = []; document.getElementById("orderNote").value = ""; renderCart(); renderOpenBills();
           if (record.paymentMethod === "promptpay") showPromptPayQrModal({ tableNo: currentTable, amount: total, title: "ชำระเงิน QR PromptPay" });
           else { openModal("รับเงินสดเรียบร้อย", `<div>โต๊ะ ${currentTable} · ยอด <strong>${total} ฿</strong></div>`); speakPaymentConfirmed(total, currentTable); }
         }

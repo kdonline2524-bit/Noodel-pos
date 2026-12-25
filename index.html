@@ -726,22 +726,32 @@
           if (!ready || !btChar) return false;
 
           const preferResponse = Boolean(btChar.properties.write);
-          const chunkSize = preferResponse ? 140 : 84;
-          const delayMs = preferResponse ? 16 : 42;
+          const chunkSize = preferResponse ? 112 : 72;
+          const delayMs = preferResponse ? 24 : 52;
 
-          const sendAll = async () => {
-            for (let i = 0; i < bytes.length; i += chunkSize) {
-              const chunk = bytes.slice(i, i + chunkSize);
+          const sendRaw = async (payload) => {
+            for (let i = 0; i < payload.length; i += chunkSize) {
+              const chunk = payload.slice(i, i + chunkSize);
               if (preferResponse) {
                 await btChar.writeValue(chunk);
               } else {
                 await btChar.writeValueWithoutResponse(chunk);
               }
-              if (delayMs > 0 && i + chunkSize < bytes.length) {
+              if (delayMs > 0 && i + chunkSize < payload.length) {
                 await new Promise((resolve) => setTimeout(resolve, delayMs));
               }
             }
-            await new Promise((resolve) => setTimeout(resolve, 220));
+          };
+
+          const sendAll = async () => {
+            // รีเซ็ตหัวพิมพ์แยกก่อนเริ่ม raster เพื่อลดอาการซ้อน/ค้างจากงานก่อนหน้า
+            const resetCmd = new Uint8Array([0x1b, 0x40]);
+            if (preferResponse) await btChar.writeValue(resetCmd);
+            else await btChar.writeValueWithoutResponse(resetCmd);
+            await new Promise((resolve) => setTimeout(resolve, 120));
+
+            await sendRaw(bytes);
+            await new Promise((resolve) => setTimeout(resolve, 320));
           };
 
           try {
@@ -777,7 +787,7 @@
           for (let x = 0; x < w; x++) {
             const idx = (y * w + x) * 4;
             const lum = 0.299 * imgData[idx] + 0.587 * imgData[idx + 1] + 0.114 * imgData[idx + 2];
-            if (lum < 180) {
+            if (lum < 175) {
               raster[y * bytesPerRow + (x >> 3)] |= (0x80 >> (x & 7));
             }
           }
@@ -797,7 +807,7 @@
         const silent = Boolean(opts.silent);
         const is80 = state.slipSize === "80";
         const width = is80 ? 576 : 384;
-        const padX = is80 ? 22 : 18;
+        const padX = is80 ? 28 : 26;
         const scale = 1.0;
         const sz = (n) => Math.round(n * scale);
 
@@ -808,27 +818,27 @@
         const totalNum = typeof total === "number" && Number.isFinite(total) ? Math.max(0, total) : Math.max(0, subNum - discNum);
 
         const lines = [];
-        lines.push({ text: state.shopName, size: sz(22), bold: true, align: "center" });
-        lines.push({ text: `${title} · โต๊ะ ${tableNo}`, size: sz(18), bold: true, align: "center" });
-        lines.push({ text: timeText || new Date().toLocaleTimeString("th-TH"), size: sz(17), bold: false, align: "center" });
-        if (paymentLabel) lines.push({ text: `ชำระโดย: ${paymentLabel}`, size: sz(17), bold: false, align: "center" });
+        lines.push({ text: state.shopName, size: sz(20), bold: true, align: "center" });
+        lines.push({ text: `${title} · โต๊ะ ${tableNo}`, size: sz(17), bold: true, align: "center" });
+        lines.push({ text: timeText || new Date().toLocaleTimeString("th-TH"), size: sz(16), bold: false, align: "center" });
+        if (paymentLabel) lines.push({ text: `ชำระโดย: ${paymentLabel}`, size: sz(16), bold: false, align: "center" });
         lines.push({ hr: true });
         for (const c of safeItems) {
           const qty = Number(c.qty || 1);
           const lineTotal = Number(c.price || 0) * qty;
-          lines.push({ left: `${c.name} ×${qty}`, right: `${lineTotal} ฿`, size: sz(20), bold: true });
+          lines.push({ left: `${c.name} ×${qty}`, right: `${lineTotal} ฿`, size: sz(18), bold: true });
           const optsList = (c.selectedOptions || []).map((o) => o.label).join(", ");
-          if (optsList) lines.push({ text: `  ${optsList}`, size: sz(17), bold: false });
-          if (c.itemNote) lines.push({ text: `  * ${c.itemNote}`, size: sz(17), bold: false });
+          if (optsList) lines.push({ text: `  ${optsList}`, size: sz(16), bold: false });
+          if (c.itemNote) lines.push({ text: `  * ${c.itemNote}`, size: sz(16), bold: false });
         }
         if (note) {
           lines.push({ hr: true });
-          lines.push({ text: `หมายเหตุ: ${note}`, size: sz(17), bold: true });
+          lines.push({ text: `หมายเหตุ: ${note}`, size: sz(16), bold: true });
         }
         lines.push({ hr: true });
-        lines.push({ left: "ยอดรวม", right: `${subNum} ฿`, size: sz(19), bold: false });
-        if (discNum > 0) lines.push({ left: "ส่วนลด", right: `-${discNum} ฿`, size: sz(19), bold: false });
-        lines.push({ left: "ยอดสุทธิ", right: `${totalNum} ฿`, size: sz(23), bold: true, extraPad: 16 });
+        lines.push({ left: "ยอดรวม", right: `${subNum} ฿`, size: sz(18), bold: false });
+        if (discNum > 0) lines.push({ left: "ส่วนลด", right: `-${discNum} ฿`, size: sz(18), bold: false });
+        lines.push({ left: "ยอดสุทธิ", right: `${totalNum} ฿`, size: sz(21), bold: true, extraPad: 18 });
 
         const measureCanvas = document.createElement("canvas");
         const mCtx = measureCanvas.getContext("2d");
@@ -846,7 +856,7 @@
           return out;
         };
 
-        let y = 20;
+        let y = 22;
         const prepared = [];
         for (const ln of lines) {
           if (ln.hr) {
@@ -859,14 +869,14 @@
             mCtx.font = fontStr;
             const rightText = String(ln.right || "");
             const rightW = mCtx.measureText(rightText).width;
-            const leftParts = wrapLines(ln.left, fontStr, Math.max(72, width - padX * 2 - rightW - 18));
+            const leftParts = wrapLines(ln.left, fontStr, Math.max(76, width - padX * 2 - rightW - 24));
             prepared.push({ type: "lr", leftParts, rightText, fontStr, size: ln.size, y });
             y += leftParts.length * (ln.size + 11) + 12 + (ln.extraPad || 0);
             continue;
           }
-          const parts = wrapLines(ln.text, fontStr, width - padX * 2);
+          const parts = wrapLines(ln.text, fontStr, width - padX * 2 - 8);
           prepared.push({ type: "text", parts, fontStr, size: ln.size, align: ln.align || "left", y });
-          y += parts.length * (ln.size + 9) + 9;
+          y += parts.length * (ln.size + 10) + 10;
         }
 
         const canvas = document.createElement("canvas");
@@ -898,7 +908,7 @@
           }
           ctx.textAlign = item.align === "center" ? "center" : "left";
           const x = item.align === "center" ? width / 2 : padX;
-          item.parts.forEach((txt, i) => ctx.fillText(txt, x, item.y + i * (item.size + 9)));
+          item.parts.forEach((txt, i) => ctx.fillText(txt, x, item.y + i * (item.size + 10)));
         }
 
         const bytes = canvasToRasterEscPos(canvas);
@@ -1859,7 +1869,7 @@
       document.getElementById("btnQrModal").onclick = showQrModal;
       document.getElementById("btnMenuModal").onclick = () => showMenuModal(null);
       document.getElementById("btnSettingsModal").onclick = showSettingsModal;
-      document.getElementById("btnSelfTest").onclick = () => openModal("Self-Test", `<div class="check-item">✓ PWA + Buffet List Customer UI + Inline +/- Stepper + Clip Overflow Lock + Sticky Cart Bar + Logo Upload + Speech Queue + Auto-print BT (${state.autoPrintOnBill !== false ? "ON" : "OFF"}) + BT Queue/Throttle (84B/42ms) + Receipt Footer Padding (y+130) + ESC/POS Raster (scale 1.0, lum 180) + QR + CSV + Void Log พร้อมใช้งาน</div>`);
+      document.getElementById("btnSelfTest").onclick = () => openModal("Self-Test", `<div class="check-item">✓ PWA + Buffet List Customer UI + Inline +/- Stepper + Clip Overflow Lock + Sticky Cart Bar + Logo Upload + Speech Queue + Auto-print BT (${state.autoPrintOnBill !== false ? "ON" : "OFF"}) + BT Reset/Queue (72B/52ms) + Margin Pad (26px) + Receipt Footer Padding (y+130) + ESC/POS Raster (lum 175) + QR + CSV + Void Log พร้อมใช้งาน</div>`);
       document.getElementById("btnKitchenModal").onclick = showKitchenModal;
       document.getElementById("btnPendingModal").onclick = showPendingModal;
       document.getElementById("btnHistoryModal").onclick = () => { historyViewMode = "sales"; showHistoryModal(getTodayKey(), getTodayKey().slice(0, 7)); };

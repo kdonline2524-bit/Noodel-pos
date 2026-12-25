@@ -701,7 +701,7 @@
           for (let x = 0; x < w; x++) {
             const idx = (y * w + x) * 4;
             const lum = 0.299 * imgData[idx] + 0.587 * imgData[idx + 1] + 0.114 * imgData[idx + 2];
-            if (lum < 165) {
+            if (lum < 180) {
               raster[y * bytesPerRow + (x >> 3)] |= (0x80 >> (x & 7));
             }
           }
@@ -721,47 +721,47 @@
         const silent = Boolean(opts.silent);
         const width = state.slipSize === "80" ? 576 : 384;
         const lines = [];
-        lines.push({ text: state.shopName, size: 28, bold: true, align: "center" });
-        lines.push({ text: `${title} · โต๊ะ ${tableNo}`, size: 20, bold: true, align: "center" });
-        lines.push({ text: timeText || new Date().toLocaleTimeString("th-TH"), size: 16, bold: false, align: "center" });
-        if (paymentLabel) lines.push({ text: `ชำระโดย: ${paymentLabel}`, size: 16, bold: false, align: "center" });
+        lines.push({ text: state.shopName, size: 24, bold: true, align: "center" });
+        lines.push({ text: `${title} · โต๊ะ ${tableNo}`, size: 19, bold: true, align: "center" });
+        lines.push({ text: timeText || new Date().toLocaleTimeString("th-TH"), size: 18, bold: false, align: "center" });
+        if (paymentLabel) lines.push({ text: `ชำระโดย: ${paymentLabel}`, size: 18, bold: false, align: "center" });
         lines.push({ hr: true });
         for (const c of (items || [])) {
           const qty = Number(c.qty || 1);
           const lineTotal = Number(c.price || 0) * qty;
-          lines.push({ left: `${c.name} ×${qty}`, right: `${lineTotal} ฿`, size: 20, bold: true });
+          lines.push({ left: `${c.name} ×${qty}`, right: `${lineTotal} ฿`, size: 23, bold: true });
           const optsList = (c.selectedOptions || []).map((o) => o.label).join(", ");
-          if (optsList) lines.push({ text: `  ${optsList}`, size: 16, bold: false });
-          if (c.itemNote) lines.push({ text: `  * ${c.itemNote}`, size: 16, bold: false });
+          if (optsList) lines.push({ text: `  ${optsList}`, size: 19, bold: false });
+          if (c.itemNote) lines.push({ text: `  * ${c.itemNote}`, size: 19, bold: false });
         }
         if (note) {
           lines.push({ hr: true });
-          lines.push({ text: `หมายเหตุ: ${note}`, size: 17, bold: false });
+          lines.push({ text: `หมายเหตุ: ${note}`, size: 19, bold: true });
         }
         lines.push({ hr: true });
-        if (typeof subtotal === "number") lines.push({ left: "ยอดรวม", right: `${subtotal} ฿`, size: 18, bold: false });
-        if (typeof discount === "number" && discount > 0) lines.push({ left: "ส่วนลด", right: `-${discount} ฿`, size: 18, bold: false });
-        lines.push({ left: "ยอดสุทธิ", right: `${total} ฿`, size: 24, bold: true });
+        if (typeof subtotal === "number") lines.push({ left: "ยอดรวม", right: `${subtotal} ฿`, size: 20, bold: false });
+        if (typeof discount === "number" && discount > 0) lines.push({ left: "ส่วนลด", right: `-${discount} ฿`, size: 20, bold: false });
+        lines.push({ left: "ยอดสุทธิ", right: `${total} ฿`, size: 28, bold: true });
 
         const measureCanvas = document.createElement("canvas");
         const mCtx = measureCanvas.getContext("2d");
         let y = 16;
         for (const ln of lines) {
-          if (ln.hr) { y += 18; continue; }
-          if (ln.left !== undefined) { y += (ln.size || 20) + 10; continue; }
+          if (ln.hr) { y += 20; continue; }
+          if (ln.left !== undefined) { y += (ln.size || 20) + 12; continue; }
           mCtx.font = `${ln.bold ? "700" : "400"} ${ln.size || 20}px "Noto Sans Thai", system-ui, sans-serif`;
           const words = String(ln.text || "").split(" ");
           let cur = "";
           for (const w of words) {
             const test = cur ? `${cur} ${w}` : w;
-            if (mCtx.measureText(test).width > width - 24 && cur) { y += (ln.size || 20) + 6; cur = w; }
+            if (mCtx.measureText(test).width > width - 24 && cur) { y += (ln.size || 20) + 8; cur = w; }
             else cur = test;
           }
-          y += (ln.size || 20) + 8;
+          y += (ln.size || 20) + 10;
         }
         const canvas = document.createElement("canvas");
         canvas.width = width;
-        canvas.height = y + 20;
+        canvas.height = y + 22;
         const ctx = canvas.getContext("2d");
         ctx.fillStyle = "#fff";
         ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -777,7 +777,7 @@
             ctx.lineTo(width - 8, curY + 8);
             ctx.stroke();
             ctx.setLineDash([]);
-            curY += 18;
+            curY += 20;
             continue;
           }
           ctx.font = `${ln.bold ? "700" : "400"} ${ln.size || 20}px "Noto Sans Thai", system-ui, sans-serif`;
@@ -786,7 +786,7 @@
             ctx.fillText(String(ln.left), 8, curY);
             ctx.textAlign = "right";
             ctx.fillText(String(ln.right || ""), width - 8, curY);
-            curY += (ln.size || 20) + 10;
+            curY += (ln.size || 20) + 12;
             continue;
           }
           ctx.textAlign = ln.align === "center" ? "center" : "left";
@@ -797,11 +797,11 @@
             const test = line ? `${line} ${w}` : w;
             if (ctx.measureText(test).width > width - 24 && line) {
               ctx.fillText(line, x, curY);
-              curY += (ln.size || 20) + 6;
+              curY += (ln.size || 20) + 8;
               line = w;
             } else line = test;
           }
-          if (line) { ctx.fillText(line, x, curY); curY += (ln.size || 20) + 8; }
+          if (line) { ctx.fillText(line, x, curY); curY += (ln.size || 20) + 10; }
         }
 
         const bytes = canvasToRasterEscPos(canvas);
@@ -1678,7 +1678,7 @@
       document.getElementById("btnQrModal").onclick = showQrModal;
       document.getElementById("btnMenuModal").onclick = () => showMenuModal(null);
       document.getElementById("btnSettingsModal").onclick = showSettingsModal;
-      document.getElementById("btnSelfTest").onclick = () => openModal("Self-Test", `<div class="check-item">✓ PWA + Speech Queue + Auto-print BT (${state.autoPrintOnBill !== false ? "ON" : "OFF"}) + ESC/POS Raster + QR + CSV + Void Log พร้อมใช้งาน</div>`);
+      document.getElementById("btnSelfTest").onclick = () => openModal("Self-Test", `<div class="check-item">✓ PWA + Speech Queue + Auto-print BT (${state.autoPrintOnBill !== false ? "ON" : "OFF"}) + ESC/POS Raster (lum 180) + QR + CSV + Void Log พร้อมใช้งาน</div>`);
       document.getElementById("btnKitchenModal").onclick = showKitchenModal;
       document.getElementById("btnPendingModal").onclick = showPendingModal;
       document.getElementById("btnHistoryModal").onclick = () => { historyViewMode = "sales"; showHistoryModal(getTodayKey(), getTodayKey().slice(0, 7)); };

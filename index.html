@@ -722,88 +722,98 @@
       async function printSlipViaBluetooth({ title, tableNo, timeText, items, note, subtotal, discount, total, paymentLabel }, opts = {}) {
         const silent = Boolean(opts.silent);
         const width = state.slipSize === "80" ? 576 : 384;
+        const padX = state.slipSize === "80" ? 14 : 10;
+        const scale = 1.5;
+        const sz = (n) => Math.round(n * scale);
+
         const lines = [];
-        lines.push({ text: state.shopName, size: 24, bold: true, align: "center" });
-        lines.push({ text: `${title} · โต๊ะ ${tableNo}`, size: 19, bold: true, align: "center" });
-        lines.push({ text: timeText || new Date().toLocaleTimeString("th-TH"), size: 18, bold: false, align: "center" });
-        if (paymentLabel) lines.push({ text: `ชำระโดย: ${paymentLabel}`, size: 18, bold: false, align: "center" });
+        lines.push({ text: state.shopName, size: sz(24), bold: true, align: "center" });
+        lines.push({ text: `${title} · โต๊ะ ${tableNo}`, size: sz(19), bold: true, align: "center" });
+        lines.push({ text: timeText || new Date().toLocaleTimeString("th-TH"), size: sz(18), bold: false, align: "center" });
+        if (paymentLabel) lines.push({ text: `ชำระโดย: ${paymentLabel}`, size: sz(18), bold: false, align: "center" });
         lines.push({ hr: true });
         for (const c of (items || [])) {
           const qty = Number(c.qty || 1);
           const lineTotal = Number(c.price || 0) * qty;
-          lines.push({ left: `${c.name} ×${qty}`, right: `${lineTotal} ฿`, size: 23, bold: true });
+          lines.push({ left: `${c.name} ×${qty}`, right: `${lineTotal} ฿`, size: sz(23), bold: true });
           const optsList = (c.selectedOptions || []).map((o) => o.label).join(", ");
-          if (optsList) lines.push({ text: `  ${optsList}`, size: 19, bold: false });
-          if (c.itemNote) lines.push({ text: `  * ${c.itemNote}`, size: 19, bold: false });
+          if (optsList) lines.push({ text: `  ${optsList}`, size: sz(19), bold: false });
+          if (c.itemNote) lines.push({ text: `  * ${c.itemNote}`, size: sz(19), bold: false });
         }
         if (note) {
           lines.push({ hr: true });
-          lines.push({ text: `หมายเหตุ: ${note}`, size: 19, bold: true });
+          lines.push({ text: `หมายเหตุ: ${note}`, size: sz(19), bold: true });
         }
         lines.push({ hr: true });
-        if (typeof subtotal === "number") lines.push({ left: "ยอดรวม", right: `${subtotal} ฿`, size: 20, bold: false });
-        if (typeof discount === "number" && discount > 0) lines.push({ left: "ส่วนลด", right: `-${discount} ฿`, size: 20, bold: false });
-        lines.push({ left: "ยอดสุทธิ", right: `${total} ฿`, size: 28, bold: true });
+        if (typeof subtotal === "number") lines.push({ left: "ยอดรวม", right: `${subtotal} ฿`, size: sz(20), bold: false });
+        if (typeof discount === "number" && discount > 0) lines.push({ left: "ส่วนลด", right: `-${discount} ฿`, size: sz(20), bold: false });
+        lines.push({ left: "ยอดสุทธิ", right: `${total} ฿`, size: sz(28), bold: true });
 
         const measureCanvas = document.createElement("canvas");
         const mCtx = measureCanvas.getContext("2d");
-        let y = 16;
-        for (const ln of lines) {
-          if (ln.hr) { y += 20; continue; }
-          if (ln.left !== undefined) { y += (ln.size || 20) + 12; continue; }
-          mCtx.font = `${ln.bold ? "700" : "400"} ${ln.size || 20}px "Noto Sans Thai", system-ui, sans-serif`;
-          const words = String(ln.text || "").split(" ");
+        const wrapLines = (text, fontStr, maxW) => {
+          mCtx.font = fontStr;
+          const words = String(text || "").split(" ");
+          const out = [];
           let cur = "";
           for (const w of words) {
             const test = cur ? `${cur} ${w}` : w;
-            if (mCtx.measureText(test).width > width - 24 && cur) { y += (ln.size || 20) + 8; cur = w; }
+            if (mCtx.measureText(test).width > maxW && cur) { out.push(cur); cur = w; }
             else cur = test;
           }
-          y += (ln.size || 20) + 10;
+          if (cur) out.push(cur);
+          return out;
+        };
+
+        let y = 18;
+        const prepared = [];
+        for (const ln of lines) {
+          if (ln.hr) { prepared.push({ hr: true, y }); y += 28; continue; }
+          const fontStr = `${ln.bold ? "700" : "400"} ${ln.size}px "Noto Sans Thai", system-ui, sans-serif`;
+          if (ln.left !== undefined) {
+            mCtx.font = fontStr;
+            const rightText = String(ln.right || "");
+            const rightW = mCtx.measureText(rightText).width;
+            const leftParts = wrapLines(ln.left, fontStr, Math.max(80, width - padX * 2 - rightW - 14));
+            prepared.push({ type: "lr", leftParts, rightText, fontStr, size: ln.size, y });
+            y += leftParts.length * (ln.size + 12) + 8;
+            continue;
+          }
+          const parts = wrapLines(ln.text, fontStr, width - padX * 2);
+          prepared.push({ type: "text", parts, fontStr, size: ln.size, align: ln.align || "left", y });
+          y += parts.length * (ln.size + 10) + 10;
         }
+
         const canvas = document.createElement("canvas");
         canvas.width = width;
-        canvas.height = y + 22;
+        canvas.height = y + 28;
         const ctx = canvas.getContext("2d");
         ctx.fillStyle = "#fff";
         ctx.fillRect(0, 0, canvas.width, canvas.height);
         ctx.fillStyle = "#000";
         ctx.textBaseline = "top";
 
-        let curY = 12;
-        for (const ln of lines) {
-          if (ln.hr) {
+        for (const item of prepared) {
+          if (item.hr) {
             ctx.beginPath();
-            ctx.setLineDash([6, 4]);
-            ctx.moveTo(8, curY + 8);
-            ctx.lineTo(width - 8, curY + 8);
+            ctx.setLineDash([8, 5]);
+            ctx.moveTo(padX, item.y + 10);
+            ctx.lineTo(width - padX, item.y + 10);
             ctx.stroke();
             ctx.setLineDash([]);
-            curY += 20;
             continue;
           }
-          ctx.font = `${ln.bold ? "700" : "400"} ${ln.size || 20}px "Noto Sans Thai", system-ui, sans-serif`;
-          if (ln.left !== undefined) {
+          ctx.font = item.fontStr;
+          if (item.type === "lr") {
             ctx.textAlign = "left";
-            ctx.fillText(String(ln.left), 8, curY);
+            item.leftParts.forEach((txt, i) => ctx.fillText(txt, padX, item.y + i * (item.size + 12)));
             ctx.textAlign = "right";
-            ctx.fillText(String(ln.right || ""), width - 8, curY);
-            curY += (ln.size || 20) + 12;
+            ctx.fillText(item.rightText, width - padX, item.y);
             continue;
           }
-          ctx.textAlign = ln.align === "center" ? "center" : "left";
-          const x = ln.align === "center" ? width / 2 : 8;
-          const words = String(ln.text || "").split(" ");
-          let line = "";
-          for (const w of words) {
-            const test = line ? `${line} ${w}` : w;
-            if (ctx.measureText(test).width > width - 24 && line) {
-              ctx.fillText(line, x, curY);
-              curY += (ln.size || 20) + 8;
-              line = w;
-            } else line = test;
-          }
-          if (line) { ctx.fillText(line, x, curY); curY += (ln.size || 20) + 10; }
+          ctx.textAlign = item.align === "center" ? "center" : "left";
+          const x = item.align === "center" ? width / 2 : padX;
+          item.parts.forEach((txt, i) => ctx.fillText(txt, x, item.y + i * (item.size + 10)));
         }
 
         const bytes = canvasToRasterEscPos(canvas);
@@ -1697,7 +1707,7 @@
       document.getElementById("btnQrModal").onclick = showQrModal;
       document.getElementById("btnMenuModal").onclick = () => showMenuModal(null);
       document.getElementById("btnSettingsModal").onclick = showSettingsModal;
-      document.getElementById("btnSelfTest").onclick = () => openModal("Self-Test", `<div class="check-item">✓ PWA + Logo Upload + Speech Queue + Auto-print BT (${state.autoPrintOnBill !== false ? "ON" : "OFF"}) + ESC/POS Raster (lum 180) + QR + CSV + Void Log พร้อมใช้งาน</div>`);
+      document.getElementById("btnSelfTest").onclick = () => openModal("Self-Test", `<div class="check-item">✓ PWA + Logo Upload + Speech Queue + Auto-print BT (${state.autoPrintOnBill !== false ? "ON" : "OFF"}) + ESC/POS Raster (scale 1.5, lum 180) + QR + CSV + Void Log พร้อมใช้งาน</div>`);
       document.getElementById("btnKitchenModal").onclick = showKitchenModal;
       document.getElementById("btnPendingModal").onclick = showPendingModal;
       document.getElementById("btnHistoryModal").onclick = () => { historyViewMode = "sales"; showHistoryModal(getTodayKey(), getTodayKey().slice(0, 7)); };

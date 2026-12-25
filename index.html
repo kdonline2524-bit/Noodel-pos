@@ -860,6 +860,7 @@
       let cart = [], soundEnabled = false, audioCtx = null, lastPendingIds = new Set(state.pendingOrders.map((o) => o.id));
       let pollTimer = null, historyViewMode = "sales";
       let btDevice = null, btChar = null;
+      let btWriteQueue = Promise.resolve();
       let speechQueue = [], isSpeakingQueue = false;
       const channel = "BroadcastChannel" in window ? new BroadcastChannel(CHANNEL_NAME) : null;
 
@@ -905,18 +906,61 @@
         }
       }
 
+      async function ensureBtConnected(silent = false) {
+        if (btChar && btDevice?.gatt?.connected) return true;
+        return connectBluetoothPrinter(silent);
+      }
+
+      function enqueueBtWrite(task) {
+        const next = btWriteQueue.then(task, task);
+        btWriteQueue = next.catch(() => {});
+        return next;
+      }
+
       async function writeBtBytes(bytes, silent = false) {
-        if (!btChar || !(btDevice?.gatt?.connected)) {
-          const ok = await connectBluetoothPrinter(silent);
-          if (!ok || !btChar) return false;
-        }
-        const chunkSize = 160;
-        for (let i = 0; i < bytes.length; i += chunkSize) {
-          const chunk = bytes.slice(i, i + chunkSize);
-          if (btChar.properties.writeWithoutResponse) await btChar.writeValueWithoutResponse(chunk);
-          else await btChar.writeValue(chunk);
-        }
-        return true;
+        if (!(bytes instanceof Uint8Array) || !bytes.length) return false;
+        return enqueueBtWrite(async () => {
+          const ready = await ensureBtConnected(silent);
+          if (!ready || !btChar) return false;
+
+          const preferResponse = Boolean(btChar.properties.write);
+          const chunkSize = preferResponse ? 180 : 100;
+          const delayMs = preferResponse ? 8 : 22;
+
+          const sendAll = async () => {
+            for (let i = 0; i < bytes.length; i += chunkSize) {
+              const chunk = bytes.slice(i, i + chunkSize);
+              if (preferResponse) {
+                await btChar.writeValue(chunk);
+              } else {
+                await btChar.writeValueWithoutResponse(chunk);
+              }
+              if (delayMs > 0 && i + chunkSize < bytes.length) {
+                await new Promise((resolve) => setTimeout(resolve, delayMs));
+              }
+            }
+          };
+
+          try {
+            await sendAll();
+            return true;
+          } catch (err) {
+            btChar = null;
+            updateBtBadge();
+            const reconnected = await ensureBtConnected(true);
+            if (!reconnected || !btChar) {
+              if (!silent) alert("ส่งข้อมูลไปเครื่องพิมพ์ไม่สำเร็จ: " + (err?.message || err));
+              return false;
+            }
+            try {
+              await sendAll();
+              return true;
+            } catch (err2) {
+              if (!silent) alert("ส่งซ้ำไม่สำเร็จ: " + (err2?.message || err2));
+              return false;
+            }
+          }
+        });
       }
 
       function canvasToRasterEscPos(canvas) {
@@ -1990,7 +2034,7 @@
       document.getElementById("btnQrModal").onclick = showQrModal;
       document.getElementById("btnMenuModal").onclick = () => showMenuModal(null);
       document.getElementById("btnSettingsModal").onclick = showSettingsModal;
-      document.getElementById("btnSelfTest").onclick = () => openModal("Self-Test", `<div class="check-item">✓ PWA + Buffet List Customer UI + Inline +/- Stepper + Clip Overflow Lock + Sticky Cart Bar + Logo Upload + Speech Queue + Auto-print BT (${state.autoPrintOnBill !== false ? "ON" : "OFF"}) + ESC/POS Raster (scale 1.15, lum 180) + QR + CSV + Void Log พร้อมใช้งาน</div>`);
+      document.getElementById("btnSelfTest").onclick = () => openModal("Self-Test", `<div class="check-item">✓ PWA + Buffet List Customer UI + Inline +/- Stepper + Clip Overflow Lock + Sticky Cart Bar + Logo Upload + Speech Queue + Auto-print BT (${state.autoPrintOnBill !== false ? "ON" : "OFF"}) + BT Queue/Retry + ESC/POS Raster (scale 1.15, lum 180) + QR + CSV + Void Log พร้อมใช้งาน</div>`);
       document.getElementById("btnKitchenModal").onclick = showKitchenModal;
       document.getElementById("btnPendingModal").onclick = showPendingModal;
       document.getElementById("btnHistoryModal").onclick = () => { historyViewMode = "sales"; showHistoryModal(getTodayKey(), getTodayKey().slice(0, 7)); };

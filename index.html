@@ -4,6 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ระบบ POS ร้านก๋วยเตี๋ยว (Noodle POS - All-in-One)</title>
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#ea580c" />
   <style>
     :root {
       --bg: #f6f4f0;
@@ -1641,7 +1643,7 @@
       document.getElementById("btnQrModal").onclick = showQrModal;
       document.getElementById("btnMenuModal").onclick = () => showMenuModal(null);
       document.getElementById("btnSettingsModal").onclick = showSettingsModal;
-      document.getElementById("btnSelfTest").onclick = () => openModal("Self-Test", `<div class="check-item">✓ Auto-print BT (${state.autoPrintOnBill !== false ? "ON" : "OFF"}) + ESC/POS Raster + QR + CSV + Void Log พร้อมใช้งาน</div>`);
+      document.getElementById("btnSelfTest").onclick = () => openModal("Self-Test", `<div class="check-item">✓ PWA + Auto-print BT (${state.autoPrintOnBill !== false ? "ON" : "OFF"}) + ESC/POS Raster + QR + CSV + Void Log พร้อมใช้งาน</div>`);
       document.getElementById("btnKitchenModal").onclick = showKitchenModal;
       document.getElementById("btnPendingModal").onclick = showPendingModal;
       document.getElementById("btnHistoryModal").onclick = () => { historyViewMode = "sales"; showHistoryModal(getTodayKey(), getTodayKey().slice(0, 7)); };
@@ -1684,6 +1686,11 @@
       renderHeader(); renderTableSelect(); renderCategories(); renderMenu(); renderCart(); renderPendingQueue(); renderOpenBills();
       if (state.firebaseUrl) { if (!isOrderMode) pushMenuCatalogToCloud(); startPolling(); }
     })();
+  </script>
+  <script>
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
   </script>
 </body>
 </html>

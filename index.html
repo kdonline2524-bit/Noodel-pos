@@ -631,6 +631,7 @@
       let cart = [], soundEnabled = false, audioCtx = null, lastPendingIds = new Set(state.pendingOrders.map((o) => o.id));
       let pollTimer = null, historyViewMode = "sales";
       let btDevice = null, btChar = null;
+      let speechQueue = [], isSpeakingQueue = false;
       const channel = "BroadcastChannel" in window ? new BroadcastChannel(CHANNEL_NAME) : null;
 
       function updateBtBadge() {
@@ -879,7 +880,42 @@
           window.speechSynthesis.speak(utter);
         } catch {}
       }
-      function speakAmountThai(amount, tableNo = null) { speakThaiText(tableNo ? `โต๊ะ ${tableNo} ยอดชำระ ${Number(amount || 0)} บาทครับ` : `ยอดชำระ ${Number(amount || 0)} บาทครับ`); }
+
+      function processSpeechQueue() {
+        if (isSpeakingQueue || !speechQueue.length || !("speechSynthesis" in window)) return;
+        isSpeakingQueue = true;
+        const msg = speechQueue.shift();
+        try {
+          const utter = new SpeechSynthesisUtterance(msg);
+          utter.lang = "th-TH"; utter.rate = 0.98; utter.pitch = 1;
+          const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+          const thVoice = voices.find((v) => /th/i.test(v.lang || ""));
+          if (thVoice) utter.voice = thVoice;
+          utter.onend = () => { isSpeakingQueue = false; setTimeout(processSpeechQueue, 250); };
+          utter.onerror = () => { isSpeakingQueue = false; processSpeechQueue(); };
+          window.speechSynthesis.speak(utter);
+        } catch {
+          isSpeakingQueue = false;
+          processSpeechQueue();
+        }
+      }
+
+      function enqueueSpeech(msg) {
+        if (!("speechSynthesis" in window) || !msg) return;
+        speechQueue.push(msg);
+        processSpeechQueue();
+      }
+
+      function speakNewOrders(orders) {
+        if (!soundEnabled || isOrderMode || !Array.isArray(orders) || !orders.length) return;
+        const sorted = [...orders].sort((a, b) => Number(a.id) - Number(b.id));
+        for (const order of sorted) {
+          const tableNo = order.table || "";
+          const count = (order.items || []).reduce((s, i) => s + Number(i.qty || 1), 0);
+          enqueueSpeech(count ? `รับออเดอร์โต๊ะ ${tableNo} จำนวน ${count} รายการครับ` : `รับออเดอร์โต๊ะ ${tableNo} ครับ`);
+        }
+      }
+
       function speakPaymentConfirmed(amount, tableNo = null) { speakThaiText(tableNo ? `โต๊ะ ${tableNo} ชำระเงินสำเร็จ ${Number(amount || 0)} บาทครับ` : `ชำระเงินสำเร็จ ${Number(amount || 0)} บาทครับ`); }
 
       function showPromptPayQrModal({ tableNo, amount, items = [], note = "", subtotal = null, discount = 0, paymentLabel = "QR / PromptPay", title = "QR ชำระเงิน", onDone = null, showPrint = true }) {
@@ -900,13 +936,11 @@
             <img src="${escapeHtml(qrUrl)}" alt="QR ชำระเงิน" width="230" height="230" style="border-radius:14px; border:1px solid var(--border); background:#fff; padding:6px; object-fit:contain;" />
             <div class="muted" style="margin-top:8px;">${hint}</div>
             <div class="row" style="justify-content:center; margin-top:14px;">
-              <button type="button" id="btnQrSpeak">🔊 ฟังยอดเงิน</button>
               ${showPrint ? `<button type="button" class="ok" id="btnQrPrint">พิมพ์ใบเสร็จ BT</button>` : ""}
               <button type="button" class="primary" id="btnQrDone">${onDone ? "ยืนยันรับเงินแล้ว" : "ปิดหน้าต่าง"}</button>
             </div>
           </div>
         `);
-        document.getElementById("btnQrSpeak").onclick = () => speakAmountThai(amount, tableNo);
         document.getElementById("btnQrPrint")?.addEventListener("click", () => printSlipViaBluetooth({
           title: "ใบเสร็จรับเงิน",
           tableNo,
@@ -1065,9 +1099,10 @@
           const res = await fetch(`${state.firebaseUrl}/pendingOrders.json`);
           if (res.ok) {
             const data = await res.json(), cloudList = data ? Object.values(data).sort((a, b) => Number(b.id) - Number(a.id)) : [];
-            const hasNew = cloudList.some((o) => !lastPendingIds.has(o.id));
+            const newOrders = cloudList.filter((o) => !lastPendingIds.has(o.id));
             state.pendingOrders = cloudList; lastPendingIds = new Set(cloudList.map((o) => o.id));
-            renderPendingQueue(); if (hasNew) playAlertSound();
+            renderPendingQueue();
+            if (newOrders.length) { playAlertSound(); speakNewOrders(newOrders); }
           }
           const bRes = await fetch(`${state.firebaseUrl}/openBills.json`);
           if (bRes.ok) {
@@ -1643,11 +1678,15 @@
       document.getElementById("btnQrModal").onclick = showQrModal;
       document.getElementById("btnMenuModal").onclick = () => showMenuModal(null);
       document.getElementById("btnSettingsModal").onclick = showSettingsModal;
-      document.getElementById("btnSelfTest").onclick = () => openModal("Self-Test", `<div class="check-item">✓ PWA + Auto-print BT (${state.autoPrintOnBill !== false ? "ON" : "OFF"}) + ESC/POS Raster + QR + CSV + Void Log พร้อมใช้งาน</div>`);
+      document.getElementById("btnSelfTest").onclick = () => openModal("Self-Test", `<div class="check-item">✓ PWA + Speech Queue + Auto-print BT (${state.autoPrintOnBill !== false ? "ON" : "OFF"}) + ESC/POS Raster + QR + CSV + Void Log พร้อมใช้งาน</div>`);
       document.getElementById("btnKitchenModal").onclick = showKitchenModal;
       document.getElementById("btnPendingModal").onclick = showPendingModal;
       document.getElementById("btnHistoryModal").onclick = () => { historyViewMode = "sales"; showHistoryModal(getTodayKey(), getTodayKey().slice(0, 7)); };
-      document.getElementById("btnSoundToggle").onclick = () => { soundEnabled = !soundEnabled; document.getElementById("btnSoundToggle").textContent = soundEnabled ? "เสียงเตือน: เปิดอยู่" : "เปิดเสียงเตือน"; };
+      document.getElementById("btnSoundToggle").onclick = () => {
+        soundEnabled = !soundEnabled;
+        if (!soundEnabled) { speechQueue = []; isSpeakingQueue = false; window.speechSynthesis?.cancel?.(); }
+        document.getElementById("btnSoundToggle").textContent = soundEnabled ? "เสียงเตือน: เปิดอยู่" : "เปิดเสียงเตือน";
+      };
 
       document.getElementById("btnAddToOpenBill").onclick = async () => {
         if (!cart.length) return;

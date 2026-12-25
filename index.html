@@ -723,7 +723,7 @@
         const silent = Boolean(opts.silent);
         const width = state.slipSize === "80" ? 576 : 384;
         const padX = state.slipSize === "80" ? 14 : 10;
-        const scale = 1.5;
+        const scale = 1.15;
         const sz = (n) => Math.round(n * scale);
 
         const lines = [];
@@ -768,7 +768,7 @@
         let y = 18;
         const prepared = [];
         for (const ln of lines) {
-          if (ln.hr) { prepared.push({ hr: true, y }); y += 28; continue; }
+          if (ln.hr) { prepared.push({ hr: true, y }); y += 26; continue; }
           const fontStr = `${ln.bold ? "700" : "400"} ${ln.size}px "Noto Sans Thai", system-ui, sans-serif`;
           if (ln.left !== undefined) {
             mCtx.font = fontStr;
@@ -776,17 +776,17 @@
             const rightW = mCtx.measureText(rightText).width;
             const leftParts = wrapLines(ln.left, fontStr, Math.max(80, width - padX * 2 - rightW - 14));
             prepared.push({ type: "lr", leftParts, rightText, fontStr, size: ln.size, y });
-            y += leftParts.length * (ln.size + 12) + 8;
+            y += leftParts.length * (ln.size + 11) + 8;
             continue;
           }
           const parts = wrapLines(ln.text, fontStr, width - padX * 2);
           prepared.push({ type: "text", parts, fontStr, size: ln.size, align: ln.align || "left", y });
-          y += parts.length * (ln.size + 10) + 10;
+          y += parts.length * (ln.size + 9) + 9;
         }
 
         const canvas = document.createElement("canvas");
         canvas.width = width;
-        canvas.height = y + 28;
+        canvas.height = y + 26;
         const ctx = canvas.getContext("2d");
         ctx.fillStyle = "#fff";
         ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -806,14 +806,14 @@
           ctx.font = item.fontStr;
           if (item.type === "lr") {
             ctx.textAlign = "left";
-            item.leftParts.forEach((txt, i) => ctx.fillText(txt, padX, item.y + i * (item.size + 12)));
+            item.leftParts.forEach((txt, i) => ctx.fillText(txt, padX, item.y + i * (item.size + 11)));
             ctx.textAlign = "right";
             ctx.fillText(item.rightText, width - padX, item.y);
             continue;
           }
           ctx.textAlign = item.align === "center" ? "center" : "left";
           const x = item.align === "center" ? width / 2 : padX;
-          item.parts.forEach((txt, i) => ctx.fillText(txt, x, item.y + i * (item.size + 10)));
+          item.parts.forEach((txt, i) => ctx.fillText(txt, x, item.y + i * (item.size + 9)));
         }
 
         const bytes = canvasToRasterEscPos(canvas);
@@ -1707,7 +1707,7 @@
       document.getElementById("btnQrModal").onclick = showQrModal;
       document.getElementById("btnMenuModal").onclick = () => showMenuModal(null);
       document.getElementById("btnSettingsModal").onclick = showSettingsModal;
-      document.getElementById("btnSelfTest").onclick = () => openModal("Self-Test", `<div class="check-item">✓ PWA + Logo Upload + Speech Queue + Auto-print BT (${state.autoPrintOnBill !== false ? "ON" : "OFF"}) + ESC/POS Raster (scale 1.5, lum 180) + QR + CSV + Void Log พร้อมใช้งาน</div>`);
+      document.getElementById("btnSelfTest").onclick = () => openModal("Self-Test", `<div class="check-item">✓ PWA + Logo Upload + Speech Queue + Auto-print BT (${state.autoPrintOnBill !== false ? "ON" : "OFF"}) + ESC/POS Raster (scale 1.15, lum 180) + QR + CSV + Void Log พร้อมใช้งาน</div>`);
       document.getElementById("btnKitchenModal").onclick = showKitchenModal;
       document.getElementById("btnPendingModal").onclick = showPendingModal;
       document.getElementById("btnHistoryModal").onclick = () => { historyViewMode = "sales"; showHistoryModal(getTodayKey(), getTodayKey().slice(0, 7)); };

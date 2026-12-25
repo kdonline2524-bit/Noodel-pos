@@ -121,13 +121,13 @@
       margin: 0 auto;
       align-items: start;
     }
-    .layout.order-only { grid-template-columns: 1fr; max-width: 880px; }
+    .layout.order-only { grid-template-columns: 1fr; max-width: 960px; }
     @media (max-width: 960px) {
       .layout { grid-template-columns: 1fr; }
     }
     .filter-bar {
       display: flex;
-      gap: 8px;
+      gap: 10px;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
@@ -138,6 +138,7 @@
       border-radius: 999px;
       padding: 6px 14px;
       background: var(--surface);
+      white-space: nowrap;
     }
     .cats button.active {
       background: var(--accent);
@@ -147,7 +148,7 @@
     }
     .search-input {
       min-width: 210px;
-      padding: 7px 12px;
+      padding: 8px 14px;
       border-radius: 999px;
       background: var(--surface);
     }
@@ -155,10 +156,6 @@
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
       gap: 12px;
-    }
-    .layout.order-only .grid {
-      grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
-      gap: 14px;
     }
     .card {
       background: var(--surface);
@@ -241,6 +238,141 @@
       max-height: calc(100vh - 96px);
       overflow-y: auto;
     }
+
+    /* ===== โหมดลูกค้า (Modern Mobile-First UI) ===== */
+    body.order-mode {
+      background: linear-gradient(180deg, #fff7ed 0%, #f6f4f0 180px);
+      padding-bottom: 92px;
+    }
+    body.order-mode header {
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid rgba(231, 223, 214, 0.8);
+      padding: 10px 14px;
+    }
+    body.order-mode .brand-logo {
+      width: 40px;
+      height: 40px;
+      border-radius: 14px;
+      box-shadow: 0 4px 10px rgba(234, 88, 12, 0.14);
+    }
+    body.order-mode .layout.order-only {
+      padding: 12px 12px 24px;
+    }
+    body.order-mode .filter-bar {
+      position: sticky;
+      top: 62px;
+      z-index: 15;
+      background: rgba(246, 244, 240, 0.92);
+      backdrop-filter: blur(10px);
+      padding: 8px 0 10px;
+      margin-bottom: 10px;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 8px;
+    }
+    body.order-mode .cats {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      scrollbar-width: none;
+      padding-bottom: 2px;
+      -webkit-overflow-scrolling: touch;
+    }
+    body.order-mode .cats::-webkit-scrollbar { display: none; }
+    body.order-mode .cats button {
+      font-size: 13px;
+      padding: 7px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+      flex: 0 0 auto;
+    }
+    body.order-mode .cats button.active {
+      box-shadow: 0 4px 12px rgba(234, 88, 12, 0.25);
+    }
+    body.order-mode .search-input {
+      width: 100%;
+      min-width: 0;
+      padding: 9px 14px;
+      font-size: 14px;
+      border: 1px solid var(--border);
+      box-shadow: 0 2px 6px rgba(0,0,0,0.03);
+    }
+    body.order-mode .grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    @media (min-width: 720px) {
+      body.order-mode .grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 14px;
+      }
+    }
+    body.order-mode .card {
+      border-radius: 18px;
+      padding: 9px;
+      gap: 6px;
+      border: 1px solid rgba(231, 223, 214, 0.9);
+      box-shadow: 0 4px 14px rgba(31, 35, 40, 0.05);
+    }
+    body.order-mode .menu-thumb-wrap {
+      aspect-ratio: 1 / 1;
+      border-radius: 14px;
+      margin-bottom: 4px;
+      padding: 0;
+    }
+    body.order-mode .menu-thumb-wrap .menu-thumb {
+      object-fit: cover;
+      border-radius: 14px;
+    }
+    body.order-mode .menu-title {
+      font-size: 13.5px;
+      min-height: 2.6em;
+    }
+    body.order-mode .price {
+      font-size: 15px;
+    }
+    body.order-mode .card .small {
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+    body.order-mode #cartPanel {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      top: auto;
+      z-index: 30;
+      max-height: 82vh;
+      border-radius: 22px 22px 0 0;
+      padding: 12px 14px 16px;
+      box-shadow: 0 -8px 28px rgba(15, 23, 42, 0.14);
+      border-top: 1px solid var(--border);
+    }
+    body.order-mode #cartPanel.collapsed {
+      overflow: hidden;
+      padding: 10px 14px;
+    }
+    body.order-mode #cartPanel.collapsed .cart-collapsible {
+      display: none;
+    }
+    .customer-bar-trigger {
+      display: none;
+    }
+    body.order-mode .customer-bar-trigger {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+    }
+    body.order-mode #cartPanel:not(.collapsed) .customer-bar-trigger {
+      margin-bottom: 10px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+
     .order-types {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
@@ -282,7 +414,7 @@
     .modal-backdrop.open { display: flex; }
     .modal {
       background: var(--surface);
-      border-radius: 14px;
+      border-radius: 18px;
       max-width: 900px;
       width: 100%;
       max-height: 90vh;
@@ -433,50 +565,63 @@
       <div class="grid" id="menuGrid"></div>
     </section>
 
-    <aside class="panel" id="cartPanel">
-      <div class="row" style="justify-content:space-between; margin-bottom:10px;">
-        <div class="row">
-          <strong>ตะกร้าออเดอร์</strong>
-          <span class="chip" id="cartCountPill">0</span>
+    <aside class="panel collapsed" id="cartPanel">
+      <div class="customer-bar-trigger" id="customerBarTrigger">
+        <div>
+          <strong style="font-size:15px;">ตะกร้าโต๊ะ <span id="custBarTable">1</span></strong>
+          <div class="muted" id="custBarSummary">0 รายการ · 0 ฿</div>
         </div>
         <div class="row">
-          <select id="tableSelect"></select>
-          <button type="button" class="small" id="btnClearCart">ล้าง</button>
-          <button type="button" class="small ok" id="btnPrintCartSlip">พิมพ์ BT</button>
+          <button type="button" class="small" id="btnToggleCartSheet">ดูรายการ</button>
+          <button type="button" class="primary" id="btnQuickSubmitCustomer">ส่งออเดอร์</button>
         </div>
       </div>
 
-      <div class="order-types" id="orderTypeTabs">
-        <button type="button" class="active" data-otype="dinein">ทานที่ร้าน</button>
-        <button type="button" data-otype="takeaway">กลับบ้าน</button>
-        <button type="button" data-otype="delivery">เดลิเวอรี่</button>
-      </div>
-
-      <div style="margin-bottom:10px;">
-        <input id="orderNote" placeholder="หมายเหตุโต๊ะ/บิล เช่น ไม่เอาถุง, เสิร์ฟพร้อมกัน" style="width:100%; padding:8px;" />
-      </div>
-
-      <div id="cartItems" class="muted" style="min-height:90px;">ยังไม่มีรายการในโต๊ะ 1</div>
-
-      <div class="summary-box">
-        <div class="slip-row"><span class="muted">ยอดรวมรายการ</span><strong id="subtotalText">0 ฿</strong></div>
-        <div class="slip-row" id="discountRow" style="align-items:center;">
-          <span class="muted">ส่วนลด (บาท)</span>
-          <input id="discountInput" type="number" min="0" value="0" style="width:90px; padding:4px 8px; text-align:right;" />
+      <div class="cart-collapsible">
+        <div class="row" style="justify-content:space-between; margin-bottom:10px;">
+          <div class="row">
+            <strong>ตะกร้าออเดอร์</strong>
+            <span class="chip" id="cartCountPill">0</span>
+          </div>
+          <div class="row">
+            <select id="tableSelect"></select>
+            <button type="button" class="small" id="btnClearCart">ล้าง</button>
+            <button type="button" class="small ok" id="btnPrintCartSlip">พิมพ์ BT</button>
+          </div>
         </div>
-        <div class="slip-row" style="font-size:16px;"><strong>ยอดสุทธิ</strong><strong class="price" id="cartTotal">0 ฿</strong></div>
-      </div>
 
-      <div id="paymentRow" style="margin-top:10px;">
-        <select id="paymentMethod" style="width:100%; padding:8px;">
-          <option value="promptpay">ชำระเงิน / สร้าง QR (PromptPay / ธนาคาร)</option>
-          <option value="cash">ชำระเงินสด</option>
-        </select>
-      </div>
+        <div class="order-types" id="orderTypeTabs">
+          <button type="button" class="active" data-otype="dinein">ทานที่ร้าน</button>
+          <button type="button" data-otype="takeaway">กลับบ้าน</button>
+          <button type="button" data-otype="delivery">เดลิเวอรี่</button>
+        </div>
 
-      <div class="row" style="margin-top:10px;">
-        <button type="button" class="ok" id="btnAddToOpenBill" style="flex:1; padding:10px;">เพิ่มเข้าบิลโต๊ะ</button>
-        <button type="button" class="primary" id="btnSubmitOrder" style="flex:1.2; padding:10px;">ชำระเงิน / สร้าง QR</button>
+        <div style="margin-bottom:10px;">
+          <input id="orderNote" placeholder="หมายเหตุโต๊ะ/บิล เช่น ไม่เอาถุง, เสิร์ฟพร้อมกัน" style="width:100%; padding:8px;" />
+        </div>
+
+        <div id="cartItems" class="muted" style="min-height:90px;">ยังไม่มีรายการในโต๊ะ 1</div>
+
+        <div class="summary-box">
+          <div class="slip-row"><span class="muted">ยอดรวมรายการ</span><strong id="subtotalText">0 ฿</strong></div>
+          <div class="slip-row" id="discountRow" style="align-items:center;">
+            <span class="muted">ส่วนลด (บาท)</span>
+            <input id="discountInput" type="number" min="0" value="0" style="width:90px; padding:4px 8px; text-align:right;" />
+          </div>
+          <div class="slip-row" style="font-size:16px;"><strong>ยอดสุทธิ</strong><strong class="price" id="cartTotal">0 ฿</strong></div>
+        </div>
+
+        <div id="paymentRow" style="margin-top:10px;">
+          <select id="paymentMethod" style="width:100%; padding:8px;">
+            <option value="promptpay">ชำระเงิน / สร้าง QR (PromptPay / ธนาคาร)</option>
+            <option value="cash">ชำระเงินสด</option>
+          </select>
+        </div>
+
+        <div class="row" style="margin-top:10px;">
+          <button type="button" class="ok" id="btnAddToOpenBill" style="flex:1; padding:10px;">เพิ่มเข้าบิลโต๊ะ</button>
+          <button type="button" class="primary" id="btnSubmitOrder" style="flex:1.2; padding:10px;">ชำระเงิน / สร้าง QR</button>
+        </div>
       </div>
 
       <div id="openBillsWrap" style="margin-top:16px;">
@@ -1367,9 +1512,10 @@
       function closeModal() { document.getElementById("modalBackdrop").classList.remove("open"); startPolling(); }
 
       function renderHeader() {
+        document.body.classList.toggle("order-mode", isOrderMode);
         document.getElementById("shopTitle").textContent = state.shopName;
         document.getElementById("headerLogoBox").innerHTML = state.shopLogo ? `<img src="${escapeHtml(state.shopLogo)}" alt="โลโก้" />` : "🍜";
-        document.getElementById("modeBadge").textContent = isOrderMode ? `โหมดลูกค้า · โต๊ะ ${urlTable}` : "หน้าร้าน POS";
+        document.getElementById("modeBadge").textContent = isOrderMode ? `โต๊ะ ${urlTable}` : "หน้าร้าน POS";
         document.getElementById("posToolbar").classList.toggle("hidden", isOrderMode);
         document.getElementById("mainLayout").classList.toggle("order-only", isOrderMode);
         document.getElementById("pendingQueueWrap").classList.toggle("hidden", isOrderMode);
@@ -1378,7 +1524,10 @@
         document.getElementById("discountRow").classList.toggle("hidden", isOrderMode);
         document.getElementById("paymentRow").classList.toggle("hidden", isOrderMode);
         document.getElementById("btnPrintCartSlip").classList.toggle("hidden", isOrderMode);
+        document.getElementById("btnQuickSync").classList.toggle("hidden", isOrderMode);
+        document.getElementById("syncBadge").classList.toggle("hidden", isOrderMode);
         document.getElementById("btnSubmitOrder").textContent = isOrderMode ? "ส่งออเดอร์เข้าครัว" : "ชำระเงิน / สร้าง QR";
+        document.getElementById("custBarTable").textContent = String(urlTable);
         updateSyncBadge(); updateKdsBadge(); updateBtBadge();
       }
 
@@ -1452,7 +1601,8 @@
         const list = state.menu.filter((m) => (activeCategory === "ทั้งหมด" || m.category === activeCategory) && (!q || m.name.toLowerCase().includes(q) || m.category.toLowerCase().includes(q)));
         grid.innerHTML = list.map((item) => {
           const hasOpts = getEffectiveOptionGroups(item).length > 0, fitClass = item.image ? getThumbFitClass(item) : "";
-          return `<div class="card" data-card="${item.id}"><div><div class="menu-thumb-wrap ${fitClass}">${item.image ? `<img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.name)}" class="menu-thumb" loading="lazy" onerror="this.parentElement.className='menu-thumb-wrap'; this.parentElement.textContent='${escapeHtml(item.icon || "🍜")}'" />` : escapeHtml(item.icon || "🍜")}</div><div class="menu-title"><strong>${escapeHtml(item.name)}</strong></div></div><div class="row" style="justify-content:space-between;"><span class="price">${item.price} ฿</span><button type="button" class="small ${hasOpts ? "soft-accent" : ""}" data-add="${item.id}">${hasOpts ? "เลือกเส้น" : "+ เพิ่ม"}</button></div></div>`;
+          const btnLabel = hasOpts ? (item.category === "ก๋วยเตี๋ยว" ? "เลือกเส้น" : "ตัวเลือก") : "+ เพิ่ม";
+          return `<div class="card" data-card="${item.id}"><div><div class="menu-thumb-wrap ${fitClass}">${item.image ? `<img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.name)}" class="menu-thumb" loading="lazy" onerror="this.parentElement.className='menu-thumb-wrap'; this.parentElement.textContent='${escapeHtml(item.icon || "🍜")}'" />` : escapeHtml(item.icon || "🍜")}</div><div class="menu-title"><strong>${escapeHtml(item.name)}</strong></div></div><div class="row" style="justify-content:space-between;"><span class="price">${item.price} ฿</span><button type="button" class="small ${hasOpts ? "soft-accent" : "primary"}" data-add="${item.id}">${btnLabel}</button></div></div>`;
         }).join("");
         const openForId = (rawId) => { const found = state.menu.find((m) => m.id === Number(rawId)); if (found) openOptionPicker(found); };
         grid.querySelectorAll("[data-add]").forEach((btn) => { btn.onclick = (e) => { e.stopPropagation(); openForId(btn.getAttribute("data-add")); }; });
@@ -1463,10 +1613,18 @@
 
       function renderCart() {
         const box = document.getElementById("cartItems");
-        document.getElementById("cartCountPill").textContent = String(cart.reduce((s, c) => s + c.qty, 0));
-        if (!cart.length) { box.innerHTML = `<div class="muted" style="text-align:center; padding:24px 0;">ยังไม่มีรายการในโต๊ะ ${currentTable}</div>`; const { subtotal, discount, total } = getCartTotals(); document.getElementById("subtotalText").textContent = `${subtotal} ฿`; document.getElementById("cartTotal").textContent = `${Math.max(0, total - discount)} ฿`; return; }
+        const count = cart.reduce((s, c) => s + c.qty, 0);
+        document.getElementById("cartCountPill").textContent = String(count);
+        const { subtotal, discount, total } = getCartTotals();
+        const netTotal = Math.max(0, total - discount);
+        const custSummary = document.getElementById("custBarSummary");
+        if (custSummary) custSummary.textContent = `${count} รายการ · ${netTotal} ฿`;
+        const quickBtn = document.getElementById("btnQuickSubmitCustomer");
+        if (quickBtn) quickBtn.disabled = count === 0;
+
+        if (!cart.length) { box.innerHTML = `<div class="muted" style="text-align:center; padding:24px 0;">ยังไม่มีรายการในโต๊ะ ${currentTable}</div>`; document.getElementById("subtotalText").textContent = `${subtotal} ฿`; document.getElementById("cartTotal").textContent = `${netTotal} ฿`; return; }
         box.innerHTML = cart.map((c, idx) => { const optsText = (c.selectedOptions || []).map((o) => `${o.label}${o.priceDelta ? ` (+${o.priceDelta})` : ""}`).join(", "); return `<div class="cart-item"><div><div><strong>${escapeHtml(c.name)}</strong> × ${c.qty}</div>${optsText ? `<div class="muted">${escapeHtml(optsText)}</div>` : ""}${c.itemNote ? `<div class="muted">* ${escapeHtml(c.itemNote)}</div>` : ""}</div><div class="row"><span>${c.price * c.qty} ฿</span><button type="button" class="small" data-edit-cart="${idx}">แก้</button><button type="button" class="small" data-rm="${idx}">-</button></div></div>`; }).join("");
-        const { subtotal, total } = getCartTotals(); document.getElementById("subtotalText").textContent = `${subtotal} ฿`; document.getElementById("cartTotal").textContent = `${total} ฿`;
+        document.getElementById("subtotalText").textContent = `${subtotal} ฿`; document.getElementById("cartTotal").textContent = `${total} ฿`;
         box.querySelectorAll("[data-rm]").forEach((btn) => { btn.onclick = () => { const idx = Number(btn.dataset.rm); cart[idx].qty -= 1; if (cart[idx].qty <= 0) cart.splice(idx, 1); renderCart(); }; });
         box.querySelectorAll("[data-edit-cart]").forEach((btn) => { btn.onclick = () => { const idx = Number(btn.dataset.editCart), item = cart[idx], menuObj = state.menu.find((m) => m.id === item.id) || { id: item.id, name: item.name, price: item.basePrice || item.price, image: item.image || "", optionGroups: [] }; openOptionPicker(menuObj, item, (res) => { cart[idx] = { ...item, qty: res.qty, price: res.unitPrice, selectedOptions: res.selectedOptions, itemNote: res.itemNote, key: `${item.id}|${JSON.stringify(res.selectedOptions)}|${res.itemNote}` }; renderCart(); }); }; });
       }
@@ -1694,6 +1852,15 @@
         document.getElementById("btnBtPrintCart").onclick = () => printSlipViaBluetooth({ title: "ใบสรุปรายการ", tableNo: currentTable, timeText, items: cart, note: document.getElementById("orderNote").value.trim(), subtotal, discount, total });
       }
 
+      document.getElementById("btnToggleCartSheet").onclick = () => {
+        const panel = document.getElementById("cartPanel");
+        const isCollapsed = panel.classList.toggle("collapsed");
+        document.getElementById("btnToggleCartSheet").textContent = isCollapsed ? "ดูรายการ" : "พับลง";
+      };
+      document.getElementById("btnQuickSubmitCustomer").onclick = () => {
+        document.getElementById("btnSubmitOrder").click();
+      };
+
       document.getElementById("btnBtConnect").onclick = () => connectBluetoothPrinter(false);
       document.getElementById("btnQuickSync").onclick = async () => { if (isOrderMode) { await pullMenuCatalogFromCloud(); renderHeader(); renderCategories(); renderMenu(); } else { await pushMenuCatalogToCloud(); await pollCloudOrders(); updateSyncBadge(); } };
       document.getElementById("btnCloseModal").onclick = closeModal;
@@ -1707,7 +1874,7 @@
       document.getElementById("btnQrModal").onclick = showQrModal;
       document.getElementById("btnMenuModal").onclick = () => showMenuModal(null);
       document.getElementById("btnSettingsModal").onclick = showSettingsModal;
-      document.getElementById("btnSelfTest").onclick = () => openModal("Self-Test", `<div class="check-item">✓ PWA + Logo Upload + Speech Queue + Auto-print BT (${state.autoPrintOnBill !== false ? "ON" : "OFF"}) + ESC/POS Raster (scale 1.15, lum 180) + QR + CSV + Void Log พร้อมใช้งาน</div>`);
+      document.getElementById("btnSelfTest").onclick = () => openModal("Self-Test", `<div class="check-item">✓ PWA + Customer Modern UI + Sticky Cart Bar + Logo Upload + Speech Queue + Auto-print BT (${state.autoPrintOnBill !== false ? "ON" : "OFF"}) + ESC/POS Raster (scale 1.15, lum 180) + QR + CSV + Void Log พร้อมใช้งาน</div>`);
       document.getElementById("btnKitchenModal").onclick = showKitchenModal;
       document.getElementById("btnPendingModal").onclick = showPendingModal;
       document.getElementById("btnHistoryModal").onclick = () => { historyViewMode = "sales"; showHistoryModal(getTodayKey(), getTodayKey().slice(0, 7)); };
@@ -1730,7 +1897,10 @@
         const { subtotal, discount, total } = getCartTotals(), record = { id: String(Date.now()), table: currentTable, orderType, subtotal, discount, items: cart.map((i) => ({ ...i })), total, note: document.getElementById("orderNote").value.trim(), paymentMethod: document.getElementById("paymentMethod").value || "promptpay", createdAt: new Date().toLocaleTimeString("th-TH") };
         if (isOrderMode) {
           let synced = false; if (state.firebaseUrl) { try { synced = await pushOrderToCloud(record); } catch {} }
-          state.pendingOrders.unshift(record); saveState(true); cart = []; document.getElementById("orderNote").value = ""; renderCart();
+          state.pendingOrders.unshift(record); saveState(true); cart = []; document.getElementById("orderNote").value = "";
+          document.getElementById("cartPanel").classList.add("collapsed");
+          document.getElementById("btnToggleCartSheet").textContent = "ดูรายการ";
+          renderCart();
           openModal(synced ? "ส่งออเดอร์เข้าครัวแล้ว" : "บันทึกออเดอร์ไว้ในเครื่องนี้", `
             <div>ส่งรายการของ <strong>โต๊ะ ${currentTable}</strong> ยอด <strong>${total} ฿</strong> เรียบร้อยแล้ว</div>
             <div class="row" style="margin-top:12px;">

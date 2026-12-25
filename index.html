@@ -982,7 +982,7 @@
         const xL = bytesPerRow & 0xff, xH = (bytesPerRow >> 8) & 0xff;
         const yL = h & 0xff, yH = (h >> 8) & 0xff;
         const header = [0x1b, 0x40, 0x1d, 0x76, 0x30, 0x00, xL, xH, yL, yH];
-        const footer = [0x0a, 0x0a, 0x0a, 0x1d, 0x56, 0x41, 0x00];
+        const footer = [0x0a, 0x0a, 0x0a, 0x0a, 0x1d, 0x56, 0x41, 0x00];
         const out = new Uint8Array(header.length + raster.length + footer.length);
         out.set(header, 0);
         out.set(raster, header.length);
@@ -992,33 +992,40 @@
 
       async function printSlipViaBluetooth({ title, tableNo, timeText, items, note, subtotal, discount, total, paymentLabel }, opts = {}) {
         const silent = Boolean(opts.silent);
-        const width = state.slipSize === "80" ? 576 : 384;
-        const padX = state.slipSize === "80" ? 14 : 10;
-        const scale = 1.15;
+        const is80 = state.slipSize === "80";
+        const width = is80 ? 576 : 384;
+        const padX = is80 ? 22 : 18;
+        const scale = 1.12;
         const sz = (n) => Math.round(n * scale);
 
+        const safeItems = Array.isArray(items) ? items : [];
+        const calcSubtotal = safeItems.reduce((sum, c) => sum + Number(c.price || 0) * Number(c.qty || 1), 0);
+        const subNum = typeof subtotal === "number" && Number.isFinite(subtotal) ? subtotal : calcSubtotal;
+        const discNum = typeof discount === "number" && Number.isFinite(discount) ? Math.max(0, discount) : 0;
+        const totalNum = typeof total === "number" && Number.isFinite(total) ? Math.max(0, total) : Math.max(0, subNum - discNum);
+
         const lines = [];
-        lines.push({ text: state.shopName, size: sz(24), bold: true, align: "center" });
-        lines.push({ text: `${title} · โต๊ะ ${tableNo}`, size: sz(19), bold: true, align: "center" });
-        lines.push({ text: timeText || new Date().toLocaleTimeString("th-TH"), size: sz(18), bold: false, align: "center" });
-        if (paymentLabel) lines.push({ text: `ชำระโดย: ${paymentLabel}`, size: sz(18), bold: false, align: "center" });
+        lines.push({ text: state.shopName, size: sz(22), bold: true, align: "center" });
+        lines.push({ text: `${title} · โต๊ะ ${tableNo}`, size: sz(18), bold: true, align: "center" });
+        lines.push({ text: timeText || new Date().toLocaleTimeString("th-TH"), size: sz(17), bold: false, align: "center" });
+        if (paymentLabel) lines.push({ text: `ชำระโดย: ${paymentLabel}`, size: sz(17), bold: false, align: "center" });
         lines.push({ hr: true });
-        for (const c of (items || [])) {
+        for (const c of safeItems) {
           const qty = Number(c.qty || 1);
           const lineTotal = Number(c.price || 0) * qty;
-          lines.push({ left: `${c.name} ×${qty}`, right: `${lineTotal} ฿`, size: sz(23), bold: true });
+          lines.push({ left: `${c.name} ×${qty}`, right: `${lineTotal} ฿`, size: sz(20), bold: true });
           const optsList = (c.selectedOptions || []).map((o) => o.label).join(", ");
-          if (optsList) lines.push({ text: `  ${optsList}`, size: sz(19), bold: false });
-          if (c.itemNote) lines.push({ text: `  * ${c.itemNote}`, size: sz(19), bold: false });
+          if (optsList) lines.push({ text: `  ${optsList}`, size: sz(17), bold: false });
+          if (c.itemNote) lines.push({ text: `  * ${c.itemNote}`, size: sz(17), bold: false });
         }
         if (note) {
           lines.push({ hr: true });
-          lines.push({ text: `หมายเหตุ: ${note}`, size: sz(19), bold: true });
+          lines.push({ text: `หมายเหตุ: ${note}`, size: sz(17), bold: true });
         }
         lines.push({ hr: true });
-        if (typeof subtotal === "number") lines.push({ left: "ยอดรวม", right: `${subtotal} ฿`, size: sz(20), bold: false });
-        if (typeof discount === "number" && discount > 0) lines.push({ left: "ส่วนลด", right: `-${discount} ฿`, size: sz(20), bold: false });
-        lines.push({ left: "ยอดสุทธิ", right: `${total} ฿`, size: sz(28), bold: true });
+        lines.push({ left: "ยอดรวม", right: `${subNum} ฿`, size: sz(19), bold: false });
+        if (discNum > 0) lines.push({ left: "ส่วนลด", right: `-${discNum} ฿`, size: sz(19), bold: false });
+        lines.push({ left: "ยอดสุทธิ", right: `${totalNum} ฿`, size: sz(24), bold: true });
 
         const measureCanvas = document.createElement("canvas");
         const mCtx = measureCanvas.getContext("2d");
@@ -1036,7 +1043,7 @@
           return out;
         };
 
-        let y = 18;
+        let y = 20;
         const prepared = [];
         for (const ln of lines) {
           if (ln.hr) { prepared.push({ hr: true, y }); y += 26; continue; }
@@ -1045,9 +1052,9 @@
             mCtx.font = fontStr;
             const rightText = String(ln.right || "");
             const rightW = mCtx.measureText(rightText).width;
-            const leftParts = wrapLines(ln.left, fontStr, Math.max(80, width - padX * 2 - rightW - 14));
+            const leftParts = wrapLines(ln.left, fontStr, Math.max(72, width - padX * 2 - rightW - 18));
             prepared.push({ type: "lr", leftParts, rightText, fontStr, size: ln.size, y });
-            y += leftParts.length * (ln.size + 11) + 8;
+            y += leftParts.length * (ln.size + 11) + 10;
             continue;
           }
           const parts = wrapLines(ln.text, fontStr, width - padX * 2);
@@ -1057,7 +1064,7 @@
 
         const canvas = document.createElement("canvas");
         canvas.width = width;
-        canvas.height = y + 26;
+        canvas.height = y + 64;
         const ctx = canvas.getContext("2d");
         ctx.fillStyle = "#fff";
         ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -1095,13 +1102,19 @@
 
       async function autoPrintKitchenBill(title, record, isAddon = false) {
         if (state.autoPrintOnBill === false) return false;
+        const items = record.items || [];
+        const subtotal = items.reduce((s, i) => s + Number(i.price || 0) * Number(i.qty || 1), 0);
+        const discount = Number(record.discount || 0);
+        const total = Math.max(0, Number(record.total ?? (subtotal - discount)));
         return printSlipViaBluetooth({
           title: isAddon ? `${title} (สั่งเพิ่ม)` : title,
           tableNo: record.table,
           timeText: record.createdAt || new Date().toLocaleTimeString("th-TH"),
-          items: record.items || [],
+          items,
           note: record.note || "",
-          total: Number(record.total || 0)
+          subtotal,
+          discount,
+          total
         }, { silent: true });
       }
 
@@ -1211,11 +1224,16 @@
         const hint = useBankImage
           ? "สแกน QR บัญชีธนาคารที่ตั้งค่าไว้ และตรวจสอบยอดโอน"
           : "สแกน QR ด้วยแอปธนาคารเพื่อชำระเงิน";
+        const safeItems = Array.isArray(items) ? items : [];
+        const calcSub = safeItems.reduce((s, i) => s + Number(i.price || 0) * Number(i.qty || 1), 0);
+        const subVal = typeof subtotal === "number" && Number.isFinite(subtotal) ? subtotal : calcSub;
+        const discVal = typeof discount === "number" && Number.isFinite(discount) ? Math.max(0, discount) : 0;
+        const totalVal = Math.max(0, Number(amount ?? (subVal - discVal)));
 
         openModal(`${title} · โต๊ะ ${tableNo}`, `
           <div class="slip-center">
             ${subtitle}
-            <div class="price" style="font-size:24px; margin:8px 0;">ยอดชำระ ${Number(amount || 0)} ฿</div>
+            <div class="price" style="font-size:24px; margin:8px 0;">ยอดชำระ ${totalVal} ฿</div>
             <img src="${escapeHtml(qrUrl)}" alt="QR ชำระเงิน" width="230" height="230" style="border-radius:14px; border:1px solid var(--border); background:#fff; padding:6px; object-fit:contain;" />
             <div class="muted" style="margin-top:8px;">${hint}</div>
             <div class="row" style="justify-content:center; margin-top:14px;">
@@ -1228,16 +1246,16 @@
           title: "ใบเสร็จรับเงิน",
           tableNo,
           timeText: new Date().toLocaleTimeString("th-TH"),
-          items,
+          items: safeItems,
           note,
-          subtotal,
-          discount,
-          total: Number(amount || 0),
+          subtotal: subVal,
+          discount: discVal,
+          total: totalVal,
           paymentLabel
         }));
         document.getElementById("btnQrDone").onclick = () => {
           window.speechSynthesis?.cancel?.();
-          if (onDone) { onDone(); speakPaymentConfirmed(amount, tableNo); }
+          if (onDone) { onDone(); speakPaymentConfirmed(totalVal, tableNo); }
           closeModal();
         };
       }
@@ -1462,7 +1480,7 @@
             <button type="button" class="ok" id="btnBtPrintPending">พิมพ์บลูทูธ</button>
           </div>
         `);
-        document.getElementById("btnBtPrintPending").onclick = () => printSlipViaBluetooth({ title: "บิลเตรียมทำ QR", tableNo: order.table, timeText, items, note: order.note, total });
+        document.getElementById("btnBtPrintPending").onclick = () => printSlipViaBluetooth({ title: "บิลเตรียมทำ QR", tableNo: order.table, timeText, items, note: order.note, subtotal, discount, total });
       }
 
       function buildPendingQueueHtml() {
@@ -1776,7 +1794,7 @@
         const count = cart.reduce((s, c) => s + c.qty, 0);
         document.getElementById("cartCountPill").textContent = String(count);
         const { subtotal, discount, total } = getCartTotals();
-        const netTotal = Math.max(0, total - discount);
+        const netTotal = Math.max(0, total);
         const custSummary = document.getElementById("custBarSummary");
         if (custSummary) custSummary.textContent = `${count} รายการ · ${netTotal} ฿`;
         const quickBtn = document.getElementById("btnQuickSubmitCustomer");
@@ -2034,7 +2052,7 @@
       document.getElementById("btnQrModal").onclick = showQrModal;
       document.getElementById("btnMenuModal").onclick = () => showMenuModal(null);
       document.getElementById("btnSettingsModal").onclick = showSettingsModal;
-      document.getElementById("btnSelfTest").onclick = () => openModal("Self-Test", `<div class="check-item">✓ PWA + Buffet List Customer UI + Inline +/- Stepper + Clip Overflow Lock + Sticky Cart Bar + Logo Upload + Speech Queue + Auto-print BT (${state.autoPrintOnBill !== false ? "ON" : "OFF"}) + BT Queue/Retry + ESC/POS Raster (scale 1.15, lum 180) + QR + CSV + Void Log พร้อมใช้งาน</div>`);
+      document.getElementById("btnSelfTest").onclick = () => openModal("Self-Test", `<div class="check-item">✓ PWA + Buffet List Customer UI + Inline +/- Stepper + Clip Overflow Lock + Sticky Cart Bar + Logo Upload + Speech Queue + Auto-print BT (${state.autoPrintOnBill !== false ? "ON" : "OFF"}) + BT Queue/Retry + Slip Margin/Total Fix + ESC/POS Raster (scale 1.12, lum 180) + QR + CSV + Void Log พร้อมใช้งาน</div>`);
       document.getElementById("btnKitchenModal").onclick = showKitchenModal;
       document.getElementById("btnPendingModal").onclick = showPendingModal;
       document.getElementById("btnHistoryModal").onclick = () => { historyViewMode = "sales"; showHistoryModal(getTodayKey(), getTodayKey().slice(0, 7)); };
@@ -2046,7 +2064,7 @@
 
       document.getElementById("btnAddToOpenBill").onclick = async () => {
         if (!cart.length) return;
-        const { discount, total } = getCartTotals(), record = { id: String(Date.now()), table: currentTable, orderType, discount, items: cart.map((i) => ({ ...i })), total, note: document.getElementById("orderNote").value.trim(), createdAt: new Date().toLocaleTimeString("th-TH") };
+        const { subtotal, discount, total } = getCartTotals(), record = { id: String(Date.now()), table: currentTable, orderType, subtotal, discount, items: cart.map((i) => ({ ...i })), total, note: document.getElementById("orderNote").value.trim(), createdAt: new Date().toLocaleTimeString("th-TH") };
         const { bill, isAddon } = mergeIntoOpenBill(record); enqueueKitchenOrder({ ...record, id: bill.id }, isAddon); await pushOpenBillToCloud(bill);
         saveState(true); cart = []; document.getElementById("orderNote").value = ""; renderCart(); renderMenu(); renderOpenBills();
         await autoPrintKitchenBill("บิลเตรียมทำ", record, isAddon);

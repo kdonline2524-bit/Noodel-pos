@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ระบบ POS ร้านก๋วยเตี๋ยว (Noodle POS - All-in-One)</title>
   <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" href="./logo.png" />
+  <link rel="apple-touch-icon" href="./logo.png" />
   <meta name="theme-color" content="#ea580c" />
   <style>
     :root {
@@ -1586,6 +1588,7 @@
 
       function showSettingsModal() {
         pausePolling();
+        let draftShopLogo = state.shopLogo || "";
         let draftQrMode = state.qrMode === "image" ? "image" : "promptpay";
         let draftQrImage = state.qrImage || "";
         let draftSlipSize = ["58", "80"].includes(state.slipSize) ? state.slipSize : "58";
@@ -1594,6 +1597,11 @@
         const renderCfg = () => {
           openModal("ตั้งค่า & ซิงค์ข้ามเครื่อง", `
             <div class="row" style="margin-bottom:10px;"><label style="width:140px;">ชื่อร้าน</label><input id="cfgShop" value="${escapeHtml(state.shopName)}" style="flex:1; padding:8px;" /></div>
+            <div class="row" style="margin-bottom:10px;">
+              <label style="width:140px;">โลโก้ร้าน</label>
+              <input id="cfgLogoFile" type="file" accept="image/*" style="max-width:210px;" />
+              ${draftShopLogo ? `<img src="${escapeHtml(draftShopLogo)}" alt="โลโก้" width="40" height="40" style="border-radius:10px; object-fit:cover; border:1px solid var(--border); background:#fff;" /><button type="button" class="small danger" id="btnClearLogoImg">ลบ</button>` : `<span class="muted">ยังไม่มีโลโก้</span>`}
+            </div>
             <div class="row" style="margin-bottom:10px;"><label style="width:140px;">PromptPay</label><input id="cfgPp" value="${escapeHtml(state.promptPayId)}" style="flex:1; padding:8px;" /></div>
             <div class="row" style="margin-bottom:10px;"><label style="width:140px;">ขนาดกระดาษ BT</label><select id="cfgSlipSize" style="flex:1; padding:8px;"><option value="58" ${draftSlipSize === "58" ? "selected" : ""}>58 mm</option><option value="80" ${draftSlipSize === "80" ? "selected" : ""}>80 mm</option></select></div>
             <div class="row" style="margin-bottom:10px;"><label style="width:140px;">พิมพ์ BT อัตโนมัติ</label><label class="row" style="flex:1;"><input id="cfgAutoPrint" type="checkbox" ${draftAutoPrint ? "checked" : ""} /> สั่งพิมพ์ทันทีเมื่อกดรับคิว QR หรือเพิ่มเข้าบิลโต๊ะ</label></div>
@@ -1613,6 +1621,16 @@
             <div class="row"><button type="button" class="primary" id="btnSaveCfg">บันทึก & ซิงค์เมนู+รูป</button></div>
           `);
 
+          document.getElementById("cfgLogoFile").onchange = async (e) => {
+            const f = e.target.files?.[0];
+            if (!f) return;
+            draftShopLogo = await compressImageFile(f, 240, 0.78);
+            renderCfg();
+          };
+          document.getElementById("btnClearLogoImg")?.addEventListener("click", () => {
+            draftShopLogo = "";
+            renderCfg();
+          });
           document.getElementById("cfgSlipSize").onchange = (e) => { draftSlipSize = e.target.value === "80" ? "80" : "58"; };
           document.getElementById("cfgAutoPrint").onchange = (e) => { draftAutoPrint = Boolean(e.target.checked); };
           document.getElementById("cfgQrMode").onchange = (e) => { draftQrMode = e.target.value === "image" ? "image" : "promptpay"; };
@@ -1632,6 +1650,7 @@
             const rawDb = document.getElementById("cfgDb").value.trim(), cleanDb = sanitizeDbUrl(rawDb);
             if (rawDb && !cleanDb) return alert("รูปแบบ Firebase DB URL ไม่ถูกต้อง");
             state.shopName = document.getElementById("cfgShop").value.trim() || "ก๋วยเตี๋ยวเรือรสเด็ด";
+            state.shopLogo = draftShopLogo;
             state.promptPayId = document.getElementById("cfgPp").value.trim();
             state.slipSize = draftSlipSize;
             state.autoPrintOnBill = draftAutoPrint;
@@ -1678,7 +1697,7 @@
       document.getElementById("btnQrModal").onclick = showQrModal;
       document.getElementById("btnMenuModal").onclick = () => showMenuModal(null);
       document.getElementById("btnSettingsModal").onclick = showSettingsModal;
-      document.getElementById("btnSelfTest").onclick = () => openModal("Self-Test", `<div class="check-item">✓ PWA + Speech Queue + Auto-print BT (${state.autoPrintOnBill !== false ? "ON" : "OFF"}) + ESC/POS Raster (lum 180) + QR + CSV + Void Log พร้อมใช้งาน</div>`);
+      document.getElementById("btnSelfTest").onclick = () => openModal("Self-Test", `<div class="check-item">✓ PWA + Logo Upload + Speech Queue + Auto-print BT (${state.autoPrintOnBill !== false ? "ON" : "OFF"}) + ESC/POS Raster (lum 180) + QR + CSV + Void Log พร้อมใช้งาน</div>`);
       document.getElementById("btnKitchenModal").onclick = showKitchenModal;
       document.getElementById("btnPendingModal").onclick = showPendingModal;
       document.getElementById("btnHistoryModal").onclick = () => { historyViewMode = "sales"; showHistoryModal(getTodayKey(), getTodayKey().slice(0, 7)); };

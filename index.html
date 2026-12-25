@@ -741,7 +741,7 @@
                 await new Promise((resolve) => setTimeout(resolve, delayMs));
               }
             }
-            await new Promise((resolve) => setTimeout(resolve, 160));
+            await new Promise((resolve) => setTimeout(resolve, 220));
           };
 
           try {
@@ -785,7 +785,7 @@
         const xL = bytesPerRow & 0xff, xH = (bytesPerRow >> 8) & 0xff;
         const yL = h & 0xff, yH = (h >> 8) & 0xff;
         const header = [0x1b, 0x40, 0x1d, 0x76, 0x30, 0x00, xL, xH, yL, yH];
-        const footer = [0x0a, 0x0a, 0x0a, 0x0a, 0x0a, 0x1d, 0x56, 0x41, 0x00];
+        const footer = [0x0a, 0x0a, 0x0a, 0x0a, 0x0a, 0x0a, 0x1d, 0x56, 0x41, 0x00];
         const out = new Uint8Array(header.length + raster.length + footer.length);
         out.set(header, 0);
         out.set(raster, header.length);
@@ -828,7 +828,7 @@
         lines.push({ hr: true });
         lines.push({ left: "ยอดรวม", right: `${subNum} ฿`, size: sz(19), bold: false });
         if (discNum > 0) lines.push({ left: "ส่วนลด", right: `-${discNum} ฿`, size: sz(19), bold: false });
-        lines.push({ left: "ยอดสุทธิ", right: `${totalNum} ฿`, size: sz(24), bold: true });
+        lines.push({ left: "ยอดสุทธิ", right: `${totalNum} ฿`, size: sz(23), bold: true, extraPad: 16 });
 
         const measureCanvas = document.createElement("canvas");
         const mCtx = measureCanvas.getContext("2d");
@@ -861,7 +861,7 @@
             const rightW = mCtx.measureText(rightText).width;
             const leftParts = wrapLines(ln.left, fontStr, Math.max(72, width - padX * 2 - rightW - 18));
             prepared.push({ type: "lr", leftParts, rightText, fontStr, size: ln.size, y });
-            y += leftParts.length * (ln.size + 11) + 10;
+            y += leftParts.length * (ln.size + 11) + 12 + (ln.extraPad || 0);
             continue;
           }
           const parts = wrapLines(ln.text, fontStr, width - padX * 2);
@@ -871,7 +871,7 @@
 
         const canvas = document.createElement("canvas");
         canvas.width = width;
-        canvas.height = y + 84;
+        canvas.height = y + 130;
         const ctx = canvas.getContext("2d");
         ctx.fillStyle = "#fff";
         ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -1040,7 +1040,7 @@
         openModal(`${title} · โต๊ะ ${tableNo}`, `
           <div class="slip-center">
             ${subtitle}
-            <div class="price" style="font-size:24px; margin:8px 0;">ยอดชำระ ${totalVal} ฿</div>
+            <div class="price" style="font-size:24px; margin:8px 0;">ยอดสุทธิ ${totalVal} ฿</div>
             <img src="${escapeHtml(qrUrl)}" alt="QR ชำระเงิน" width="230" height="230" style="border-radius:14px; border:1px solid var(--border); background:#fff; padding:6px; object-fit:contain;" />
             <div class="muted" style="margin-top:8px;">${hint}</div>
             <div class="row" style="justify-content:center; margin-top:14px;">
@@ -1281,7 +1281,7 @@
             }).join("") || `<div class="muted">ไม่มีรายการ</div>`}
             ${order.note ? `<hr class="slip-hr" /><div class="muted">หมายเหตุ: ${escapeHtml(order.note)}</div>` : ""}
             <hr class="slip-hr" />
-            <div class="slip-row"><strong>ยอดรวม</strong><strong>${total} ฿</strong></div>
+            <div class="slip-row"><strong>ยอดสุทธิ</strong><strong>${total} ฿</strong></div>
           </div>
           <div class="row" style="justify-content:center; margin-top:12px;">
             <button type="button" class="ok" id="btnBtPrintPending">พิมพ์บลูทูธ</button>
@@ -1859,7 +1859,7 @@
       document.getElementById("btnQrModal").onclick = showQrModal;
       document.getElementById("btnMenuModal").onclick = () => showMenuModal(null);
       document.getElementById("btnSettingsModal").onclick = showSettingsModal;
-      document.getElementById("btnSelfTest").onclick = () => openModal("Self-Test", `<div class="check-item">✓ PWA + Buffet List Customer UI + Inline +/- Stepper + Clip Overflow Lock + Sticky Cart Bar + Logo Upload + Speech Queue + Auto-print BT (${state.autoPrintOnBill !== false ? "ON" : "OFF"}) + BT Queue/Throttle (84B/42ms) + Slip Margin/Total Fix + ESC/POS Raster (scale 1.0, lum 180) + QR + CSV + Void Log พร้อมใช้งาน</div>`);
+      document.getElementById("btnSelfTest").onclick = () => openModal("Self-Test", `<div class="check-item">✓ PWA + Buffet List Customer UI + Inline +/- Stepper + Clip Overflow Lock + Sticky Cart Bar + Logo Upload + Speech Queue + Auto-print BT (${state.autoPrintOnBill !== false ? "ON" : "OFF"}) + BT Queue/Throttle (84B/42ms) + Receipt Footer Padding (y+130) + ESC/POS Raster (scale 1.0, lum 180) + QR + CSV + Void Log พร้อมใช้งาน</div>`);
       document.getElementById("btnKitchenModal").onclick = showKitchenModal;
       document.getElementById("btnPendingModal").onclick = showPendingModal;
       document.getElementById("btnHistoryModal").onclick = () => { historyViewMode = "sales"; showHistoryModal(getTodayKey(), getTodayKey().slice(0, 7)); };

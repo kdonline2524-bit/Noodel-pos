@@ -121,7 +121,7 @@
       margin: 0 auto;
       align-items: start;
     }
-    .layout.order-only { grid-template-columns: 1fr; max-width: 960px; }
+    .layout.order-only { grid-template-columns: 1fr; max-width: 820px; }
     @media (max-width: 960px) {
       .layout { grid-template-columns: 1fr; }
     }
@@ -174,6 +174,19 @@
       border-color: #fdba74;
       transform: translateY(-2px);
       box-shadow: 0 8px 18px rgba(234, 88, 12, 0.09);
+    }
+    .menu-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+      flex: 1;
+    }
+    .menu-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
     }
     .menu-title {
       display: -webkit-box;
@@ -239,34 +252,32 @@
       overflow-y: auto;
     }
 
-    /* ===== โหมดลูกค้า (Compact Modern Mobile-First UI) ===== */
+    /* ===== โหมดลูกค้า (Buffet-Style Compact List UI + Inline Stepper) ===== */
     body.order-mode {
-      background: linear-gradient(180deg, #fff7ed 0%, #f6f4f0 160px);
-      padding-bottom: 78px;
+      background: #f5f5f7;
+      padding-bottom: 84px;
     }
     body.order-mode header {
-      background: rgba(255, 255, 255, 0.94);
+      background: rgba(255, 255, 255, 0.96);
       backdrop-filter: blur(12px);
-      border-bottom: 1px solid rgba(231, 223, 214, 0.8);
       padding: 8px 12px;
     }
     body.order-mode .brand-logo {
-      width: 36px;
-      height: 36px;
-      border-radius: 12px;
-      box-shadow: 0 3px 8px rgba(234, 88, 12, 0.14);
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
     }
     body.order-mode .layout.order-only {
-      padding: 10px 10px 20px;
+      padding: 8px 10px 18px;
     }
     body.order-mode .filter-bar {
       position: sticky;
-      top: 56px;
+      top: 52px;
       z-index: 15;
-      background: rgba(246, 244, 240, 0.94);
+      background: rgba(245, 245, 247, 0.96);
       backdrop-filter: blur(10px);
       padding: 6px 0 8px;
-      margin-bottom: 8px;
+      margin-bottom: 6px;
       flex-direction: column;
       align-items: stretch;
       gap: 6px;
@@ -275,77 +286,95 @@
       flex-wrap: nowrap;
       overflow-x: auto;
       scrollbar-width: none;
-      padding-bottom: 2px;
       -webkit-overflow-scrolling: touch;
     }
     body.order-mode .cats::-webkit-scrollbar { display: none; }
     body.order-mode .cats button {
       font-size: 12.5px;
       padding: 5px 12px;
-      border-radius: 999px;
-      border: 1px solid var(--border);
-      box-shadow: 0 1px 3px rgba(0,0,0,0.03);
       flex: 0 0 auto;
-    }
-    body.order-mode .cats button.active {
-      box-shadow: 0 4px 10px rgba(234, 88, 12, 0.22);
     }
     body.order-mode .search-input {
       width: 100%;
       min-width: 0;
       padding: 7px 12px;
       font-size: 13.5px;
-      border: 1px solid var(--border);
-      box-shadow: 0 2px 6px rgba(0,0,0,0.03);
     }
     body.order-mode .grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 8px;
-    }
-    @media (min-width: 720px) {
-      body.order-mode .grid {
-        grid-template-columns: repeat(4, minmax(0, 1fr));
-        gap: 12px;
-      }
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
     }
     body.order-mode .card {
-      border-radius: 14px;
-      padding: 8px;
-      gap: 5px;
-      border: 1px solid rgba(231, 223, 214, 0.9);
-      box-shadow: 0 2px 8px rgba(31, 35, 40, 0.04);
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 12px;
+      border: 0;
+      border-bottom: 1px solid #f0ece6;
+      border-radius: 0;
+      box-shadow: none;
+      transform: none;
     }
+    body.order-mode .card:last-child { border-bottom: 0; }
+    body.order-mode .card:hover { background: #fffaf5; }
+    body.order-mode .menu-title {
+      font-size: 14px;
+      min-height: auto;
+      -webkit-line-clamp: 2;
+    }
+    body.order-mode .menu-footer {
+      justify-content: flex-start;
+      gap: 10px;
+      margin-top: 2px;
+    }
+    body.order-mode .price { font-size: 14px; }
     body.order-mode .menu-thumb-wrap {
-      aspect-ratio: 4 / 3;
-      max-height: 112px;
+      order: 2;
+      width: 68px;
+      height: 68px;
+      min-width: 68px;
+      aspect-ratio: 1 / 1;
+      margin-bottom: 0;
+      padding: 0;
       border-radius: 10px;
-      margin-bottom: 2px;
-      padding: 6px;
+      font-size: 28px;
       background: #faf7f3;
     }
-    body.order-mode .menu-thumb-wrap.fit-cover {
-      padding: 0;
+    body.order-mode .menu-thumb-wrap.fit-contain,
+    body.order-mode .menu-thumb-wrap.bottle-fit {
+      padding: 5px;
+      background: #ffffff;
     }
     body.order-mode .menu-thumb-wrap .menu-thumb {
-      object-fit: contain;
-      border-radius: 8px;
-    }
-    body.order-mode .menu-thumb-wrap.fit-cover .menu-thumb {
       object-fit: cover;
       border-radius: 10px;
     }
-    body.order-mode .menu-title {
-      font-size: 13px;
-      min-height: 2.5em;
-    }
-    body.order-mode .price {
-      font-size: 14px;
+    body.order-mode .menu-thumb-wrap.fit-contain .menu-thumb,
+    body.order-mode .menu-thumb-wrap.bottle-fit .menu-thumb {
+      object-fit: contain;
+      border-radius: 6px;
     }
     body.order-mode .card .small {
-      padding: 4px 9px;
-      font-size: 11.5px;
+      padding: 3px 9px;
+      font-size: 12px;
       border-radius: 999px;
-      font-weight: 600;
+    }
+    .stepper-inline {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .stepper-inline .qty-num {
+      min-width: 18px;
+      text-align: center;
+      font-weight: 700;
+      font-size: 13px;
     }
     body.order-mode #cartPanel {
       position: fixed;
@@ -355,7 +384,7 @@
       top: auto;
       z-index: 30;
       max-height: 76vh;
-      border-radius: 18px;
+      border-radius: 16px;
       padding: 10px 12px;
       box-shadow: 0 8px 24px rgba(15, 23, 42, 0.16);
       border: 1px solid var(--border);
@@ -364,12 +393,8 @@
       overflow: hidden;
       padding: 9px 12px;
     }
-    body.order-mode #cartPanel.collapsed .cart-collapsible {
-      display: none;
-    }
-    .customer-bar-trigger {
-      display: none;
-    }
+    body.order-mode #cartPanel.collapsed .cart-collapsible { display: none; }
+    .customer-bar-trigger { display: none; }
     body.order-mode .customer-bar-trigger {
       display: flex;
       align-items: center;
@@ -1596,6 +1621,7 @@
           });
           const qty = Math.max(1, Number(document.getElementById("optQty").value || 1)), itemNote = document.getElementById("optItemNote").value.trim(), unitPrice = Number(menuItem.price || 0) + delta;
           if (onConfirm) onConfirm({ selectedOptions, unitPrice, qty, itemNote }); else addCartEntry(menuItem, selectedOptions, unitPrice, qty, itemNote);
+          renderMenu();
           closeModal();
         };
       }
@@ -1612,11 +1638,44 @@
         grid.innerHTML = list.map((item) => {
           const hasOpts = getEffectiveOptionGroups(item).length > 0, fitClass = item.image ? getThumbFitClass(item) : "";
           const btnLabel = hasOpts ? (item.category === "ก๋วยเตี๋ยว" ? "เลือกเส้น" : "ตัวเลือก") : "+ เพิ่ม";
-          return `<div class="card" data-card="${item.id}"><div><div class="menu-thumb-wrap ${fitClass}">${item.image ? `<img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.name)}" class="menu-thumb" loading="lazy" onerror="this.parentElement.className='menu-thumb-wrap'; this.parentElement.textContent='${escapeHtml(item.icon || "🍜")}'" />` : escapeHtml(item.icon || "🍜")}</div><div class="menu-title"><strong>${escapeHtml(item.name)}</strong></div></div><div class="row" style="justify-content:space-between;"><span class="price">${item.price} ฿</span><button type="button" class="small ${hasOpts ? "soft-accent" : "primary"}" data-add="${item.id}">${btnLabel}</button></div></div>`;
+          const qtyInCart = cart.filter((c) => c.id === item.id).reduce((s, c) => s + Number(c.qty || 0), 0);
+          const actionHtml = isOrderMode
+            ? `<div class="stepper-inline" onclick="event.stopPropagation()">
+                 <button type="button" class="small" data-step-minus="${item.id}" ${qtyInCart === 0 ? "disabled" : ""}>-</button>
+                 <span class="qty-num">${qtyInCart}</span>
+                 <button type="button" class="small primary" data-step-plus="${item.id}">+</button>
+               </div>`
+            : `<button type="button" class="small ${hasOpts ? "soft-accent" : "primary"}" data-add="${item.id}">${btnLabel}</button>`;
+          return `<div class="card" data-card="${item.id}"><div class="menu-thumb-wrap ${fitClass}">${item.image ? `<img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.name)}" class="menu-thumb" loading="lazy" onerror="this.parentElement.className='menu-thumb-wrap'; this.parentElement.textContent='${escapeHtml(item.icon || "🍜")}'" />` : escapeHtml(item.icon || "🍜")}</div><div class="menu-meta"><div class="menu-title"><strong>${escapeHtml(item.name)}</strong></div><div class="menu-footer"><span class="price">${item.price} ฿</span>${actionHtml}</div></div></div>`;
         }).join("");
         const openForId = (rawId) => { const found = state.menu.find((m) => m.id === Number(rawId)); if (found) openOptionPicker(found); };
         grid.querySelectorAll("[data-add]").forEach((btn) => { btn.onclick = (e) => { e.stopPropagation(); openForId(btn.getAttribute("data-add")); }; });
         grid.querySelectorAll("[data-card]").forEach((card) => { card.onclick = () => openForId(card.getAttribute("data-card")); });
+        grid.querySelectorAll("[data-step-plus]").forEach((btn) => {
+          btn.onclick = (e) => {
+            e.stopPropagation();
+            const item = state.menu.find((m) => m.id === Number(btn.dataset.stepPlus));
+            if (!item) return;
+            if (getEffectiveOptionGroups(item).length > 0) {
+              openOptionPicker(item);
+            } else {
+              addCartEntry(item, [], Number(item.price || 0), 1, "");
+              renderMenu();
+            }
+          };
+        });
+        grid.querySelectorAll("[data-step-minus]").forEach((btn) => {
+          btn.onclick = (e) => {
+            e.stopPropagation();
+            const id = Number(btn.dataset.stepMinus);
+            const idx = cart.findIndex((c) => c.id === id);
+            if (idx === -1) return;
+            cart[idx].qty -= 1;
+            if (cart[idx].qty <= 0) cart.splice(idx, 1);
+            renderCart();
+            renderMenu();
+          };
+        });
       }
 
       function getCartTotals() { const subtotal = cart.reduce((sum, item) => sum + item.price * item.qty, 0), discount = isOrderMode ? 0 : Math.max(0, Math.min(subtotal, Number(document.getElementById("discountInput").value || 0))); return { subtotal, discount, total: subtotal - discount }; }
@@ -1635,8 +1694,8 @@
         if (!cart.length) { box.innerHTML = `<div class="muted" style="text-align:center; padding:24px 0;">ยังไม่มีรายการในโต๊ะ ${currentTable}</div>`; document.getElementById("subtotalText").textContent = `${subtotal} ฿`; document.getElementById("cartTotal").textContent = `${netTotal} ฿`; return; }
         box.innerHTML = cart.map((c, idx) => { const optsText = (c.selectedOptions || []).map((o) => `${o.label}${o.priceDelta ? ` (+${o.priceDelta})` : ""}`).join(", "); return `<div class="cart-item"><div><div><strong>${escapeHtml(c.name)}</strong> × ${c.qty}</div>${optsText ? `<div class="muted">${escapeHtml(optsText)}</div>` : ""}${c.itemNote ? `<div class="muted">* ${escapeHtml(c.itemNote)}</div>` : ""}</div><div class="row"><span>${c.price * c.qty} ฿</span><button type="button" class="small" data-edit-cart="${idx}">แก้</button><button type="button" class="small" data-rm="${idx}">-</button></div></div>`; }).join("");
         document.getElementById("subtotalText").textContent = `${subtotal} ฿`; document.getElementById("cartTotal").textContent = `${total} ฿`;
-        box.querySelectorAll("[data-rm]").forEach((btn) => { btn.onclick = () => { const idx = Number(btn.dataset.rm); cart[idx].qty -= 1; if (cart[idx].qty <= 0) cart.splice(idx, 1); renderCart(); }; });
-        box.querySelectorAll("[data-edit-cart]").forEach((btn) => { btn.onclick = () => { const idx = Number(btn.dataset.editCart), item = cart[idx], menuObj = state.menu.find((m) => m.id === item.id) || { id: item.id, name: item.name, price: item.basePrice || item.price, image: item.image || "", optionGroups: [] }; openOptionPicker(menuObj, item, (res) => { cart[idx] = { ...item, qty: res.qty, price: res.unitPrice, selectedOptions: res.selectedOptions, itemNote: res.itemNote, key: `${item.id}|${JSON.stringify(res.selectedOptions)}|${res.itemNote}` }; renderCart(); }); }; });
+        box.querySelectorAll("[data-rm]").forEach((btn) => { btn.onclick = () => { const idx = Number(btn.dataset.rm); cart[idx].qty -= 1; if (cart[idx].qty <= 0) cart.splice(idx, 1); renderCart(); renderMenu(); }; });
+        box.querySelectorAll("[data-edit-cart]").forEach((btn) => { btn.onclick = () => { const idx = Number(btn.dataset.editCart), item = cart[idx], menuObj = state.menu.find((m) => m.id === item.id) || { id: item.id, name: item.name, price: item.basePrice || item.price, image: item.image || "", optionGroups: [] }; openOptionPicker(menuObj, item, (res) => { cart[idx] = { ...item, qty: res.qty, price: res.unitPrice, selectedOptions: res.selectedOptions, itemNote: res.itemNote, key: `${item.id}|${JSON.stringify(res.selectedOptions)}|${res.itemNote}` }; renderCart(); renderMenu(); }); }; });
       }
 
       function showMenuModal(editingId = null) {
@@ -1878,13 +1937,13 @@
       document.getElementById("menuSearch").oninput = (e) => { searchQuery = e.target.value; renderMenu(); };
       document.getElementById("discountInput").oninput = renderCart;
       document.querySelectorAll("#orderTypeTabs [data-otype]").forEach((btn) => { btn.onclick = () => { orderType = btn.dataset.otype; document.querySelectorAll("#orderTypeTabs [data-otype]").forEach((b) => b.classList.toggle("active", b === btn)); }; });
-      document.getElementById("tableSelect").onchange = (e) => { currentTable = Number(e.target.value) || 1; renderCart(); };
-      document.getElementById("btnClearCart").onclick = () => { cart = []; renderCart(); };
+      document.getElementById("tableSelect").onchange = (e) => { currentTable = Number(e.target.value) || 1; renderCart(); renderMenu(); };
+      document.getElementById("btnClearCart").onclick = () => { cart = []; renderCart(); renderMenu(); };
       document.getElementById("btnPrintCartSlip").onclick = printCartSlip;
       document.getElementById("btnQrModal").onclick = showQrModal;
       document.getElementById("btnMenuModal").onclick = () => showMenuModal(null);
       document.getElementById("btnSettingsModal").onclick = showSettingsModal;
-      document.getElementById("btnSelfTest").onclick = () => openModal("Self-Test", `<div class="check-item">✓ PWA + Compact Customer UI + Bottle Framing + Sticky Cart Bar + Logo Upload + Speech Queue + Auto-print BT (${state.autoPrintOnBill !== false ? "ON" : "OFF"}) + ESC/POS Raster (scale 1.15, lum 180) + QR + CSV + Void Log พร้อมใช้งาน</div>`);
+      document.getElementById("btnSelfTest").onclick = () => openModal("Self-Test", `<div class="check-item">✓ PWA + Buffet List Customer UI + Inline +/- Stepper + Sticky Cart Bar + Logo Upload + Speech Queue + Auto-print BT (${state.autoPrintOnBill !== false ? "ON" : "OFF"}) + ESC/POS Raster (scale 1.15, lum 180) + QR + CSV + Void Log พร้อมใช้งาน</div>`);
       document.getElementById("btnKitchenModal").onclick = showKitchenModal;
       document.getElementById("btnPendingModal").onclick = showPendingModal;
       document.getElementById("btnHistoryModal").onclick = () => { historyViewMode = "sales"; showHistoryModal(getTodayKey(), getTodayKey().slice(0, 7)); };
@@ -1898,7 +1957,7 @@
         if (!cart.length) return;
         const { discount, total } = getCartTotals(), record = { id: String(Date.now()), table: currentTable, orderType, discount, items: cart.map((i) => ({ ...i })), total, note: document.getElementById("orderNote").value.trim(), createdAt: new Date().toLocaleTimeString("th-TH") };
         const { bill, isAddon } = mergeIntoOpenBill(record); enqueueKitchenOrder({ ...record, id: bill.id }, isAddon); await pushOpenBillToCloud(bill);
-        saveState(true); cart = []; document.getElementById("orderNote").value = ""; renderCart(); renderOpenBills();
+        saveState(true); cart = []; document.getElementById("orderNote").value = ""; renderCart(); renderMenu(); renderOpenBills();
         await autoPrintKitchenBill("บิลเตรียมทำ", record, isAddon);
       };
 
@@ -1911,6 +1970,7 @@
           document.getElementById("cartPanel").classList.add("collapsed");
           document.getElementById("btnToggleCartSheet").textContent = "ดูรายการ";
           renderCart();
+          renderMenu();
           openModal(synced ? "ส่งออเดอร์เข้าครัวแล้ว" : "บันทึกออเดอร์ไว้ในเครื่องนี้", `
             <div>ส่งรายการของ <strong>โต๊ะ ${currentTable}</strong> ยอด <strong>${total} ฿</strong> เรียบร้อยแล้ว</div>
             <div class="row" style="margin-top:12px;">
@@ -1923,7 +1983,7 @@
           state.openBills = state.openBills.filter((b) => b.id !== bill.id);
           const sale = { ...bill, saleId: `sale_${bill.id}_${Date.now()}`, paymentMethod: record.paymentMethod, dateKey: getTodayKey(), approvedAt: new Date().toLocaleTimeString("th-TH") };
           state.salesHistory.unshift(sale);
-          await removeOpenBillFromCloud(bill.table); await pushSaleToCloud(sale); saveState(true); cart = []; document.getElementById("orderNote").value = ""; renderCart(); renderOpenBills();
+          await removeOpenBillFromCloud(bill.table); await pushSaleToCloud(sale); saveState(true); cart = []; document.getElementById("orderNote").value = ""; renderCart(); renderMenu(); renderOpenBills();
           if (record.paymentMethod === "promptpay") showPromptPayQrModal({ tableNo: currentTable, amount: total, items: record.items, note: record.note, subtotal, discount, paymentLabel: "QR / PromptPay", title: "ชำระเงิน QR" });
           else { openModal("รับเงินสดเรียบร้อย", `<div>โต๊ะ ${currentTable} · ยอด <strong>${total} ฿</strong></div>`); speakPaymentConfirmed(total, currentTable); }
         }

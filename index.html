@@ -139,10 +139,7 @@
       color: #fff;
     }
 
-    .search-wrap {
-      display: none;
-      margin-bottom: 12px;
-    }
+    .search-wrap { display: none; margin-bottom: 12px; }
     body.customer-mode .search-wrap { display: block; }
     .search-input {
       width: 100%;
@@ -154,10 +151,7 @@
       color: var(--text);
       outline: none;
     }
-    .search-input:focus {
-      border-color: #fdba74;
-      background: #fff;
-    }
+    .search-input:focus { border-color: #fdba74; background: #fff; }
 
     /* Staff grid */
     .menu-grid {
@@ -191,11 +185,8 @@
     .menu-card-actions { padding: 0 10px 10px; display: flex; gap: 6px; }
     .menu-card-actions .btn { flex: 1; padding: 5px 6px; font-size: 12px; min-width: 0; }
 
-    /* Customer row card (matching reference image) */
-    body.customer-mode .menu-grid {
-      grid-template-columns: 1fr;
-      gap: 10px;
-    }
+    /* Customer row card */
+    body.customer-mode .menu-grid { grid-template-columns: 1fr; gap: 10px; }
     body.customer-mode .menu-card {
       flex-direction: row;
       align-items: center;
@@ -210,58 +201,20 @@
     body.customer-mode .menu-card-body { padding: 0; gap: 10px; }
     body.customer-mode .menu-name { font-size: 17px; font-weight: 700; color: #1e293b; }
     body.customer-mode .menu-opt-hint { display: none; }
-    .cust-price-stepper {
-      display: none;
-      align-items: center;
-      gap: 12px;
-      flex-wrap: wrap;
-    }
+    .cust-price-stepper { display: none; align-items: center; gap: 12px; flex-wrap: wrap; }
     body.customer-mode .cust-price-stepper { display: flex; }
     body.customer-mode .menu-price { display: none; }
-    .cust-price-text {
-      color: var(--accent);
-      font-weight: 800;
-      font-size: 17px;
-      min-width: 52px;
-    }
-    .stepper {
-      display: inline-flex;
-      align-items: center;
-      gap: 10px;
-    }
+    .cust-price-text { color: var(--accent); font-weight: 800; font-size: 17px; min-width: 52px; }
+    .stepper { display: inline-flex; align-items: center; gap: 10px; }
     .stepper-btn {
-      width: 30px;
-      height: 30px;
-      border-radius: 999px;
-      border: none;
-      font-size: 17px;
-      font-weight: 700;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
+      width: 30px; height: 30px; border-radius: 999px; border: none;
+      font-size: 17px; font-weight: 700; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center;
     }
-    .stepper-minus {
-      background: #f1f5f9;
-      color: #64748b;
-    }
-    .stepper-plus {
-      background: var(--accent);
-      color: #fff;
-    }
-    .stepper-qty {
-      min-width: 18px;
-      text-align: center;
-      font-weight: 700;
-      font-size: 15px;
-      color: #0f172a;
-    }
-    body.customer-mode .menu-card img {
-      width: 78px;
-      height: 78px;
-      border-radius: 16px;
-      flex-shrink: 0;
-    }
+    .stepper-minus { background: #f1f5f9; color: #64748b; }
+    .stepper-plus { background: var(--accent); color: #fff; }
+    .stepper-qty { min-width: 18px; text-align: center; font-weight: 700; font-size: 15px; color: #0f172a; }
+    body.customer-mode .menu-card img { width: 78px; height: 78px; border-radius: 16px; flex-shrink: 0; }
 
     /* Bill / Table side */
     .table-tabs { display: flex; gap: 5px; margin-bottom: 10px; flex-wrap: wrap; max-height: 112px; overflow-y: auto; }
@@ -299,162 +252,79 @@
 
     /* Sticky bottom bar in customer mode */
     body.customer-mode .bill-panel {
-      position: fixed;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      z-index: 45;
-      border-radius: 20px 20px 0 0;
-      border-top: 1px solid #e2e8f0;
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 45;
+      border-radius: 20px 20px 0 0; border-top: 1px solid #e2e8f0;
       background: rgba(255, 255, 255, 0.98);
       box-shadow: 0 -8px 28px rgba(15, 23, 42, 0.12);
       padding: 10px 14px 12px;
     }
     body.customer-mode .table-tabs,
     body.customer-mode .bill-list { display: none; }
-    body.customer-mode .bill-total {
-      margin-top: 0;
-      padding-top: 0;
-      border-top: none;
-      font-size: 16px;
-    }
+    body.customer-mode .bill-total { margin-top: 0; padding-top: 0; border-top: none; font-size: 16px; }
     body.customer-mode #customerSubmitBox { margin-top: 8px; }
 
     .incoming-box {
-      margin-top: 12px;
-      padding-top: 12px;
-      border-top: 1px dashed var(--border);
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      max-height: 220px;
-      overflow-y: auto;
+      margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--border);
+      display: flex; flex-direction: column; gap: 8px; max-height: 220px; overflow-y: auto;
     }
     .incoming-card {
-      border: 1px solid #fed7aa;
-      background: var(--accent-soft);
-      border-radius: 12px;
-      padding: 9px 10px;
-      font-size: 12.5px;
+      border: 1px solid #fed7aa; background: var(--accent-soft);
+      border-radius: 12px; padding: 9px 10px; font-size: 12.5px;
     }
 
     /* Modals */
     .backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(15, 23, 42, 0.58);
-      backdrop-filter: blur(3px);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
-      z-index: 9000;
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.58);
+      backdrop-filter: blur(3px); display: none; align-items: center;
+      justify-content: center; padding: 16px; z-index: 9000;
     }
     .backdrop.is-open { display: flex; }
     .settings-card {
-      width: min(820px, 95vw);
-      max-height: 90vh;
-      overflow-y: auto;
-      background: var(--surface);
-      border-radius: 18px;
-      padding: 18px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
+      width: min(820px, 95vw); max-height: 90vh; overflow-y: auto;
+      background: var(--surface); border-radius: 18px; padding: 18px;
+      display: flex; flex-direction: column; gap: 12px;
     }
     .field { display: flex; flex-direction: column; gap: 5px; }
     .field label { font-size: 13px; font-weight: 700; }
     .field input, .field select {
-      padding: 9px 12px;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      font-size: 14px;
-      background: #fff;
+      padding: 9px 12px; border: 1px solid var(--border);
+      border-radius: 10px; font-size: 14px; background: #fff;
     }
-
     .cat-list-item {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      padding: 8px 12px;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      background: var(--surface-soft);
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; padding: 8px 12px; border: 1px solid var(--border);
+      border-radius: 10px; background: var(--surface-soft);
     }
-
-    .qr-grid-15 {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
-      gap: 10px;
-    }
+    .qr-grid-15 { display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 10px; }
     .qr-tile {
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 10px;
-      background: var(--surface-soft);
-      text-align: center;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
+      border: 1px solid var(--border); border-radius: 12px; padding: 10px;
+      background: var(--surface-soft); text-align: center; display: flex; flex-direction: column; gap: 6px;
     }
     .qr-tile img {
-      width: 136px;
-      height: 136px;
-      margin: 0 auto;
-      object-fit: contain;
-      background: #fff;
-      border: 1px solid var(--border);
-      border-radius: 8px;
+      width: 136px; height: 136px; margin: 0 auto; object-fit: contain;
+      background: #fff; border: 1px solid var(--border); border-radius: 8px;
     }
-
     .m-opt-group {
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 10px;
-      background: var(--surface-soft);
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
+      border: 1px solid var(--border); border-radius: 12px; padding: 10px;
+      background: var(--surface-soft); display: flex; flex-direction: column; gap: 8px;
     }
-    .m-opt-group-head {
-      display: grid;
-      grid-template-columns: 1fr 145px 76px;
-      gap: 6px;
-      align-items: center;
-    }
+    .m-opt-group-head { display: grid; grid-template-columns: 1fr 145px 76px; gap: 6px; align-items: center; }
     .m-opt-rows { display: flex; flex-direction: column; gap: 6px; }
-    .m-opt-row {
-      display: grid;
-      grid-template-columns: 1fr 96px 38px;
-      gap: 6px;
-      align-items: center;
-    }
+    .m-opt-row { display: grid; grid-template-columns: 1fr 96px 38px; gap: 6px; align-items: center; }
 
     /* Option Modal */
     .pos-opt-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(15, 23, 42, 0.6);
-      backdrop-filter: blur(3px);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
-      z-index: 9999;
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.6);
+      backdrop-filter: blur(3px); display: none; align-items: center;
+      justify-content: center; padding: 16px; z-index: 9999;
     }
     .pos-opt-backdrop.is-open { display: flex; }
     .pos-opt-modal {
-      width: min(940px, 95vw);
-      height: min(640px, 88vh);
-      background: var(--surface);
-      border-radius: 20px;
-      box-shadow: 0 24px 64px rgba(15, 23, 42, 0.34);
-      display: grid;
-      grid-template-columns: 300px minmax(0, 1fr);
+      width: min(940px, 95vw); height: min(640px, 88vh); background: var(--surface);
+      border-radius: 20px; box-shadow: 0 24px 64px rgba(15, 23, 42, 0.34);
+      display: grid; grid-template-columns: 300px minmax(0, 1fr);
       grid-template-rows: auto minmax(0, 1fr) auto;
-      grid-template-areas: "hero header" "hero body" "hero footer";
-      overflow: hidden;
+      grid-template-areas: "hero header" "hero body" "hero footer"; overflow: hidden;
     }
     .pos-opt-hero { grid-area: hero; background: var(--surface-soft); border-right: 1px solid var(--border); display: flex; flex-direction: column; min-height: 0; }
     .pos-opt-hero-img { width: 100%; height: 230px; object-fit: cover; background: #e2e8f0; flex-shrink: 0; }
@@ -584,12 +454,7 @@
         <h3 style="margin:0;" id="menuMgrTitle">เพิ่ม / แก้ไขเมนู</h3>
         <button class="btn" id="btnCloseMenuMgr">✕</button>
       </div>
-
-      <div class="field">
-        <label>ชื่อเมนู</label>
-        <input id="mName" type="text" placeholder="เช่น น้ำอัดลม, เย็นตาโฟต้มยำ, ข้าวกะเพราหมูกรอบ" />
-      </div>
-
+      <div class="field"><label>ชื่อเมนู</label><input id="mName" type="text" placeholder="เช่น ก๋วยเตี๋ยวเรือหมูน้ำตก" /></div>
       <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
         <div class="field">
           <label>หมวดหมู่</label>
@@ -598,17 +463,9 @@
             <button type="button" class="btn" id="btnQuickNewCat">+ หมวดใหม่</button>
           </div>
         </div>
-        <div class="field">
-          <label>ราคาฐาน (บาท)</label>
-          <input id="mPrice" type="number" value="40" />
-        </div>
+        <div class="field"><label>ราคาฐาน (บาท)</label><input id="mPrice" type="number" value="40" /></div>
       </div>
-
-      <div class="field">
-        <label>คำอธิบายสั้นๆ (ไม่บังคับ)</label>
-        <input id="mDesc" type="text" placeholder="เช่น เลือกเส้น ระดับความเผ็ด หรือท็อปปิ้งได้" />
-      </div>
-
+      <div class="field"><label>คำอธิบายสั้นๆ (ไม่บังคับ)</label><input id="mDesc" type="text" placeholder="เช่น เลือกเส้น ระดับความเผ็ด หรือท็อปปิ้งได้" /></div>
       <div class="field">
         <label>รูปภาพ (ย่อเป็น WebP อัตโนมัติ)</label>
         <input id="mFile" type="file" accept="image/*" />
@@ -617,7 +474,6 @@
           <button type="button" class="btn" id="btnClearMenuImg">ลบรูป</button>
         </div>
       </div>
-
       <div class="field">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
           <label>กลุ่มตัวเลือก</label>
@@ -629,7 +485,6 @@
         </div>
         <div id="mOptionGroups" style="display:flex; flex-direction:column; gap:10px; margin-top:6px;"></div>
       </div>
-
       <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:6px;">
         <button class="btn" id="btnCancelMenuMgr">ยกเลิก</button>
         <button class="btn btn-primary" id="btnSaveMenuItem">บันทึกเมนู</button>
@@ -828,10 +683,7 @@
             </div>
           `;
 
-          const minusBtn = body.querySelector(".stepper-minus");
-          const plusBtn = body.querySelector(".stepper-plus");
-
-          minusBtn.onclick = (e) => {
+          body.querySelector(".stepper-minus").onclick = (e) => {
             e.stopPropagation();
             const items = state.openBills[state.activeTable] || [];
             const idx = items.findIndex((x) => x.menuId === item.id);
@@ -844,11 +696,10 @@
               items.splice(idx, 1);
             }
             if (!isCustomerOrder) saveState();
-            renderBill();
-            renderMenu();
+            renderBill(); renderMenu();
           };
 
-          plusBtn.onclick = (e) => {
+          body.querySelector(".stepper-plus").onclick = (e) => {
             e.stopPropagation();
             if (Array.isArray(item.optionGroups) && item.optionGroups.length) {
               openItemOptionModal(item);
@@ -863,8 +714,7 @@
               state.openBills[state.activeTable].push({ menuId: item.id, name: item.name, qty: 1, totalPrice: Number(item.price || 0), options: [], note: "" });
             }
             if (!isCustomerOrder) saveState();
-            renderBill();
-            renderMenu();
+            renderBill(); renderMenu();
           };
 
           const actions = document.createElement("div");
@@ -882,9 +732,7 @@
           };
           actions.appendChild(editBtn); actions.appendChild(delBtn);
 
-          card.appendChild(body);
-          card.appendChild(img);
-          card.appendChild(actions);
+          card.appendChild(body); card.appendChild(img); card.appendChild(actions);
           card.onclick = () => openItemOptionModal(item);
           grid.appendChild(card);
         });
@@ -992,11 +840,9 @@
               canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
               resolve(canvas.toDataURL("image/webp", quality));
             };
-            img.onerror = reject;
-            img.src = reader.result;
+            img.onerror = reject; img.src = reader.result;
           };
-          reader.onerror = reject;
-          reader.readAsDataURL(file);
+          reader.onerror = reject; reader.readAsDataURL(file);
         });
       }
 
@@ -1221,7 +1067,7 @@
         });
       }
 
-      /* Bluetooth 1-bit Raster Print */
+      /* Bluetooth 1-bit Raster Print (สวย + มีรายละเอียดเส้น/ตัวเลือก/หมายเหตุ) */
       async function connectBluetoothPrinter() {
         if (!navigator.bluetooth) return alert("เบราว์เซอร์ไม่รองรับ Web Bluetooth");
         const device = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: ["000018f0-0000-1000-8000-00805f9b34fb"] });
@@ -1231,6 +1077,7 @@
           if (w) { btCharacteristic = w; setBadge(`BT พร้อมพิมพ์ (${device.name || "Printer"})`); return; }
         }
       }
+
       async function writeBtBytes(bytes) {
         if (!btCharacteristic) return false;
         for (let i = 0; i < bytes.length; i += 180) {
@@ -1240,26 +1087,160 @@
         }
         return true;
       }
+
+      function wrapCanvasText(ctx, text, maxWidth) {
+        const clean = String(text || "").trim();
+        if (!clean) return [];
+        const lines = [];
+        let current = "";
+        for (const ch of clean) {
+          const next = current + ch;
+          if (ctx.measureText(next).width > maxWidth && current) {
+            lines.push(current);
+            current = ch;
+          } else {
+            current = next;
+          }
+        }
+        if (current) lines.push(current);
+        return lines;
+      }
+
       async function renderTicketRasterBytes(title, tableName, items, total, note) {
-        const width = 384, pad = 12;
-        const c = document.createElement("canvas"); c.width = width; c.height = 1800;
+        const width = 384;
+        const pad = 12;
+        const innerW = width - pad * 2;
+        const scratch = document.createElement("canvas").getContext("2d");
+
+        const blocks = [];
+        let estHeight = 140;
+
+        items.forEach((x) => {
+          const qty = Number(x.qty || 1);
+          const priceStr = formatBath(x.totalPrice);
+          const opts = (x.options || []).map((o) => o.label).filter(Boolean).join(", ");
+          const optLines = [];
+          if (opts) {
+            scratch.font = "bold 18px sans-serif";
+            const wrapped = wrapCanvasText(scratch, opts, innerW - 26);
+            wrapped.forEach((line, idx) => optLines.push(`${idx === 0 ? "└ " : "  "}${line}`));
+          }
+          const noteLines = [];
+          if (x.note) {
+            scratch.font = "17px sans-serif";
+            const wrapped = wrapCanvasText(scratch, `หมายเหตุ: ${x.note}`, innerW - 26);
+            wrapped.forEach((line) => noteLines.push(`  * ${line}`));
+          }
+
+          blocks.push({ qty, name: x.name, priceStr, optLines, noteLines });
+          estHeight += 32 + optLines.length * 24 + noteLines.length * 22 + 16;
+        });
+
+        const c = document.createElement("canvas");
+        c.width = width;
+        c.height = Math.max(420, estHeight + 120);
         const ctx = c.getContext("2d");
-        ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, width, c.height);
-        ctx.fillStyle = "#000"; ctx.textBaseline = "top";
-        let y = 12;
-        ctx.font = "bold 24px sans-serif"; ctx.textAlign = "center"; ctx.fillText(state.shopName, width / 2, y); y += 30;
-        ctx.font = "bold 20px sans-serif"; ctx.fillText(`${title} · ${tableName}`, width / 2, y); y += 30;
-        ctx.textAlign = "left"; ctx.font = "18px sans-serif";
-        items.forEach((x) => { ctx.fillText(`${x.qty}x ${x.name} — ${formatBath(x.totalPrice)}`, pad, y); y += 26; });
-        ctx.font = "bold 22px sans-serif"; ctx.fillText(`รวมทั้งสิ้น ${formatBath(total)}`, pad, y + 8); y += 44;
-        ctx.textAlign = "center"; ctx.font = "18px sans-serif"; ctx.fillText(note, width / 2, y); y += 60;
-        const h = Math.min(1800, y);
+
+        ctx.fillStyle = "#fff";
+        ctx.fillRect(0, 0, width, c.height);
+        ctx.fillStyle = "#000";
+        ctx.textBaseline = "top";
+
+        let y = 10;
+        const drawDashedLine = () => {
+          ctx.save();
+          ctx.setLineDash([6, 4]);
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(pad, y);
+          ctx.lineTo(width - pad, y);
+          ctx.stroke();
+          ctx.restore();
+          y += 10;
+        };
+
+        // Header
+        ctx.font = "bold 24px sans-serif";
+        ctx.textAlign = "center";
+        wrapCanvasText(ctx, state.shopName, innerW).forEach((line) => {
+          ctx.fillText(line, width / 2, y);
+          y += 30;
+        });
+
+        ctx.font = "bold 19px sans-serif";
+        ctx.fillText(`${title} · ${tableName}`, width / 2, y);
+        y += 26;
+
+        const timeStr = new Date().toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" });
+        ctx.font = "15px sans-serif";
+        ctx.fillText(`เวลา ${timeStr} น.`, width / 2, y);
+        y += 24;
+
+        drawDashedLine();
+
+        // Items
+        blocks.forEach((b) => {
+          ctx.font = "bold 19px sans-serif";
+          ctx.textAlign = "right";
+          const priceW = ctx.measureText(b.priceStr).width + 10;
+          ctx.textAlign = "left";
+          const nameLines = wrapCanvasText(ctx, `${b.qty}x ${b.name}`, innerW - priceW);
+          nameLines.forEach((line, idx) => {
+            ctx.fillText(line, pad, y);
+            if (idx === 0) {
+              ctx.textAlign = "right";
+              ctx.fillText(b.priceStr, width - pad, y);
+              ctx.textAlign = "left";
+            }
+            y += 26;
+          });
+
+          if (b.optLines.length) {
+            ctx.font = "bold 18px sans-serif";
+            b.optLines.forEach((line) => {
+              ctx.fillText(line, pad + 8, y);
+              y += 24;
+            });
+          }
+
+          if (b.noteLines.length) {
+            ctx.font = "17px sans-serif";
+            b.noteLines.forEach((line) => {
+              ctx.fillText(line, pad + 8, y);
+              y += 22;
+            });
+          }
+
+          y += 10;
+        });
+
+        drawDashedLine();
+
+        // Total
+        ctx.font = "bold 23px sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillText("รวมทั้งสิ้น", pad, y);
+        ctx.textAlign = "right";
+        ctx.fillText(formatBath(total), width - pad, y);
+        y += 38;
+
+        // Footer
+        ctx.textAlign = "center";
+        ctx.font = "bold 19px sans-serif";
+        ctx.fillText(note, width / 2, y);
+        y += 54;
+
+        const h = Math.min(c.height, y);
         const imgData = ctx.getImageData(0, 0, width, h).data;
         const bpr = width / 8;
         const raster = new Uint8Array(bpr * h);
-        for (let r = 0; r < h; r++) for (let col = 0; col < width; col++) {
-          const idx = (r * width + col) * 4;
-          if (0.299 * imgData[idx] + 0.587 * imgData[idx + 1] + 0.114 * imgData[idx + 2] < 170) raster[r * bpr + (col >> 3)] |= (0x80 >> (col & 7));
+        for (let r = 0; r < h; r++) {
+          for (let col = 0; col < width; col++) {
+            const idx = (r * width + col) * 4;
+            if (0.299 * imgData[idx] + 0.587 * imgData[idx + 1] + 0.114 * imgData[idx + 2] < 170) {
+              raster[r * bpr + (col >> 3)] |= (0x80 >> (col & 7));
+            }
+          }
         }
         const hdr = new Uint8Array([0x1b, 0x40, 0x1d, 0x76, 0x30, 0x00, bpr & 255, (bpr >> 8) & 255, h & 255, (h >> 8) & 255]);
         const cut = new Uint8Array([0x0a, 0x0a, 0x0a, 0x1d, 0x56, 0x41, 0x03]);
@@ -1267,13 +1248,17 @@
         out.set(hdr, 0); out.set(raster, hdr.length); out.set(cut, hdr.length + raster.length);
         return out;
       }
+
       async function printTicket(mode) {
         const items = state.openBills[state.activeTable] || [];
         if (!items.length) return alert("ยังไม่มีรายการในโต๊ะนี้");
         const total = items.reduce((s, x) => s + Number(x.totalPrice || 0), 0);
         const title = mode === "kitchen" ? "ใบรับออเดอร์ (ครัว)" : "ใบเสร็จรับเงิน";
         const footer = mode === "kitchen" ? "ทำตามคิว" : "ขอบคุณครับ";
-        if (btCharacteristic) { await writeBtBytes(await renderTicketRasterBytes(title, state.activeTable, items, total, footer)); return; }
+        if (btCharacteristic) {
+          await writeBtBytes(await renderTicketRasterBytes(title, state.activeTable, items, total, footer));
+          return;
+        }
         window.print();
       }
 

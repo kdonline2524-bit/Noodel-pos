@@ -20,6 +20,7 @@
     }
 
     * { box-sizing: border-box; }
+    html, body { max-width: 100%; overflow-x: hidden; }
     body {
       margin: 0;
       font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -33,16 +34,16 @@
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
-      padding: 12px 16px;
+      gap: 8px;
+      padding: 10px 14px;
       background: var(--surface);
       border-bottom: 1px solid var(--border);
       position: sticky;
       top: 0;
       z-index: 40;
     }
-    .brand { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-    .brand h1 { margin: 0; font-size: 18px; }
+    .brand { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+    .brand h1 { margin: 0; font-size: 17px; white-space: nowrap; }
     .badge {
       padding: 4px 10px;
       border-radius: 999px;
@@ -51,17 +52,19 @@
       background: var(--ok-soft);
       color: var(--ok);
       border: 1px solid #bbf7d0;
+      white-space: nowrap;
     }
-    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
     .btn {
-      padding: 8px 12px;
+      padding: 7px 11px;
       border-radius: 10px;
       border: 1px solid var(--border);
       background: var(--surface);
       color: var(--text);
       font-weight: 600;
-      font-size: 13px;
+      font-size: 12.5px;
       cursor: pointer;
+      white-space: nowrap;
     }
     .btn:hover { background: var(--surface-soft); }
     .btn-primary {
@@ -74,9 +77,9 @@
     /* Main POS layout */
     .pos-layout {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) 350px;
-      gap: 14px;
-      padding: 14px;
+      grid-template-columns: minmax(0, 1fr) minmax(300px, 360px);
+      gap: 12px;
+      padding: 12px;
       max-width: 1460px;
       margin: 0 auto;
     }
@@ -88,23 +91,25 @@
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 16px;
-      padding: 14px;
+      padding: 12px;
+      min-width: 0;
     }
 
     .cats {
       display: flex;
       flex-wrap: wrap;
-      gap: 8px;
+      gap: 7px;
       margin-bottom: 12px;
     }
     .cat-btn {
-      padding: 7px 14px;
+      padding: 6px 13px;
       border-radius: 999px;
       border: 1px solid var(--border);
       background: var(--surface-soft);
       font-weight: 600;
-      font-size: 13px;
+      font-size: 12.5px;
       cursor: pointer;
+      white-space: nowrap;
     }
     .cat-btn.active {
       background: var(--accent);
@@ -114,8 +119,8 @@
 
     .menu-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
-      gap: 12px;
+      grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+      gap: 11px;
     }
     .menu-card {
       border: 1px solid var(--border);
@@ -126,33 +131,34 @@
       flex-direction: column;
       cursor: pointer;
       transition: transform 0.12s ease, border-color 0.12s ease;
+      min-width: 0;
     }
     .menu-card:hover { transform: translateY(-2px); border-color: var(--accent); }
     .menu-card img {
       width: 100%;
-      height: 126px;
+      height: 124px;
       object-fit: cover;
       background: #e2e8f0;
       display: block;
     }
     .menu-card-body { padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; flex: 1; }
-    .menu-name { font-weight: 700; font-size: 14px; }
+    .menu-name { font-weight: 700; font-size: 14px; overflow-wrap: anywhere; }
     .menu-price { color: var(--accent-dark); font-weight: 700; font-size: 13px; }
     .menu-opt-hint { color: var(--muted); font-size: 11px; }
-    .menu-card-actions { padding: 0 12px 10px; display: flex; gap: 6px; }
-    .menu-card-actions .btn { flex: 1; padding: 5px 8px; font-size: 12px; }
+    .menu-card-actions { padding: 0 10px 10px; display: flex; gap: 6px; }
+    .menu-card-actions .btn { flex: 1; padding: 5px 6px; font-size: 12px; min-width: 0; }
 
     /* Bill / Table side */
     .table-tabs { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
-    .bill-list { display: flex; flex-direction: column; gap: 8px; max-height: 46vh; overflow-y: auto; }
+    .bill-list { display: flex; flex-direction: column; gap: 8px; max-height: 44vh; overflow-y: auto; }
     .bill-item {
       border: 1px solid var(--border);
       border-radius: 12px;
       padding: 10px;
       background: var(--surface-soft);
     }
-    .bill-top { display: flex; justify-content: space-between; font-weight: 700; font-size: 14px; }
-    .bill-sub { font-size: 12px; color: var(--muted); margin-top: 3px; }
+    .bill-top { display: flex; justify-content: space-between; gap: 8px; font-weight: 700; font-size: 13.5px; }
+    .bill-sub { font-size: 12px; color: var(--muted); margin-top: 3px; overflow-wrap: anywhere; }
     .bill-total {
       display: flex;
       justify-content: space-between;
@@ -163,8 +169,20 @@
       font-size: 18px;
       font-weight: 800;
     }
+    .bill-actions-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 7px;
+      margin-top: 10px;
+    }
+    .bill-actions-grid .btn {
+      white-space: normal;
+      line-height: 1.25;
+      padding: 8px 6px;
+      text-align: center;
+    }
 
-    /* Generic / Settings / Menu Manager / Category Modals */
+    /* Modals */
     .backdrop {
       position: fixed;
       inset: 0;
@@ -236,7 +254,7 @@
       .m-opt-row { grid-template-columns: 1fr 80px 38px; }
     }
 
-    /* Option Modal (Tablet Landscape: Left Hero / Right 2-Col Grid) */
+    /* Option Modal */
     .pos-opt-backdrop {
       position: fixed;
       inset: 0;
@@ -434,14 +452,14 @@
         <span>รวมโต๊ะ</span>
         <span id="billTotal">0 ฿</span>
       </div>
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px;">
+      <div class="bill-actions-grid">
         <button class="btn" id="btnPrintKitchen">พิมพ์ใบออเดอร์ (ครัว)</button>
         <button class="btn" id="btnShowQr">QR รับเงิน</button>
         <button class="btn" id="btnPrintReceipt">พิมพ์ใบเสร็จ</button>
         <button class="btn btn-primary" id="btnCheckout">ชำระเงิน / บันทึกบิล</button>
       </div>
-      <div style="display:flex; gap:8px; margin-top:6px;">
-        <button class="btn" style="flex:1;" id="btnConnectBt">เชื่อมต่อ BT</button>
+      <div class="bill-actions-grid" style="margin-top:6px;">
+        <button class="btn" id="btnConnectBt">เชื่อมต่อ BT</button>
         <button class="btn" id="btnClearTable">ล้างโต๊ะ</button>
       </div>
     </aside>
@@ -567,7 +585,7 @@
         <img id="posOptImg" class="pos-opt-hero-img" src="" alt="รูปเมนู" />
         <div class="pos-opt-meta">
           <span class="pos-opt-price-badge" id="posOptBaseBadge">ราคาฐาน 40 ฿</span>
-          <p class="pos-opt-desc" id="posOptDesc">เลือกเส้นและตัวเลือกเพิ่มเติมก่อนกดเพิ่มลงโต๊ะ</p>
+          <p class="pos-opt-desc" id="posOptDesc">เลือกตัวเลือกเพิ่มเติมก่อนกดเพิ่มลงโต๊ะ</p>
         </div>
       </div>
 
@@ -593,7 +611,7 @@
     (function () {
       const DEFAULT_DB_URL = "https://noodle-pos-bae13-default-rtdb.asia-southeast1.firebasedatabase.app";
       const DEFAULT_PROMPTPAY = "3340400491593";
-      const STORAGE_KEY = "noodle_pos_state_v2";
+      const STORAGE_KEY = "noodle_pos_state_v3";
 
       const NOODLE_PRESET_GROUPS = [
         {
@@ -691,6 +709,11 @@
         }
       ];
 
+      function sanitizeCategories(list, menu) {
+        const raw = [...(Array.isArray(list) ? list : []), ...(Array.isArray(menu) ? menu.map((m) => m.category || "ทั่วไป") : [])];
+        return [...new Set(raw.map((c) => String(c || "").trim()).filter((c) => c && c !== "ทั้งหมด"))];
+      }
+
       function loadState() {
         const params = new URLSearchParams(location.search);
         const queryDb = params.get("db");
@@ -698,16 +721,17 @@
           const raw = localStorage.getItem(STORAGE_KEY);
           const parsed = raw ? JSON.parse(raw) : {};
           const menu = Array.isArray(parsed.menu) && parsed.menu.length ? parsed.menu : DEFAULT_MENU;
-          const categories = Array.isArray(parsed.categories) && parsed.categories.length
-            ? parsed.categories
-            : [...new Set([...DEFAULT_CATEGORIES, ...menu.map((m) => m.category || "ทั่วไป")])];
+          const categories = sanitizeCategories(parsed.categories && parsed.categories.length ? parsed.categories : DEFAULT_CATEGORIES, menu);
+          const activeCategory = parsed.activeCategory === "ทั้งหมด" || categories.includes(parsed.activeCategory)
+            ? (parsed.activeCategory || "ทั้งหมด")
+            : "ทั้งหมด";
 
           return {
             shopName: parsed.shopName || "ก๋วยเตี๋ยวเรือแม่สายบัว สาขา1",
             promptPayId: parsed.promptPayId || DEFAULT_PROMPTPAY,
             dbUrl: (queryDb || parsed.dbUrl || DEFAULT_DB_URL).replace(/\/+$/, ""),
-            activeCategory: parsed.activeCategory || "ทั้งหมด",
-            activeTable: parsed.activeTable || TABLES[0],
+            activeCategory,
+            activeTable: TABLES.includes(parsed.activeTable) ? parsed.activeTable : TABLES[0],
             categories,
             menu,
             openBills: parsed.openBills || {},
@@ -745,11 +769,11 @@
       /* ===== Render Categories & Menu ===== */
       function renderCategories() {
         const bar = document.getElementById("categoryBar");
-        const allCats = [...new Set([...state.categories, ...state.menu.map((m) => m.category || "ทั่วไป")])];
-        const cats = ["ทั้งหมด", ...allCats];
+        state.categories = sanitizeCategories(state.categories, state.menu);
+        const cats = ["ทั้งหมด", ...state.categories];
 
         const dl = document.getElementById("catDatalist");
-        dl.innerHTML = allCats.map((c) => `<option value="${c}"></option>`).join("");
+        dl.innerHTML = state.categories.map((c) => `<option value="${c}"></option>`).join("");
 
         bar.innerHTML = "";
         cats.forEach((cat) => {
@@ -784,7 +808,7 @@
 
           const body = document.createElement("div");
           body.className = "menu-card-body";
-          const grpCount = (item.optionGroups || []).length;
+          const grpCount = Array.isArray(item.optionGroups) ? item.optionGroups.length : 0;
           body.innerHTML = `
             <div class="menu-name">${item.name}</div>
             <div class="menu-price">${formatBath(item.price)}</div>
@@ -890,9 +914,10 @@
             const nextName = prompt("ชื่อหัวข้อใหม่:", cat);
             if (!nextName || !nextName.trim()) return;
             const clean = nextName.trim();
+            if (clean === "ทั้งหมด") return alert("ใช้ชื่อ 'ทั้งหมด' ไม่ได้ครับ");
             state.menu.forEach((m) => { if (m.category === cat) m.category = clean; });
             state.categories[idx] = clean;
-            state.categories = [...new Set(state.categories)];
+            state.categories = sanitizeCategories(state.categories, state.menu);
             if (state.activeCategory === cat) state.activeCategory = clean;
             saveState();
             renderCatMgrList();
@@ -919,8 +944,8 @@
       document.getElementById("btnAddCat").addEventListener("click", () => {
         const input = document.getElementById("newCatInput");
         const name = input.value.trim();
-        if (!name) return;
-        if (!state.categories.includes(name)) state.categories.push(name);
+        if (!name || name === "ทั้งหมด") return;
+        state.categories = sanitizeCategories([...state.categories, name], state.menu);
         input.value = "";
         saveState();
         renderCatMgrList();
@@ -1074,7 +1099,7 @@
         const description = document.getElementById("mDesc").value.trim();
         if (!name) return alert("กรอกชื่อเมนูก่อนครับ");
 
-        if (!state.categories.includes(category)) state.categories.push(category);
+        state.categories = sanitizeCategories([...state.categories, category], state.menu);
         const optionGroups = collectOptionGroupsFromForm();
 
         if (editingMenuId) {
@@ -1348,7 +1373,7 @@
         if (!Array.isArray(state.menu) || !state.menu.length) return alert("เมนูว่าง ไม่ส่งทับ Cloud");
         const payload = {
           shopName: state.shopName,
-          categories: state.categories,
+          categories: sanitizeCategories(state.categories, state.menu),
           menu: state.menu,
           updatedAt: Date.now()
         };
@@ -1373,8 +1398,11 @@
         const data = await res.json();
         if (data && Array.isArray(data.menu) && data.menu.length) {
           state.menu = data.menu;
-          if (Array.isArray(data.categories) && data.categories.length) state.categories = data.categories;
+          state.categories = sanitizeCategories(data.categories, data.menu);
           if (data.shopName) state.shopName = data.shopName;
+          if (state.activeCategory !== "ทั้งหมด" && !state.categories.includes(state.activeCategory)) {
+            state.activeCategory = "ทั้งหมด";
+          }
           saveState();
           renderAll();
           setBadge("Cloud พร้อมซิงค์");

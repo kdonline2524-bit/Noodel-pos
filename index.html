@@ -252,7 +252,6 @@
       overflow-y: auto;
     }
 
-    /* ===== โหมดลูกค้า (Buffet-Style Compact List UI + Inline Stepper) ===== */
     html,
     body.order-mode {
       background: #f5f5f7;
@@ -621,6 +620,7 @@
           shopName: "ก๋วยเตี๋ยวเรือรสเด็ด", shopLogo: "", promptPayId: "0812345678",
           qrMode: "promptpay", qrImage: "", slipSize: "58", autoPrintOnBill: true,
           baseUrl: DEFAULT_BASE_URL, firebaseUrl: sanitizeDbUrl(keepFirebaseUrl || urlDb),
+          catalogUpdatedAt: 0,
           categories: [...DEFAULT_CATEGORIES], optionTemplates: cloneOptions(DEFAULT_OPTION_TEMPLATES),
           menu: cloneOptions(DEFAULT_MENU), openBills: [], pendingOrders: [], kitchenQueue: [],
           salesHistory: [], voidLogs: []
@@ -640,6 +640,7 @@
               slipSize: ["58", "80", "a4"].includes(p.slipSize) ? p.slipSize : "58",
               autoPrintOnBill: p.autoPrintOnBill !== false,
               baseUrl: sanitizeBaseUrl(p.baseUrl || DEFAULT_BASE_URL), firebaseUrl: sanitizeDbUrl(urlDb || p.firebaseUrl || ""),
+              catalogUpdatedAt: Number(p.catalogUpdatedAt || 0),
               categories: Array.isArray(p.categories) && p.categories.length ? p.categories : [...DEFAULT_CATEGORIES],
               optionTemplates: Array.isArray(p.optionTemplates) ? p.optionTemplates : cloneOptions(DEFAULT_OPTION_TEMPLATES),
               menu: Array.isArray(p.menu) && p.menu.length ? p.menu.map((m) => ({
@@ -1122,22 +1123,33 @@
           icon: m.icon || "🍜", image: await compressImageDataUrl(m.image || "", 240, 0.65),
           imageFit: normalizeFit(m.imageFit), optionGroups: cloneOptions(m.optionGroups || [])
         })));
+        const nowTs = Date.now();
         const catalog = {
           shopName: state.shopName || "ก๋วยเตี๋ยวเรือรสเด็ด", shopLogo: await compressImageDataUrl(state.shopLogo || "", 180, 0.62),
           promptPayId: state.promptPayId || "0812345678",
           qrMode: state.qrMode === "image" ? "image" : "promptpay",
           qrImage: await compressImageDataUrl(state.qrImage || "", 420, 0.78, 140000),
           categories: state.categories || [...DEFAULT_CATEGORIES], optionTemplates: cloneOptions(state.optionTemplates || []),
-          menu: menuWithCloudImg, updatedAt: Date.now()
+          menu: menuWithCloudImg, updatedAt: nowTs
         };
-        try { const res = await fetch(`${state.firebaseUrl}/menuCatalog.json`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(catalog) }); return res.ok; } catch { return false; }
+        try {
+          const res = await fetch(`${state.firebaseUrl}/menuCatalog.json`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(catalog) });
+          if (res.ok) {
+            state.catalogUpdatedAt = nowTs;
+            saveState(false);
+            return true;
+          }
+          return false;
+        } catch { return false; }
       }
 
       async function pullMenuCatalogFromCloud() {
         if (!state.firebaseUrl) return false;
         try {
-          const res = await fetch(`${state.firebaseUrl}/menuCatalog.json`); if (!res.ok) return false;
-          const data = await res.json(); if (!data || !Array.isArray(data.menu) || !data.menu.length) return false;
+          const res = await fetch(`${state.firebaseUrl}/menuCatalog.json?_t=${Date.now()}`, { cache: "no-store" });
+          if (!res.ok) return false;
+          const data = await res.json();
+          if (!data || !Array.isArray(data.menu) || !data.menu.length) return false;
           if (data.shopName) state.shopName = data.shopName;
           if (data.shopLogo) state.shopLogo = sanitizeImageUrl(data.shopLogo) || state.shopLogo;
           if (data.promptPayId) state.promptPayId = data.promptPayId;
@@ -1151,7 +1163,10 @@
             icon: m.icon || "🍜", image: sanitizeImageUrl(m.image || "") || localImgMap.get(m.id) || "",
             imageFit: normalizeFit(m.imageFit), optionGroups: Array.isArray(m.optionGroups) ? m.optionGroups : []
           }));
-          saveState(false); return true;
+          if (data.updatedAt) state.catalogUpdatedAt = Number(data.updatedAt);
+          if (!state.categories.includes(activeCategory)) activeCategory = "ทั้งหมด";
+          saveState(false);
+          return true;
         } catch { return false; }
       }
 
@@ -1237,6 +1252,15 @@
               const map = new Map((state.salesHistory || []).map((s, i) => [ensureSaleId(s, i), s]));
               for (const cs of cloudSales) if (!map.has(cs.saleId)) map.set(cs.saleId, cs);
               state.salesHistory = Array.from(map.values()).sort((a, b) => String(b.saleId).localeCompare(String(a.saleId)));
+            }
+          }
+          const cRes = await fetch(`${state.firebaseUrl}/menuCatalog.json?_t=${Date.now()}`, { cache: "no-store" });
+          if (cRes.ok) {
+            const catData = await cRes.json();
+            const cloudTs = Number(catData?.updatedAt || 0);
+            if (catData && Array.isArray(catData.menu) && catData.menu.length && cloudTs > Number(state.catalogUpdatedAt || 0)) {
+              await pullMenuCatalogFromCloud();
+              renderHeader(); renderCategories(); renderMenu();
             }
           }
           saveState(false);
@@ -1820,7 +1844,10 @@
             state.qrImage = draftQrImage;
             state.baseUrl = sanitizeBaseUrl(document.getElementById("cfgBase").value);
             state.firebaseUrl = cleanDb;
-            saveState(true); renderHeader(); await pushMenuCatalogToCloud(); startPolling(); closeModal();
+            saveState(true); renderHeader();
+            const pushed = await pushMenuCatalogToCloud();
+            startPolling(); closeModal();
+            if (cleanDb && !pushed) alert("บันทึกแล้ว แต่ส่งแคตตาล็อกขึ้น Firebase ไม่สำเร็จ");
           };
         };
         renderCfg();
@@ -1856,7 +1883,16 @@
       };
 
       document.getElementById("btnBtConnect").onclick = () => connectBluetoothPrinter(false);
-      document.getElementById("btnQuickSync").onclick = async () => { if (isOrderMode) { await pullMenuCatalogFromCloud(); renderHeader(); renderCategories(); renderMenu(); } else { await pushMenuCatalogToCloud(); await pollCloudOrders(); updateSyncBadge(); } };
+      document.getElementById("btnQuickSync").onclick = async () => {
+        const pulled = await pullMenuCatalogFromCloud();
+        if (pulled) {
+          renderHeader(); renderCategories(); renderMenu();
+        }
+        if (!isOrderMode) {
+          await pollCloudOrders();
+          updateSyncBadge();
+        }
+      };
       document.getElementById("btnCloseModal").onclick = closeModal;
       document.getElementById("modalBackdrop").onclick = (e) => { if (e.target.id === "modalBackdrop") closeModal(); };
       document.getElementById("menuSearch").oninput = (e) => { searchQuery = e.target.value; renderMenu(); };
@@ -1868,7 +1904,7 @@
       document.getElementById("btnQrModal").onclick = showQrModal;
       document.getElementById("btnMenuModal").onclick = () => showMenuModal(null);
       document.getElementById("btnSettingsModal").onclick = showSettingsModal;
-      document.getElementById("btnSelfTest").onclick = () => openModal("Self-Test", `<div class="check-item">✓ PWA + Buffet List Customer UI + Inline +/- Stepper + Clip Overflow Lock + Sticky Cart Bar + Logo Upload + Speech Queue + Auto-print BT (${state.autoPrintOnBill !== false ? "ON" : "OFF"}) + BT Reset/Queue (72B/52ms) + Margin Pad (26px) + Receipt Footer Padding (y+130) + ESC/POS Raster (lum 175) + Cart Column 330px + QR + CSV + Void Log พร้อมใช้งาน</div>`);
+      document.getElementById("btnSelfTest").onclick = () => openModal("Self-Test", `<div class="check-item">✓ PWA + Cloud-First Sync + Anti-Overwrite Guard + Buffet List Customer UI + Inline +/- Stepper + Clip Overflow Lock + Sticky Cart Bar + Logo Upload + Speech Queue + Auto-print BT (${state.autoPrintOnBill !== false ? "ON" : "OFF"}) + BT Reset/Queue (72B/52ms) + Margin Pad (26px) + Receipt Footer Padding (y+130) + ESC/POS Raster (lum 175) + Cart Column 330px + QR + CSV + Void Log พร้อมใช้งาน</div>`);
       document.getElementById("btnKitchenModal").onclick = showKitchenModal;
       document.getElementById("btnPendingModal").onclick = showPendingModal;
       document.getElementById("btnHistoryModal").onclick = () => { historyViewMode = "sales"; showHistoryModal(getTodayKey(), getTodayKey().slice(0, 7)); };
@@ -1917,12 +1953,24 @@
       if (channel) channel.onmessage = (ev) => { if (ev.data?.type === "STATE_UPDATED") { state = loadState(); renderHeader(); renderCategories(); renderMenu(); renderPendingQueue(); renderOpenBills(); } };
 
       renderHeader(); renderTableSelect(); renderCategories(); renderMenu(); renderCart(); renderPendingQueue(); renderOpenBills();
-      if (state.firebaseUrl) { if (!isOrderMode) pushMenuCatalogToCloud(); startPolling(); }
+      if (state.firebaseUrl) {
+        (async () => {
+          const pulled = await pullMenuCatalogFromCloud();
+          if (pulled) {
+            renderHeader(); renderCategories(); renderMenu();
+          }
+          startPolling();
+        })();
+      }
     })();
   </script>
   <script>
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js").catch(() => {});
+      navigator.serviceWorker.getRegistrations().then((regs) => {
+        regs.forEach((r) => r.unregister());
+      }).finally(() => {
+        navigator.serviceWorker.register("./sw.js?v=20261226-pos").catch(() => {});
+      });
     }
   </script>
 </body>

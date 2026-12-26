@@ -1068,7 +1068,7 @@
         });
       }
 
-      /* Bluetooth 1-bit Raster Print */
+      /* Bluetooth 1-bit Raster Band Print */
       async function connectBluetoothPrinter() {
         if (!navigator.bluetooth) return alert("เบราว์เซอร์ไม่รองรับ Web Bluetooth");
         const device = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: ["000018f0-0000-1000-8000-00805f9b34fb"] });
@@ -1083,7 +1083,7 @@
 
       async function writeBtBytes(bytes) {
         if (!btCharacteristic) return false;
-        const chunkSize = 140;
+        const chunkSize = 120;
         for (let i = 0; i < bytes.length; i += chunkSize) {
           const slice = bytes.slice(i, i + chunkSize);
           if (btCharacteristic.properties.writeWithoutResponse) {
@@ -1091,9 +1091,7 @@
           } else {
             await btCharacteristic.writeValue(slice);
           }
-          if (i > 0 && i % (chunkSize * 12) === 0) {
-            await sleep(35);
-          }
+          await sleep(16);
         }
         return true;
       }
@@ -1116,135 +1114,13 @@
         return lines;
       }
 
-      async function renderTicketRasterBytes(title, tableName, items, total, note) {
-        const width = 384;
-        const pad = 10;
-        const innerW = width - pad * 2;
-        const scratch = document.createElement("canvas").getContext("2d");
-
-        const blocks = [];
-        let estHeight = 340;
-
-        items.forEach((x) => {
-          const qty = Number(x.qty || 1);
-          const priceStr = formatBath(x.totalPrice);
-          scratch.font = "bold 25px sans-serif";
-          const priceW = scratch.measureText(priceStr).width + 12;
-          const nameLines = wrapCanvasText(scratch, `${qty}x ${x.name}`, Math.max(120, innerW - priceW));
-
-          const opts = (x.options || []).map((o) => o.label).filter(Boolean).join(", ");
-          const optLines = [];
-          if (opts) {
-            scratch.font = "bold 24px sans-serif";
-            const wrapped = wrapCanvasText(scratch, opts, innerW - 32);
-            wrapped.forEach((line, idx) => optLines.push(`${idx === 0 ? "└ " : "  "}${line}`));
-          }
-          const noteLines = [];
-          if (x.note) {
-            scratch.font = "bold 22px sans-serif";
-            const wrapped = wrapCanvasText(scratch, `หมายเหตุ: ${x.note}`, innerW - 32);
-            wrapped.forEach((line) => noteLines.push(`  * ${line}`));
-          }
-
-          blocks.push({ nameLines, priceStr, optLines, noteLines });
-          estHeight += nameLines.length * 36 + optLines.length * 34 + noteLines.length * 32 + 26;
-        });
-
-        const c = document.createElement("canvas");
-        c.width = width;
-        c.height = Math.max(820, estHeight + 240);
-        const ctx = c.getContext("2d");
-
-        ctx.fillStyle = "#fff";
-        ctx.fillRect(0, 0, width, c.height);
-        ctx.fillStyle = "#000";
-        ctx.textBaseline = "top";
-
-        let y = 12;
-        const drawDashedLine = () => {
-          ctx.save();
-          ctx.setLineDash([7, 4]);
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.moveTo(pad, y + 5);
-          ctx.lineTo(width - pad, y + 5);
-          ctx.stroke();
-          ctx.restore();
-          y += 22;
-        };
-
-        // Header
-        ctx.font = "bold 28px sans-serif";
-        ctx.textAlign = "center";
-        wrapCanvasText(ctx, state.shopName, innerW).forEach((line) => {
-          ctx.fillText(line, width / 2, y);
-          y += 36;
-        });
-
-        ctx.font = "bold 24px sans-serif";
-        ctx.fillText(`${title} · ${tableName}`, width / 2, y);
-        y += 32;
-
-        const timeStr = new Date().toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" });
-        ctx.font = "bold 20px sans-serif";
-        ctx.fillText(`เวลา ${timeStr} น.`, width / 2, y);
-        y += 30;
-
-        drawDashedLine();
-
-        // Items
-        blocks.forEach((b) => {
-          ctx.font = "bold 25px sans-serif";
-          ctx.textAlign = "left";
-          b.nameLines.forEach((line, idx) => {
-            ctx.fillText(line, pad, y);
-            if (idx === 0) {
-              ctx.textAlign = "right";
-              ctx.fillText(b.priceStr, width - pad, y);
-              ctx.textAlign = "left";
-            }
-            y += 34;
-          });
-
-          if (b.optLines.length) {
-            ctx.font = "bold 24px sans-serif";
-            b.optLines.forEach((line) => {
-              ctx.fillText(line, pad + 8, y);
-              y += 32;
-            });
-          }
-
-          if (b.noteLines.length) {
-            ctx.font = "bold 22px sans-serif";
-            b.noteLines.forEach((line) => {
-              ctx.fillText(line, pad + 8, y);
-              y += 30;
-            });
-          }
-
-          y += 14;
-        });
-
-        drawDashedLine();
-
-        // Total
-        ctx.font = "bold 28px sans-serif";
-        ctx.textAlign = "left";
-        ctx.fillText("รวมทั้งสิ้น", pad, y);
-        ctx.textAlign = "right";
-        ctx.fillText(formatBath(total), width - pad, y);
-        y += 48;
-
-        // Footer + compact feed margin
-        ctx.textAlign = "center";
-        ctx.font = "bold 24px sans-serif";
-        ctx.fillText(note, width / 2, y);
-        y += 64;
-
-        const h = Math.min(c.height, Math.ceil(y));
-        const imgData = ctx.getImageData(0, 0, width, h).data;
+      function canvasToRasterBand(canvas, height, withInit = false, withFeedCut = false) {
+        const width = canvas.width;
+        const h = Math.max(2, Math.min(canvas.height, Math.ceil(height)));
+        const imgData = canvas.getContext("2d").getImageData(0, 0, width, h).data;
         const bpr = width / 8;
         const raster = new Uint8Array(bpr * h);
+
         for (let r = 0; r < h; r++) {
           for (let col = 0; col < width; col++) {
             const idx = (r * width + col) * 4;
@@ -1253,13 +1129,143 @@
             }
           }
         }
-        const hdr = new Uint8Array([0x1b, 0x40, 0x1d, 0x76, 0x30, 0x00, bpr & 255, (bpr >> 8) & 255, h & 255, (h >> 8) & 255]);
-        const cut = new Uint8Array([0x0a, 0x0a, 0x0a, 0x0a, 0x1d, 0x56, 0x41, 0x03]);
-        const out = new Uint8Array(hdr.length + raster.length + cut.length);
-        out.set(hdr, 0);
-        out.set(raster, hdr.length);
-        out.set(cut, hdr.length + raster.length);
+
+        const init = withInit ? new Uint8Array([0x1b, 0x40]) : new Uint8Array(0);
+        const hdr = new Uint8Array([
+          0x1d, 0x76, 0x30, 0x00,
+          bpr & 255, (bpr >> 8) & 255,
+          h & 255, (h >> 8) & 255
+        ]);
+        const cut = withFeedCut
+          ? new Uint8Array([0x0a, 0x0a, 0x0a, 0x0a, 0x1d, 0x56, 0x41, 0x03])
+          : new Uint8Array(0);
+
+        const out = new Uint8Array(init.length + hdr.length + raster.length + cut.length);
+        let pos = 0;
+        out.set(init, pos); pos += init.length;
+        out.set(hdr, pos); pos += hdr.length;
+        out.set(raster, pos); pos += raster.length;
+        out.set(cut, pos);
         return out;
+      }
+
+      function makeTicketCanvas(height = 260) {
+        const c = document.createElement("canvas");
+        c.width = 384;
+        c.height = height;
+        const ctx = c.getContext("2d");
+        ctx.fillStyle = "#fff";
+        ctx.fillRect(0, 0, c.width, c.height);
+        ctx.fillStyle = "#000";
+        ctx.textBaseline = "top";
+        return { c, ctx };
+      }
+
+      function drawDashedLineOnBand(ctx, width, pad, y) {
+        ctx.save();
+        ctx.setLineDash([7, 4]);
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(pad, y + 5);
+        ctx.lineTo(width - pad, y + 5);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      async function printTicketByBands(title, tableName, items, total, footerNote) {
+        const width = 384;
+        const pad = 10;
+        const innerW = width - pad * 2;
+
+        // 1) Header band
+        {
+          const { c, ctx } = makeTicketCanvas(220);
+          let y = 10;
+          ctx.font = "bold 28px sans-serif";
+          ctx.textAlign = "center";
+          wrapCanvasText(ctx, state.shopName, innerW).forEach((line) => {
+            ctx.fillText(line, width / 2, y);
+            y += 36;
+          });
+          ctx.font = "bold 24px sans-serif";
+          ctx.fillText(`${title} · ${tableName}`, width / 2, y);
+          y += 32;
+          const timeStr = new Date().toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" });
+          ctx.font = "bold 20px sans-serif";
+          ctx.fillText(`เวลา ${timeStr} น.`, width / 2, y);
+          y += 30;
+          drawDashedLineOnBand(ctx, width, pad, y);
+          y += 20;
+
+          await writeBtBytes(canvasToRasterBand(c, y, true, false));
+          await sleep(140);
+        }
+
+        // 2) Item bands (1 item per band so buffer never overflows)
+        for (const x of items) {
+          const qty = Number(x.qty || 1);
+          const priceStr = formatBath(x.totalPrice);
+          const { c, ctx } = makeTicketCanvas(320);
+          let y = 4;
+
+          ctx.font = "bold 25px sans-serif";
+          const priceW = ctx.measureText(priceStr).width + 12;
+          const nameLines = wrapCanvasText(ctx, `${qty}x ${x.name}`, Math.max(120, innerW - priceW));
+          ctx.textAlign = "left";
+          nameLines.forEach((line, idx) => {
+            ctx.fillText(line, pad, y);
+            if (idx === 0) {
+              ctx.textAlign = "right";
+              ctx.fillText(priceStr, width - pad, y);
+              ctx.textAlign = "left";
+            }
+            y += 34;
+          });
+
+          const opts = (x.options || []).map((o) => o.label).filter(Boolean).join(", ");
+          if (opts) {
+            ctx.font = "bold 24px sans-serif";
+            wrapCanvasText(ctx, opts, innerW - 32).forEach((line, idx) => {
+              ctx.fillText(`${idx === 0 ? "└ " : "  "}${line}`, pad + 8, y);
+              y += 32;
+            });
+          }
+
+          if (x.note) {
+            ctx.font = "bold 22px sans-serif";
+            wrapCanvasText(ctx, `หมายเหตุ: ${x.note}`, innerW - 32).forEach((line) => {
+              ctx.fillText(`  * ${line}`, pad + 8, y);
+              y += 30;
+            });
+          }
+
+          y += 14;
+          await writeBtBytes(canvasToRasterBand(c, y, false, false));
+          await sleep(140);
+        }
+
+        // 3) Total + Footer + Cut band
+        {
+          const { c, ctx } = makeTicketCanvas(240);
+          let y = 4;
+          drawDashedLineOnBand(ctx, width, pad, y);
+          y += 22;
+
+          ctx.font = "bold 28px sans-serif";
+          ctx.textAlign = "left";
+          ctx.fillText("รวมทั้งสิ้น", pad, y);
+          ctx.textAlign = "right";
+          ctx.fillText(formatBath(total), width - pad, y);
+          y += 46;
+
+          ctx.textAlign = "center";
+          ctx.font = "bold 24px sans-serif";
+          ctx.fillText(footerNote, width / 2, y);
+          y += 52;
+
+          await writeBtBytes(canvasToRasterBand(c, y, false, true));
+          await sleep(220);
+        }
       }
 
       async function printTicket(mode) {
@@ -1272,9 +1278,7 @@
           const title = mode === "kitchen" ? "ใบรับออเดอร์ (ครัว)" : "ใบเสร็จรับเงิน";
           const footer = mode === "kitchen" ? "ทำตามคิว" : "ขอบคุณค่ะ";
           if (btCharacteristic) {
-            const bytes = await renderTicketRasterBytes(title, state.activeTable, items, total, footer);
-            await writeBtBytes(bytes);
-            await sleep(250);
+            await printTicketByBands(title, state.activeTable, items, total, footer);
             return;
           }
           window.print();

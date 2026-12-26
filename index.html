@@ -612,6 +612,7 @@
       let state = loadState();
       let searchQuery = "";
       let btCharacteristic = null;
+      let isPrintingTicket = false;
       let pendingImageDataUrl = "";
       let editingMenuId = null;
 
@@ -1082,11 +1083,17 @@
 
       async function writeBtBytes(bytes) {
         if (!btCharacteristic) return false;
-        for (let i = 0; i < bytes.length; i += 140) {
-          const slice = bytes.slice(i, i + 140);
-          if (btCharacteristic.properties.writeWithoutResponse) await btCharacteristic.writeValueWithoutResponse(slice);
-          else await btCharacteristic.writeValue(slice);
-          if (i % 1400 === 0) await sleep(18);
+        const chunkSize = 140;
+        for (let i = 0; i < bytes.length; i += chunkSize) {
+          const slice = bytes.slice(i, i + chunkSize);
+          if (btCharacteristic.properties.writeWithoutResponse) {
+            await btCharacteristic.writeValueWithoutResponse(slice);
+          } else {
+            await btCharacteristic.writeValue(slice);
+          }
+          if (i > 0 && i % (chunkSize * 12) === 0) {
+            await sleep(35);
+          }
         }
         return true;
       }
@@ -1145,7 +1152,7 @@
 
         const c = document.createElement("canvas");
         c.width = width;
-        c.height = Math.max(920, estHeight + 360);
+        c.height = Math.max(820, estHeight + 240);
         const ctx = c.getContext("2d");
 
         ctx.fillStyle = "#fff";
@@ -1228,11 +1235,11 @@
         ctx.fillText(formatBath(total), width - pad, y);
         y += 48;
 
-        // Footer + generous feed margin
+        // Footer + compact feed margin
         ctx.textAlign = "center";
         ctx.font = "bold 24px sans-serif";
         ctx.fillText(note, width / 2, y);
-        y += 190;
+        y += 64;
 
         const h = Math.min(c.height, Math.ceil(y));
         const imgData = ctx.getImageData(0, 0, width, h).data;
@@ -1247,7 +1254,7 @@
           }
         }
         const hdr = new Uint8Array([0x1b, 0x40, 0x1d, 0x76, 0x30, 0x00, bpr & 255, (bpr >> 8) & 255, h & 255, (h >> 8) & 255]);
-        const cut = new Uint8Array([0x0a, 0x0a, 0x0a, 0x0a, 0x0a, 0x0a, 0x1d, 0x56, 0x41, 0x03]);
+        const cut = new Uint8Array([0x0a, 0x0a, 0x0a, 0x0a, 0x1d, 0x56, 0x41, 0x03]);
         const out = new Uint8Array(hdr.length + raster.length + cut.length);
         out.set(hdr, 0);
         out.set(raster, hdr.length);
@@ -1256,18 +1263,24 @@
       }
 
       async function printTicket(mode) {
+        if (isPrintingTicket) return;
         const items = state.openBills[state.activeTable] || [];
         if (!items.length) return alert("ยังไม่มีรายการในโต๊ะนี้");
-        const total = items.reduce((s, x) => s + Number(x.totalPrice || 0), 0);
-        const title = mode === "kitchen" ? "ใบรับออเดอร์ (ครัว)" : "ใบเสร็จรับเงิน";
-        const footer = mode === "kitchen" ? "ทำตามคิว" : "ขอบคุณค่ะ";
-        if (btCharacteristic) {
-          const bytes = await renderTicketRasterBytes(title, state.activeTable, items, total, footer);
-          await writeBtBytes(bytes);
-          await sleep(120);
-          return;
+        isPrintingTicket = true;
+        try {
+          const total = items.reduce((s, x) => s + Number(x.totalPrice || 0), 0);
+          const title = mode === "kitchen" ? "ใบรับออเดอร์ (ครัว)" : "ใบเสร็จรับเงิน";
+          const footer = mode === "kitchen" ? "ทำตามคิว" : "ขอบคุณค่ะ";
+          if (btCharacteristic) {
+            const bytes = await renderTicketRasterBytes(title, state.activeTable, items, total, footer);
+            await writeBtBytes(bytes);
+            await sleep(250);
+            return;
+          }
+          window.print();
+        } finally {
+          isPrintingTicket = false;
         }
-        window.print();
       }
 
       /* Sync & Settings */

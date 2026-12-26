@@ -1111,37 +1111,41 @@
 
       async function renderTicketRasterBytes(title, tableName, items, total, note) {
         const width = 384;
-        const pad = 12;
+        const pad = 10;
         const innerW = width - pad * 2;
         const scratch = document.createElement("canvas").getContext("2d");
 
         const blocks = [];
-        let estHeight = 280;
+        let estHeight = 320;
 
         items.forEach((x) => {
           const qty = Number(x.qty || 1);
           const priceStr = formatBath(x.totalPrice);
+          scratch.font = "bold 25px sans-serif";
+          const priceW = scratch.measureText(priceStr).width + 12;
+          const nameLines = wrapCanvasText(scratch, `${qty}x ${x.name}`, Math.max(120, innerW - priceW));
+
           const opts = (x.options || []).map((o) => o.label).filter(Boolean).join(", ");
           const optLines = [];
           if (opts) {
-            scratch.font = "bold 18px sans-serif";
-            const wrapped = wrapCanvasText(scratch, opts, innerW - 26);
+            scratch.font = "bold 24px sans-serif";
+            const wrapped = wrapCanvasText(scratch, opts, innerW - 32);
             wrapped.forEach((line, idx) => optLines.push(`${idx === 0 ? "└ " : "  "}${line}`));
           }
           const noteLines = [];
           if (x.note) {
-            scratch.font = "17px sans-serif";
-            const wrapped = wrapCanvasText(scratch, `หมายเหตุ: ${x.note}`, innerW - 26);
+            scratch.font = "bold 22px sans-serif";
+            const wrapped = wrapCanvasText(scratch, `หมายเหตุ: ${x.note}`, innerW - 32);
             wrapped.forEach((line) => noteLines.push(`  * ${line}`));
           }
 
-          blocks.push({ qty, name: x.name, priceStr, optLines, noteLines });
-          estHeight += 38 + optLines.length * 26 + noteLines.length * 24 + 20;
+          blocks.push({ nameLines, priceStr, optLines, noteLines });
+          estHeight += nameLines.length * 36 + optLines.length * 34 + noteLines.length * 32 + 24;
         });
 
         const c = document.createElement("canvas");
         c.width = width;
-        c.height = Math.max(680, estHeight + 240);
+        c.height = Math.max(820, estHeight + 280);
         const ctx = c.getContext("2d");
 
         ctx.fillStyle = "#fff";
@@ -1152,86 +1156,83 @@
         let y = 12;
         const drawDashedLine = () => {
           ctx.save();
-          ctx.setLineDash([6, 4]);
-          ctx.lineWidth = 1.5;
+          ctx.setLineDash([7, 4]);
+          ctx.lineWidth = 2;
           ctx.beginPath();
-          ctx.moveTo(pad, y + 4);
-          ctx.lineTo(width - pad, y + 4);
+          ctx.moveTo(pad, y + 5);
+          ctx.lineTo(width - pad, y + 5);
           ctx.stroke();
           ctx.restore();
-          y += 18;
+          y += 22;
         };
 
         // Header
-        ctx.font = "bold 24px sans-serif";
+        ctx.font = "bold 28px sans-serif";
         ctx.textAlign = "center";
         wrapCanvasText(ctx, state.shopName, innerW).forEach((line) => {
           ctx.fillText(line, width / 2, y);
-          y += 30;
+          y += 36;
         });
 
-        ctx.font = "bold 19px sans-serif";
+        ctx.font = "bold 24px sans-serif";
         ctx.fillText(`${title} · ${tableName}`, width / 2, y);
-        y += 26;
+        y += 32;
 
         const timeStr = new Date().toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" });
-        ctx.font = "15px sans-serif";
+        ctx.font = "bold 20px sans-serif";
         ctx.fillText(`เวลา ${timeStr} น.`, width / 2, y);
-        y += 26;
+        y += 30;
 
         drawDashedLine();
 
         // Items
         blocks.forEach((b) => {
-          ctx.font = "bold 19px sans-serif";
-          ctx.textAlign = "right";
-          const priceW = ctx.measureText(b.priceStr).width + 10;
+          ctx.font = "bold 25px sans-serif";
           ctx.textAlign = "left";
-          const nameLines = wrapCanvasText(ctx, `${b.qty}x ${b.name}`, innerW - priceW);
-          nameLines.forEach((line, idx) => {
+          b.nameLines.forEach((line, idx) => {
             ctx.fillText(line, pad, y);
             if (idx === 0) {
               ctx.textAlign = "right";
               ctx.fillText(b.priceStr, width - pad, y);
               ctx.textAlign = "left";
             }
-            y += 26;
+            y += 34;
           });
 
           if (b.optLines.length) {
-            ctx.font = "bold 18px sans-serif";
+            ctx.font = "bold 24px sans-serif";
             b.optLines.forEach((line) => {
               ctx.fillText(line, pad + 8, y);
-              y += 24;
+              y += 32;
             });
           }
 
           if (b.noteLines.length) {
-            ctx.font = "17px sans-serif";
+            ctx.font = "bold 22px sans-serif";
             b.noteLines.forEach((line) => {
               ctx.fillText(line, pad + 8, y);
-              y += 22;
+              y += 30;
             });
           }
 
-          y += 12;
+          y += 14;
         });
 
         drawDashedLine();
 
         // Total
-        ctx.font = "bold 23px sans-serif";
+        ctx.font = "bold 28px sans-serif";
         ctx.textAlign = "left";
         ctx.fillText("รวมทั้งสิ้น", pad, y);
         ctx.textAlign = "right";
         ctx.fillText(formatBath(total), width - pad, y);
-        y += 40;
+        y += 46;
 
         // Footer + feed margin
         ctx.textAlign = "center";
-        ctx.font = "bold 19px sans-serif";
+        ctx.font = "bold 24px sans-serif";
         ctx.fillText(note, width / 2, y);
-        y += 120;
+        y += 130;
 
         const h = Math.min(c.height, Math.ceil(y));
         const imgData = ctx.getImageData(0, 0, width, h).data;

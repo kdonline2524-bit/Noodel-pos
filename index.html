@@ -490,14 +490,16 @@
 
       <div class="field">
         <label>ชื่อเมนู</label>
-        <input id="mName" type="text" placeholder="เช่น เย็นตาโฟต้มยำ, ข้าวกะเพราหมูกรอบ" />
+        <input id="mName" type="text" placeholder="เช่น น้ำอัดลม, เย็นตาโฟต้มยำ, ข้าวกะเพราหมูกรอบ" />
       </div>
 
       <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
         <div class="field">
-          <label>หมวดหมู่ (เลือกหรือพิมพ์ใหม่ได้)</label>
-          <input id="mCat" list="catDatalist" type="text" value="ก๋วยเตี๋ยว" />
-          <datalist id="catDatalist"></datalist>
+          <label>หมวดหมู่</label>
+          <div style="display:flex; gap:6px;">
+            <select id="mCat" style="flex:1; padding:9px 12px; border:1px solid var(--border); border-radius:10px; font-size:14px; background:#fff;"></select>
+            <button type="button" class="btn" id="btnQuickNewCat">+ หมวดใหม่</button>
+          </div>
         </div>
         <div class="field">
           <label>ราคาฐาน (บาท)</label>
@@ -611,7 +613,7 @@
     (function () {
       const DEFAULT_DB_URL = "https://noodle-pos-bae13-default-rtdb.asia-southeast1.firebasedatabase.app";
       const DEFAULT_PROMPTPAY = "3340400491593";
-      const STORAGE_KEY = "noodle_pos_state_v3";
+      const STORAGE_KEY = "noodle_pos_state_v4";
 
       const NOODLE_PRESET_GROUPS = [
         {
@@ -771,9 +773,6 @@
         const bar = document.getElementById("categoryBar");
         state.categories = sanitizeCategories(state.categories, state.menu);
         const cats = ["ทั้งหมด", ...state.categories];
-
-        const dl = document.getElementById("catDatalist");
-        dl.innerHTML = state.categories.map((c) => `<option value="${c}"></option>`).join("");
 
         bar.innerHTML = "";
         cats.forEach((cat) => {
@@ -954,11 +953,22 @@
 
       /* ===== Menu Manager + WebP Compression + Options ===== */
       const menuMgrModal = document.getElementById("menuMgrModal");
+      const mCatSelect = document.getElementById("mCat");
       const mFileInput = document.getElementById("mFile");
       const mPreview = document.getElementById("mPreview");
       const mGroupsContainer = document.getElementById("mOptionGroups");
       let pendingImageDataUrl = "";
       let editingMenuId = null;
+
+      function populateMenuCatSelect(selectedCat) {
+        const cats = sanitizeCategories(state.categories, state.menu);
+        mCatSelect.innerHTML = cats.map((c) => `<option value="${c}">${c}</option>`).join("");
+        if (selectedCat && cats.includes(selectedCat)) {
+          mCatSelect.value = selectedCat;
+        } else if (cats.length) {
+          mCatSelect.value = cats[0];
+        }
+      }
 
       function compressImageToWebp(file, maxWidth = 560, quality = 0.72) {
         return new Promise((resolve, reject) => {
@@ -1042,7 +1052,7 @@
         editingMenuId = item ? item.id : null;
         document.getElementById("menuMgrTitle").textContent = item ? `แก้ไขเมนู: ${item.name}` : "เพิ่มเมนูใหม่";
         document.getElementById("mName").value = item ? item.name : "";
-        document.getElementById("mCat").value = item ? item.category : (state.categories[0] || "ก๋วยเตี๋ยว");
+        populateMenuCatSelect(item ? item.category : (state.categories[0] || "ก๋วยเตี๋ยว"));
         document.getElementById("mPrice").value = item ? item.price : 40;
         document.getElementById("mDesc").value = item ? (item.description || "") : "";
         pendingImageDataUrl = item ? (item.image || "") : "";
@@ -1065,6 +1075,17 @@
       }
 
       function closeMenuMgr() { menuMgrModal.classList.remove("is-open"); }
+
+      document.getElementById("btnQuickNewCat").addEventListener("click", () => {
+        const name = prompt("พิมพ์ชื่อหมวดหมู่ใหม่ เช่น เครื่องดื่ม");
+        if (!name || !name.trim()) return;
+        const clean = name.trim();
+        if (clean === "ทั้งหมด") return alert("ใช้ชื่อ 'ทั้งหมด' ไม่ได้ครับ");
+        state.categories = sanitizeCategories([...state.categories, clean], state.menu);
+        saveState();
+        populateMenuCatSelect(clean);
+        renderCategories();
+      });
 
       document.getElementById("btnOpenMenuMgr").addEventListener("click", () => openMenuMgr(null));
       document.getElementById("btnCloseMenuMgr").addEventListener("click", closeMenuMgr);
@@ -1094,7 +1115,7 @@
 
       document.getElementById("btnSaveMenuItem").addEventListener("click", () => {
         const name = document.getElementById("mName").value.trim();
-        const category = document.getElementById("mCat").value.trim() || "ทั่วไป";
+        const category = mCatSelect.value || "ทั่วไป";
         const price = Number(document.getElementById("mPrice").value || 0);
         const description = document.getElementById("mDesc").value.trim();
         if (!name) return alert("กรอกชื่อเมนูก่อนครับ");

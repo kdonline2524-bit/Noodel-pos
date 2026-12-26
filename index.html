@@ -29,6 +29,7 @@
     }
     body.customer-mode { background: #ffffff; }
     body.customer-mode .staff-only { display: none !important; }
+    body.customer-mode #custTablePin { display: none !important; }
     body.customer-mode .pos-layout {
       grid-template-columns: 1fr;
       max-width: 680px;
@@ -422,7 +423,7 @@
       </div>
 
       <div id="customerSubmitBox" style="display:none; margin-top:10px; gap:8px; flex-direction:row; align-items:center;">
-        <input id="custTablePin" type="text" placeholder="รหัสโต๊ะ (PIN)" style="width:126px; padding:10px 12px; border:1px solid var(--border); border-radius:12px; font-size:14px;" />
+        <input id="custTablePin" type="hidden" />
         <button class="btn btn-primary" id="btnCustomerSendOrder" style="flex:1; padding:11px; border-radius:12px;">ส่งออเดอร์เข้าครัว</button>
       </div>
 
@@ -534,7 +535,6 @@
       <div class="field"><label>ชื่อร้าน</label><input id="cfgShopName" type="text" /></div>
       <div class="field"><label>PromptPay ID</label><input id="cfgPromptPay" type="text" /></div>
       <div class="field"><label>Firebase DB URL</label><input id="cfgDbUrl" type="text" /></div>
-      <div class="field"><label>รหัสกันส่งมั่วประจำโต๊ะ (PIN)</label><input id="cfgTablePin" type="text" /></div>
       <div style="display:flex; gap:8px; justify-content:flex-end;">
         <button class="btn" id="btnSaveConfig">บันทึกการตั้งค่า</button>
         <button class="btn btn-primary" id="btnSaveAndSync">บันทึก &amp; ซิงค์เมนู</button>
@@ -598,7 +598,6 @@
       const params = new URLSearchParams(location.search);
       const isCustomerOrder = params.get("order") === "1";
       const paramTable = params.get("table");
-      const paramPin = params.get("pin") || "";
 
       const NOODLE_PRESET_GROUPS = [
         { title: "เลือกเส้น", type: "radio", options: [{ label: "บะหมี่", price: 0 }, { label: "เส้นเล็ก", price: 0 }, { label: "เส้นใหญ่", price: 0 }, { label: "เส้นหมี่ขาว", price: 0 }, { label: "เส้นมาม่า", price: 0 }, { label: "เพิ่มวุ้นเส้น", price: 0 }] },
@@ -628,7 +627,6 @@
             shopName: raw.shopName || "ก๋วยเตี๋ยวเรือแม่สายบัว สาขา1",
             promptPayId: raw.promptPayId || DEFAULT_PROMPTPAY,
             dbUrl: (params.get("db") || raw.dbUrl || DEFAULT_DB_URL).replace(/\/+$/, ""),
-            tablePin: raw.tablePin || "1234",
             activeCategory: isCustomerOrder ? defaultCustCat : "ทั้งหมด",
             activeTable: TABLES.includes(paramTable) ? paramTable : (TABLES.includes(raw.activeTable) ? raw.activeTable : TABLES[0]),
             categories,
@@ -637,7 +635,7 @@
             salesHistory: Array.isArray(raw.salesHistory) ? raw.salesHistory : []
           };
         } catch {
-          return { shopName: "ก๋วยเตี๋ยวเรือแม่สายบัว สาขา1", promptPayId: DEFAULT_PROMPTPAY, dbUrl: DEFAULT_DB_URL, tablePin: "1234", activeCategory: isCustomerOrder ? "ก๋วยเตี๋ยว" : "ทั้งหมด", activeTable: TABLES[0], categories: DEFAULT_CATEGORIES, menu: DEFAULT_MENU, openBills: {}, salesHistory: [] };
+          return { shopName: "ก๋วยเตี๋ยวเรือแม่สายบัว สาขา1", promptPayId: DEFAULT_PROMPTPAY, dbUrl: DEFAULT_DB_URL, activeCategory: isCustomerOrder ? "ก๋วยเตี๋ยว" : "ทั้งหมด", activeTable: TABLES[0], categories: DEFAULT_CATEGORIES, menu: DEFAULT_MENU, openBills: {}, salesHistory: [] };
         }
       }
 
@@ -653,10 +651,6 @@
         document.getElementById("customerSubmitBox").style.display = "flex";
         document.getElementById("billTotalLabel").textContent = `รวม · ${state.activeTable}`;
         document.getElementById("syncBadge").textContent = state.activeTable;
-        const pinInput = document.getElementById("custTablePin");
-        if (pinInput && paramPin && !pinInput.value) {
-          pinInput.value = paramPin;
-        }
       }
 
       function saveState() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
@@ -1044,11 +1038,11 @@
       /* QR 15 Tables + Single QR */
       function buildCustomerOrderUrl(tableLabel) {
         const baseUrl = `${location.origin}${location.pathname}`;
-        return `${baseUrl}?order=1&table=${encodeURIComponent(tableLabel)}&pin=${encodeURIComponent(state.tablePin)}&db=${encodeURIComponent(state.dbUrl)}`;
+        return `${baseUrl}?order=1&table=${encodeURIComponent(tableLabel)}&db=${encodeURIComponent(state.dbUrl)}`;
       }
       document.getElementById("btnOpenQr15").onclick = () => {
         const grid = document.getElementById("qr15Grid");
-        document.getElementById("qr15PinInfo").textContent = `รหัสโต๊ะ (PIN) ปัจจุบัน: ${state.tablePin} — ลูกค้าสแกนแล้วจะล็อกโต๊ะอัตโนมัติ`;
+        document.getElementById("qr15PinInfo").textContent = "ลูกค้าสแกน QR แล้วสั่งอาหารได้ทันทีโดยไม่ต้องกรอกรหัสโต๊ะ";
         grid.innerHTML = "";
         QR_TABLES.forEach((t) => {
           const url = buildCustomerOrderUrl(t);
@@ -1065,7 +1059,7 @@
       document.getElementById("btnOpenTableQr").onclick = () => {
         const url = buildCustomerOrderUrl(state.activeTable);
         document.getElementById("qrModalTitle").textContent = "QR สั่งอาหารฝั่งลูกค้า";
-        document.getElementById("qrTableLabel").textContent = `${state.activeTable} · PIN: ${state.tablePin}`;
+        document.getElementById("qrTableLabel").textContent = `${state.activeTable} · สแกนสั่งได้เลย`;
         document.getElementById("qrAmountLabel").textContent = "สแกนเพื่อสั่งอาหาร";
         document.getElementById("qrImg").src = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(url)}`;
         document.getElementById("qrPromptPayHint").textContent = url;
@@ -1088,15 +1082,6 @@
       document.getElementById("btnCustomerSendOrder").onclick = async () => {
         const items = state.openBills[state.activeTable] || [];
         if (!items.length) return alert("กรุณาเลือกเมนูก่อนครับ");
-
-        const pinInput = document.getElementById("custTablePin");
-        const enteredPin = (pinInput?.value || "").trim().toLowerCase();
-        const expectedPin = String(paramPin || "").trim().toLowerCase();
-
-        // ถ้า QR มี pin แนบมาและลูกค้ากรอกมา ให้ตรวจแบบไม่สนช่องว่าง/ตัวพิมพ์
-        if (expectedPin && enteredPin && enteredPin !== expectedPin) {
-          return alert("รหัสโต๊ะไม่ถูกต้อง");
-        }
 
         const orderId = `ord_${Date.now()}`;
         const total = items.reduce((s, x) => s + Number(x.totalPrice || 0), 0);
@@ -1525,7 +1510,6 @@
         document.getElementById("cfgShopName").value = state.shopName;
         document.getElementById("cfgPromptPay").value = state.promptPayId;
         document.getElementById("cfgDbUrl").value = state.dbUrl;
-        document.getElementById("cfgTablePin").value = state.tablePin;
         settingsModal.classList.add("is-open");
       };
       document.getElementById("btnCloseSettings").onclick = () => settingsModal.classList.remove("is-open");
@@ -1533,7 +1517,6 @@
         state.shopName = document.getElementById("cfgShopName").value.trim() || state.shopName;
         state.promptPayId = document.getElementById("cfgPromptPay").value.trim() || DEFAULT_PROMPTPAY;
         state.dbUrl = (document.getElementById("cfgDbUrl").value.trim() || DEFAULT_DB_URL).replace(/\/+$/, "");
-        state.tablePin = document.getElementById("cfgTablePin").value.trim() || "1234";
         saveState(); renderAll(); settingsModal.classList.remove("is-open");
       };
       document.getElementById("btnSaveConfig").onclick = applySettings;

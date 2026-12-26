@@ -653,6 +653,10 @@
         document.getElementById("customerSubmitBox").style.display = "flex";
         document.getElementById("billTotalLabel").textContent = `รวม · ${state.activeTable}`;
         document.getElementById("syncBadge").textContent = state.activeTable;
+        const pinInput = document.getElementById("custTablePin");
+        if (pinInput && paramPin && !pinInput.value) {
+          pinInput.value = paramPin;
+        }
       }
 
       function saveState() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
@@ -1084,11 +1088,23 @@
       document.getElementById("btnCustomerSendOrder").onclick = async () => {
         const items = state.openBills[state.activeTable] || [];
         if (!items.length) return alert("กรุณาเลือกเมนูก่อนครับ");
-        const enteredPin = document.getElementById("custTablePin").value.trim();
-        if (paramPin && enteredPin !== paramPin) return alert("รหัสโต๊ะไม่ถูกต้อง");
+
+        const pinInput = document.getElementById("custTablePin");
+        const enteredPin = (pinInput?.value || "").trim().toLowerCase();
+        const expectedPin = String(paramPin || "").trim().toLowerCase();
+
+        // ถ้า QR มี pin แนบมาและลูกค้ากรอกมา ให้ตรวจแบบไม่สนช่องว่าง/ตัวพิมพ์
+        if (expectedPin && enteredPin && enteredPin !== expectedPin) {
+          return alert("รหัสโต๊ะไม่ถูกต้อง");
+        }
+
         const orderId = `ord_${Date.now()}`;
         const total = items.reduce((s, x) => s + Number(x.totalPrice || 0), 0);
-        const res = await fetch(`${state.dbUrl}/incomingOrders/${orderId}.json`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: orderId, table: state.activeTable, total, items, status: "pending", createdAt: Date.now() }) });
+        const res = await fetch(`${state.dbUrl}/incomingOrders/${orderId}.json`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: orderId, table: state.activeTable, total, items, status: "pending", createdAt: Date.now() })
+        });
         if (!res.ok) return alert("ส่งออเดอร์ไม่สำเร็จ");
         state.openBills[state.activeTable] = []; renderBill(); renderMenu();
         alert(`ส่งออเดอร์ ${state.activeTable} เข้าครัวแล้ว`);

@@ -1247,7 +1247,7 @@
 
         // 3) Total + Footer + Cut band (re-init before GS v 0 to prevent garbage bytes)
         {
-          const { c, ctx } = makeTicketCanvas(240);
+          const { c, ctx } = makeTicketCanvas(300);
           let y = 4;
           drawDashedLineOnBand(ctx, width, pad, y);
           y += 22;
@@ -1260,9 +1260,12 @@
           y += 46;
 
           ctx.textAlign = "center";
-          ctx.font = "bold 24px sans-serif";
-          ctx.fillText(footerNote, width / 2, y);
-          y += 52;
+          ctx.font = "bold 23px sans-serif";
+          wrapCanvasText(ctx, footerNote, innerW - 12).forEach((line) => {
+            ctx.fillText(line, width / 2, y);
+            y += 34;
+          });
+          y += 32;
 
           await writeBtBytes(canvasToRasterBand(c, y, true, true));
           await sleep(240);
@@ -1277,7 +1280,7 @@
         try {
           const total = items.reduce((s, x) => s + Number(x.totalPrice || 0), 0);
           const title = mode === "kitchen" ? "ใบรับออเดอร์ (ครัว)" : "ใบเสร็จรับเงิน";
-          const footer = mode === "kitchen" ? "ทำตามคิว" : "ขอบคุณค่ะ";
+          const footer = mode === "kitchen" ? "ทำตามคิว" : "ก๋วยเตี๋ยวเรือแม่สายบัว ขอบคุณค่ะ";
           if (btCharacteristic) {
             await printTicketByBands(title, state.activeTable, items, total, footer);
             return;

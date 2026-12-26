@@ -1067,7 +1067,7 @@
         });
       }
 
-      /* Bluetooth 1-bit Raster Print (สวย + มีรายละเอียดเส้น/ตัวเลือก/หมายเหตุ) */
+      /* Bluetooth 1-bit Raster Print */
       async function connectBluetoothPrinter() {
         if (!navigator.bluetooth) return alert("เบราว์เซอร์ไม่รองรับ Web Bluetooth");
         const device = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: ["000018f0-0000-1000-8000-00805f9b34fb"] });
@@ -1078,12 +1078,15 @@
         }
       }
 
+      const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
       async function writeBtBytes(bytes) {
         if (!btCharacteristic) return false;
-        for (let i = 0; i < bytes.length; i += 180) {
-          const slice = bytes.slice(i, i + 180);
+        for (let i = 0; i < bytes.length; i += 160) {
+          const slice = bytes.slice(i, i + 160);
           if (btCharacteristic.properties.writeWithoutResponse) await btCharacteristic.writeValueWithoutResponse(slice);
           else await btCharacteristic.writeValue(slice);
+          if (i % 1600 === 0) await sleep(12);
         }
         return true;
       }
@@ -1113,7 +1116,7 @@
         const scratch = document.createElement("canvas").getContext("2d");
 
         const blocks = [];
-        let estHeight = 140;
+        let estHeight = 280;
 
         items.forEach((x) => {
           const qty = Number(x.qty || 1);
@@ -1133,12 +1136,12 @@
           }
 
           blocks.push({ qty, name: x.name, priceStr, optLines, noteLines });
-          estHeight += 32 + optLines.length * 24 + noteLines.length * 22 + 16;
+          estHeight += 38 + optLines.length * 26 + noteLines.length * 24 + 20;
         });
 
         const c = document.createElement("canvas");
         c.width = width;
-        c.height = Math.max(420, estHeight + 120);
+        c.height = Math.max(680, estHeight + 240);
         const ctx = c.getContext("2d");
 
         ctx.fillStyle = "#fff";
@@ -1146,17 +1149,17 @@
         ctx.fillStyle = "#000";
         ctx.textBaseline = "top";
 
-        let y = 10;
+        let y = 12;
         const drawDashedLine = () => {
           ctx.save();
           ctx.setLineDash([6, 4]);
           ctx.lineWidth = 1.5;
           ctx.beginPath();
-          ctx.moveTo(pad, y);
-          ctx.lineTo(width - pad, y);
+          ctx.moveTo(pad, y + 4);
+          ctx.lineTo(width - pad, y + 4);
           ctx.stroke();
           ctx.restore();
-          y += 10;
+          y += 18;
         };
 
         // Header
@@ -1174,7 +1177,7 @@
         const timeStr = new Date().toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" });
         ctx.font = "15px sans-serif";
         ctx.fillText(`เวลา ${timeStr} น.`, width / 2, y);
-        y += 24;
+        y += 26;
 
         drawDashedLine();
 
@@ -1211,7 +1214,7 @@
             });
           }
 
-          y += 10;
+          y += 12;
         });
 
         drawDashedLine();
@@ -1222,15 +1225,15 @@
         ctx.fillText("รวมทั้งสิ้น", pad, y);
         ctx.textAlign = "right";
         ctx.fillText(formatBath(total), width - pad, y);
-        y += 38;
+        y += 40;
 
-        // Footer
+        // Footer + feed margin
         ctx.textAlign = "center";
         ctx.font = "bold 19px sans-serif";
         ctx.fillText(note, width / 2, y);
-        y += 54;
+        y += 120;
 
-        const h = Math.min(c.height, y);
+        const h = Math.min(c.height, Math.ceil(y));
         const imgData = ctx.getImageData(0, 0, width, h).data;
         const bpr = width / 8;
         const raster = new Uint8Array(bpr * h);
@@ -1243,9 +1246,11 @@
           }
         }
         const hdr = new Uint8Array([0x1b, 0x40, 0x1d, 0x76, 0x30, 0x00, bpr & 255, (bpr >> 8) & 255, h & 255, (h >> 8) & 255]);
-        const cut = new Uint8Array([0x0a, 0x0a, 0x0a, 0x1d, 0x56, 0x41, 0x03]);
+        const cut = new Uint8Array([0x0a, 0x0a, 0x0a, 0x0a, 0x0a, 0x1d, 0x56, 0x41, 0x03]);
         const out = new Uint8Array(hdr.length + raster.length + cut.length);
-        out.set(hdr, 0); out.set(raster, hdr.length); out.set(cut, hdr.length + raster.length);
+        out.set(hdr, 0);
+        out.set(raster, hdr.length);
+        out.set(cut, hdr.length + raster.length);
         return out;
       }
 

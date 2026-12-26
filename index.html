@@ -114,7 +114,7 @@
     button.small { padding: 4px 8px; font-size: 12px; }
     .layout {
       display: grid;
-      grid-template-columns: 1fr 370px;
+      grid-template-columns: minmax(0, 1fr) 330px;
       gap: 16px;
       padding: 16px;
       max-width: 1380px;
@@ -744,7 +744,6 @@
           };
 
           const sendAll = async () => {
-            // รีเซ็ตหัวพิมพ์แยกก่อนเริ่ม raster เพื่อลดอาการซ้อน/ค้างจากงานก่อนหน้า
             const resetCmd = new Uint8Array([0x1b, 0x40]);
             if (preferResponse) await btChar.writeValue(resetCmd);
             else await btChar.writeValueWithoutResponse(resetCmd);
@@ -1869,7 +1868,7 @@
       document.getElementById("btnQrModal").onclick = showQrModal;
       document.getElementById("btnMenuModal").onclick = () => showMenuModal(null);
       document.getElementById("btnSettingsModal").onclick = showSettingsModal;
-      document.getElementById("btnSelfTest").onclick = () => openModal("Self-Test", `<div class="check-item">✓ PWA + Buffet List Customer UI + Inline +/- Stepper + Clip Overflow Lock + Sticky Cart Bar + Logo Upload + Speech Queue + Auto-print BT (${state.autoPrintOnBill !== false ? "ON" : "OFF"}) + BT Reset/Queue (72B/52ms) + Margin Pad (26px) + Receipt Footer Padding (y+130) + ESC/POS Raster (lum 175) + QR + CSV + Void Log พร้อมใช้งาน</div>`);
+      document.getElementById("btnSelfTest").onclick = () => openModal("Self-Test", `<div class="check-item">✓ PWA + Buffet List Customer UI + Inline +/- Stepper + Clip Overflow Lock + Sticky Cart Bar + Logo Upload + Speech Queue + Auto-print BT (${state.autoPrintOnBill !== false ? "ON" : "OFF"}) + BT Reset/Queue (72B/52ms) + Margin Pad (26px) + Receipt Footer Padding (y+130) + ESC/POS Raster (lum 175) + Cart Column 330px + QR + CSV + Void Log พร้อมใช้งาน</div>`);
       document.getElementById("btnKitchenModal").onclick = showKitchenModal;
       document.getElementById("btnPendingModal").onclick = showPendingModal;
       document.getElementById("btnHistoryModal").onclick = () => { historyViewMode = "sales"; showHistoryModal(getTodayKey(), getTodayKey().slice(0, 7)); };

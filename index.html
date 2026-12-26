@@ -41,7 +41,7 @@
       top: 0;
       z-index: 40;
     }
-    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
     .brand h1 { margin: 0; font-size: 18px; }
     .badge {
       padding: 4px 10px;
@@ -74,13 +74,13 @@
     /* Main POS layout */
     .pos-layout {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) 340px;
+      grid-template-columns: minmax(0, 1fr) 350px;
       gap: 14px;
       padding: 14px;
-      max-width: 1440px;
+      max-width: 1460px;
       margin: 0 auto;
     }
-    @media (max-width: 960px) {
+    @media (max-width: 980px) {
       .pos-layout { grid-template-columns: 1fr; }
     }
 
@@ -144,7 +144,7 @@
 
     /* Bill / Table side */
     .table-tabs { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
-    .bill-list { display: flex; flex-direction: column; gap: 8px; max-height: 52vh; overflow-y: auto; }
+    .bill-list { display: flex; flex-direction: column; gap: 8px; max-height: 46vh; overflow-y: auto; }
     .bill-item {
       border: 1px solid var(--border);
       border-radius: 12px;
@@ -164,7 +164,7 @@
       font-weight: 800;
     }
 
-    /* Generic / Settings / Menu Manager Modals */
+    /* Generic / Settings / Menu Manager / Category Modals */
     .backdrop {
       position: fixed;
       inset: 0;
@@ -178,7 +178,7 @@
     }
     .backdrop.is-open { display: flex; }
     .settings-card {
-      width: min(720px, 95vw);
+      width: min(740px, 95vw);
       max-height: 90vh;
       overflow-y: auto;
       background: var(--surface);
@@ -196,6 +196,17 @@
       border-radius: 10px;
       font-size: 14px;
       background: #fff;
+    }
+
+    .cat-list-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface-soft);
     }
 
     .m-opt-group {
@@ -402,6 +413,7 @@
     </div>
     <div class="toolbar">
       <button class="btn" id="btnOpenMenuMgr">+ เพิ่ม/แก้เมนู</button>
+      <button class="btn" id="btnOpenCats">จัดการหัวข้อ/หมวดหมู่</button>
       <button class="btn" id="btnPullCloud">ดึงเมนูจาก Cloud</button>
       <button class="btn btn-primary" id="btnPushCloud">บันทึก &amp; ซิงค์เมนู</button>
       <button class="btn" id="btnExportCsv">ส่งออก CSV ยอดขาย</button>
@@ -422,12 +434,33 @@
         <span>รวมโต๊ะ</span>
         <span id="billTotal">0 ฿</span>
       </div>
-      <div style="display:flex; gap:8px; margin-top:12px;">
-        <button class="btn btn-primary" style="flex:1;" id="btnCheckout">ชำระเงิน / บันทึกบิล</button>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px;">
+        <button class="btn" id="btnPrintKitchen">พิมพ์ใบออเดอร์ (ครัว)</button>
+        <button class="btn" id="btnShowQr">QR รับเงิน</button>
+        <button class="btn" id="btnPrintReceipt">พิมพ์ใบเสร็จ</button>
+        <button class="btn btn-primary" id="btnCheckout">ชำระเงิน / บันทึกบิล</button>
+      </div>
+      <div style="display:flex; gap:8px; margin-top:6px;">
+        <button class="btn" style="flex:1;" id="btnConnectBt">เชื่อมต่อ BT</button>
         <button class="btn" id="btnClearTable">ล้างโต๊ะ</button>
       </div>
     </aside>
   </main>
+
+  <!-- Category Manager Modal -->
+  <div class="backdrop" id="catMgrModal">
+    <div class="settings-card" style="max-width:520px;">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h3 style="margin:0;">จัดการหัวข้อ / หมวดหมู่</h3>
+        <button class="btn" id="btnCloseCats">✕</button>
+      </div>
+      <div style="display:flex; gap:8px;">
+        <input id="newCatInput" type="text" placeholder="เช่น เย็นตาโฟ, ข้าวกะเพรา, เครื่องดื่ม" style="flex:1; padding:9px 12px; border:1px solid var(--border); border-radius:10px;" />
+        <button class="btn btn-primary" id="btnAddCat">เพิ่มหัวข้อ</button>
+      </div>
+      <div id="catMgrList" style="display:flex; flex-direction:column; gap:8px;"></div>
+    </div>
+  </div>
 
   <!-- Menu Manager Modal -->
   <div class="backdrop" id="menuMgrModal">
@@ -439,13 +472,14 @@
 
       <div class="field">
         <label>ชื่อเมนู</label>
-        <input id="mName" type="text" placeholder="เช่น ก๋วยเตี๋ยวเรือเนื้อน้ำตก" />
+        <input id="mName" type="text" placeholder="เช่น เย็นตาโฟต้มยำ, ข้าวกะเพราหมูกรอบ" />
       </div>
 
       <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
         <div class="field">
-          <label>หมวดหมู่</label>
-          <input id="mCat" type="text" value="ก๋วยเตี๋ยว" />
+          <label>หมวดหมู่ (เลือกหรือพิมพ์ใหม่ได้)</label>
+          <input id="mCat" list="catDatalist" type="text" value="ก๋วยเตี๋ยว" />
+          <datalist id="catDatalist"></datalist>
         </div>
         <div class="field">
           <label>ราคาฐาน (บาท)</label>
@@ -455,11 +489,11 @@
 
       <div class="field">
         <label>คำอธิบายสั้นๆ (ไม่บังคับ)</label>
-        <input id="mDesc" type="text" placeholder="เช่น น้ำตกเข้มข้น หอมเครื่องเทศ" />
+        <input id="mDesc" type="text" placeholder="เช่น เลือกเส้น ระดับความเผ็ด หรือท็อปปิ้งได้" />
       </div>
 
       <div class="field">
-        <label>รูปภาพ (เลือกจากเครื่อง / โฟลเดอร์ Download — ระบบย่อเป็น WebP อัตโนมัติ)</label>
+        <label>รูปภาพ (เลือกจากเครื่อง / โฟลเดอร์ Download — ย่อเป็น WebP อัตโนมัติ)</label>
         <input id="mFile" type="file" accept="image/*" />
         <div style="display:flex; gap:8px; align-items:center; margin-top:6px;">
           <img id="mPreview" alt="ตัวอย่างรูป" style="width:140px; height:100px; object-fit:cover; border-radius:10px; display:none; border:1px solid var(--border);" />
@@ -469,9 +503,10 @@
 
       <div class="field">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
-          <label>กลุ่มตัวเลือก (เช่น เลือกเส้น, พิเศษ)</label>
-          <div style="display:flex; gap:6px;">
+          <label>กลุ่มตัวเลือก (เช่น เลือกเส้น, ระดับความเผ็ด, พิเศษ)</label>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
             <button type="button" class="btn" id="btnPresetNoodle">+ ชุดก๋วยเตี๋ยว</button>
+            <button type="button" class="btn" id="btnPresetRice">+ ชุดข้าวกะเพรา</button>
             <button type="button" class="btn" id="btnAddOptGroup">+ เพิ่มกลุ่ม</button>
           </div>
         </div>
@@ -497,6 +532,10 @@
         <input id="cfgShopName" type="text" />
       </div>
       <div class="field">
+        <label>PromptPay ID (เบอร์โทร / เลขพร้อมเพย์)</label>
+        <input id="cfgPromptPay" type="text" />
+      </div>
+      <div class="field">
         <label>Firebase DB URL</label>
         <input id="cfgDbUrl" type="text" />
       </div>
@@ -504,6 +543,20 @@
         <button class="btn" id="btnSaveConfig">บันทึกการตั้งค่า</button>
         <button class="btn btn-primary" id="btnSaveAndSync">บันทึก &amp; ซิงค์เมนู</button>
       </div>
+    </div>
+  </div>
+
+  <!-- QR Modal -->
+  <div class="backdrop" id="qrModal">
+    <div class="settings-card" style="text-align:center; max-width:400px;">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h3 style="margin:0;">สแกนรับเงิน QR</h3>
+        <button class="btn" id="btnCloseQr">✕</button>
+      </div>
+      <div id="qrTableLabel" style="font-weight:700;"></div>
+      <div id="qrAmountLabel" style="font-size:24px; font-weight:800; color:var(--accent-dark);"></div>
+      <img id="qrImg" alt="PromptPay QR" style="width:220px; height:220px; margin:0 auto; object-fit:contain; border:1px solid var(--border); border-radius:12px; background:#fff;" />
+      <div id="qrPromptPayHint" style="font-size:13px; color:var(--muted);"></div>
     </div>
   </div>
 
@@ -539,7 +592,8 @@
   <script>
     (function () {
       const DEFAULT_DB_URL = "https://noodle-pos-bae13-default-rtdb.asia-southeast1.firebasedatabase.app";
-      const STORAGE_KEY = "noodle_pos_state_v1";
+      const DEFAULT_PROMPTPAY = "3340400491593";
+      const STORAGE_KEY = "noodle_pos_state_v2";
 
       const NOODLE_PRESET_GROUPS = [
         {
@@ -564,6 +618,31 @@
         }
       ];
 
+      const RICE_PRESET_GROUPS = [
+        {
+          title: "ระดับความเผ็ด",
+          type: "radio",
+          options: [
+            { label: "ไม่เผ็ด", price: 0 },
+            { label: "เผ็ดน้อย", price: 0 },
+            { label: "เผ็ดปกติ", price: 0 },
+            { label: "เผ็ดมาก", price: 0 }
+          ]
+        },
+        {
+          title: "เพิ่มเติม",
+          type: "checkbox",
+          options: [
+            { label: "ไข่ดาว", price: 10 },
+            { label: "ไข่เจียว", price: 10 },
+            { label: "พิเศษ", price: 15 }
+          ]
+        }
+      ];
+
+      const DEFAULT_CATEGORIES = ["ก๋วยเตี๋ยว", "เย็นตาโฟ", "ข้าว", "ของทานเล่น", "เครื่องดื่ม"];
+      const TABLES = ["โต๊ะ 1", "โต๊ะ 2", "โต๊ะ 3", "กลับบ้าน"];
+
       const DEFAULT_MENU = [
         {
           id: "noodle-pork-waterfall",
@@ -573,6 +652,24 @@
           image: "",
           description: "น้ำตกเข้มข้น หอมเครื่องเทศ เลือกเส้นและระดับความพิเศษได้",
           optionGroups: JSON.parse(JSON.stringify(NOODLE_PRESET_GROUPS))
+        },
+        {
+          id: "yentafo-tomyam",
+          name: "เย็นตาโฟต้มยำ",
+          category: "เย็นตาโฟ",
+          price: 50,
+          image: "",
+          description: "ซอสต้มยำครบรส เลือกเส้นและระดับความพิเศษได้",
+          optionGroups: JSON.parse(JSON.stringify(NOODLE_PRESET_GROUPS))
+        },
+        {
+          id: "kaprao-crispy-pork",
+          name: "ข้าวกะเพราหมูกรอบ",
+          category: "ข้าว",
+          price: 60,
+          image: "",
+          description: "ผัดไฟแรงหอมใบกะเพรา เลือกความเผ็ดและท็อปปิ้งได้",
+          optionGroups: JSON.parse(JSON.stringify(RICE_PRESET_GROUPS))
         },
         {
           id: "meatball-stew",
@@ -594,29 +691,36 @@
         }
       ];
 
-      const TABLES = ["โต๊ะ 1", "โต๊ะ 2", "โต๊ะ 3", "กลับบ้าน"];
-
       function loadState() {
         const params = new URLSearchParams(location.search);
         const queryDb = params.get("db");
         try {
           const raw = localStorage.getItem(STORAGE_KEY);
           const parsed = raw ? JSON.parse(raw) : {};
+          const menu = Array.isArray(parsed.menu) && parsed.menu.length ? parsed.menu : DEFAULT_MENU;
+          const categories = Array.isArray(parsed.categories) && parsed.categories.length
+            ? parsed.categories
+            : [...new Set([...DEFAULT_CATEGORIES, ...menu.map((m) => m.category || "ทั่วไป")])];
+
           return {
             shopName: parsed.shopName || "ก๋วยเตี๋ยวเรือแม่สายบัว สาขา1",
+            promptPayId: parsed.promptPayId || DEFAULT_PROMPTPAY,
             dbUrl: (queryDb || parsed.dbUrl || DEFAULT_DB_URL).replace(/\/+$/, ""),
             activeCategory: parsed.activeCategory || "ทั้งหมด",
             activeTable: parsed.activeTable || TABLES[0],
-            menu: Array.isArray(parsed.menu) && parsed.menu.length ? parsed.menu : DEFAULT_MENU,
+            categories,
+            menu,
             openBills: parsed.openBills || {},
             salesHistory: Array.isArray(parsed.salesHistory) ? parsed.salesHistory : []
           };
         } catch {
           return {
             shopName: "ก๋วยเตี๋ยวเรือแม่สายบัว สาขา1",
+            promptPayId: DEFAULT_PROMPTPAY,
             dbUrl: DEFAULT_DB_URL,
             activeCategory: "ทั้งหมด",
             activeTable: TABLES[0],
+            categories: DEFAULT_CATEGORIES,
             menu: DEFAULT_MENU,
             openBills: {},
             salesHistory: []
@@ -641,7 +745,12 @@
       /* ===== Render Categories & Menu ===== */
       function renderCategories() {
         const bar = document.getElementById("categoryBar");
-        const cats = ["ทั้งหมด", ...new Set(state.menu.map((m) => m.category || "ทั่วไป"))];
+        const allCats = [...new Set([...state.categories, ...state.menu.map((m) => m.category || "ทั่วไป")])];
+        const cats = ["ทั้งหมด", ...allCats];
+
+        const dl = document.getElementById("catDatalist");
+        dl.innerHTML = allCats.map((c) => `<option value="${c}"></option>`).join("");
+
         bar.innerHTML = "";
         cats.forEach((cat) => {
           const btn = document.createElement("button");
@@ -679,7 +788,7 @@
           body.innerHTML = `
             <div class="menu-name">${item.name}</div>
             <div class="menu-price">${formatBath(item.price)}</div>
-            <div class="menu-opt-hint">${grpCount ? `${grpCount} กลุ่มตัวเลือก` : "ไม่มีตัวเลือก"}</div>
+            <div class="menu-opt-hint">${item.category || "ทั่วไป"} · ${grpCount ? `${grpCount} กลุ่มตัวเลือก` : "ไม่มีตัวเลือก"}</div>
           `;
 
           const actions = document.createElement("div");
@@ -761,6 +870,62 @@
         }
         document.getElementById("billTotal").textContent = formatBath(total);
       }
+
+      /* ===== Category Manager Modal ===== */
+      const catMgrModal = document.getElementById("catMgrModal");
+      function renderCatMgrList() {
+        const list = document.getElementById("catMgrList");
+        list.innerHTML = "";
+        state.categories.forEach((cat, idx) => {
+          const row = document.createElement("div");
+          row.className = "cat-list-item";
+          row.innerHTML = `
+            <span style="font-weight:700;">${cat}</span>
+            <div style="display:flex; gap:6px;">
+              <button type="button" class="btn" data-rename="${idx}">เปลี่ยนชื่อ</button>
+              <button type="button" class="btn" data-del="${idx}">ลบ</button>
+            </div>
+          `;
+          row.querySelector("[data-rename]").addEventListener("click", () => {
+            const nextName = prompt("ชื่อหัวข้อใหม่:", cat);
+            if (!nextName || !nextName.trim()) return;
+            const clean = nextName.trim();
+            state.menu.forEach((m) => { if (m.category === cat) m.category = clean; });
+            state.categories[idx] = clean;
+            state.categories = [...new Set(state.categories)];
+            if (state.activeCategory === cat) state.activeCategory = clean;
+            saveState();
+            renderCatMgrList();
+            renderAll();
+          });
+          row.querySelector("[data-del]").addEventListener("click", () => {
+            const inUse = state.menu.some((m) => m.category === cat);
+            if (inUse) return alert(`ยังมีเมนูอยู่ในหมวด "${cat}" ให้ย้ายหมวดเมนูออกก่อนครับ`);
+            state.categories.splice(idx, 1);
+            if (state.activeCategory === cat) state.activeCategory = "ทั้งหมด";
+            saveState();
+            renderCatMgrList();
+            renderAll();
+          });
+          list.appendChild(row);
+        });
+      }
+
+      document.getElementById("btnOpenCats").addEventListener("click", () => {
+        renderCatMgrList();
+        catMgrModal.classList.add("is-open");
+      });
+      document.getElementById("btnCloseCats").addEventListener("click", () => catMgrModal.classList.remove("is-open"));
+      document.getElementById("btnAddCat").addEventListener("click", () => {
+        const input = document.getElementById("newCatInput");
+        const name = input.value.trim();
+        if (!name) return;
+        if (!state.categories.includes(name)) state.categories.push(name);
+        input.value = "";
+        saveState();
+        renderCatMgrList();
+        renderAll();
+      });
 
       /* ===== Menu Manager + WebP Compression + Options ===== */
       const menuMgrModal = document.getElementById("menuMgrModal");
@@ -852,7 +1017,7 @@
         editingMenuId = item ? item.id : null;
         document.getElementById("menuMgrTitle").textContent = item ? `แก้ไขเมนู: ${item.name}` : "เพิ่มเมนูใหม่";
         document.getElementById("mName").value = item ? item.name : "";
-        document.getElementById("mCat").value = item ? item.category : "ก๋วยเตี๋ยว";
+        document.getElementById("mCat").value = item ? item.category : (state.categories[0] || "ก๋วยเตี๋ยว");
         document.getElementById("mPrice").value = item ? item.price : 40;
         document.getElementById("mDesc").value = item ? (item.description || "") : "";
         pendingImageDataUrl = item ? (item.image || "") : "";
@@ -874,9 +1039,7 @@
         menuMgrModal.classList.add("is-open");
       }
 
-      function closeMenuMgr() {
-        menuMgrModal.classList.remove("is-open");
-      }
+      function closeMenuMgr() { menuMgrModal.classList.remove("is-open"); }
 
       document.getElementById("btnOpenMenuMgr").addEventListener("click", () => openMenuMgr(null));
       document.getElementById("btnCloseMenuMgr").addEventListener("click", closeMenuMgr);
@@ -885,6 +1048,10 @@
       document.getElementById("btnPresetNoodle").addEventListener("click", () => {
         mGroupsContainer.innerHTML = "";
         NOODLE_PRESET_GROUPS.forEach((g) => addOptionGroupEl(g));
+      });
+      document.getElementById("btnPresetRice").addEventListener("click", () => {
+        mGroupsContainer.innerHTML = "";
+        RICE_PRESET_GROUPS.forEach((g) => addOptionGroupEl(g));
       });
       document.getElementById("btnClearMenuImg").addEventListener("click", () => {
         pendingImageDataUrl = "";
@@ -907,6 +1074,7 @@
         const description = document.getElementById("mDesc").value.trim();
         if (!name) return alert("กรอกชื่อเมนูก่อนครับ");
 
+        if (!state.categories.includes(category)) state.categories.push(category);
         const optionGroups = collectOptionGroupsFromForm();
 
         if (editingMenuId) {
@@ -970,7 +1138,7 @@
         optQtyEl.textContent = "1";
         optTitle.textContent = `ตัวเลือก: ${item.name}`;
         optBadge.textContent = `ราคาฐาน ${formatBath(item.price)}`;
-        optDesc.textContent = item.description || "เลือกเส้นและตัวเลือกเพิ่มเติมก่อนกดเพิ่มลงโต๊ะ";
+        optDesc.textContent = item.description || "เลือกตัวเลือกเพิ่มเติมก่อนกดเพิ่มลงโต๊ะ";
         optImg.src = item.image || "";
         optImg.style.visibility = item.image ? "visible" : "hidden";
         optBody.innerHTML = "";
@@ -1020,9 +1188,7 @@
         optModal.classList.add("is-open");
       }
 
-      function closeItemOptionModal() {
-        optModal.classList.remove("is-open");
-      }
+      function closeItemOptionModal() { optModal.classList.remove("is-open"); }
 
       document.getElementById("posOptClose").addEventListener("click", closeItemOptionModal);
       optModal.addEventListener("click", (e) => { if (e.target === optModal) closeItemOptionModal(); });
@@ -1058,18 +1224,131 @@
         closeItemOptionModal();
       });
 
+      /* ===== Bluetooth Thermal Printer & Tickets ===== */
+      let btCharacteristic = null;
+
+      async function connectBluetoothPrinter() {
+        if (!navigator.bluetooth) {
+          alert("เบราว์เซอร์นี้ไม่รองรับ Web Bluetooth โดยตรง จะใช้โหมดพิมพ์ของระบบแทน");
+          return;
+        }
+        try {
+          const device = await navigator.bluetooth.requestDevice({
+            acceptAllDevices: true,
+            optionalServices: ["000018f0-0000-1000-8000-00805f9b34fb"]
+          });
+          const server = await device.gatt.connect();
+          const services = await server.getPrimaryServices();
+          for (const svc of services) {
+            const chars = await svc.getCharacteristics();
+            const writable = chars.find((c) => c.properties.write || c.properties.writeWithoutResponse);
+            if (writable) {
+              btCharacteristic = writable;
+              setBadge("BT พร้อมพิมพ์");
+              alert(`เชื่อมต่อเครื่องพิมพ์ ${device.name || "Bluetooth"} แล้ว`);
+              return;
+            }
+          }
+          alert("เชื่อมต่อได้ แต่ไม่พบแชนเนลเขียนข้อมูลของเครื่องพิมพ์");
+        } catch (err) {
+          alert("เชื่อมต่อ Bluetooth ไม่สำเร็จ: " + (err && err.message ? err.message : err));
+        }
+      }
+
+      async function writeBtBytes(bytes) {
+        if (!btCharacteristic) return false;
+        const chunkSize = 180;
+        for (let i = 0; i < bytes.length; i += chunkSize) {
+          const slice = bytes.slice(i, i + chunkSize);
+          if (btCharacteristic.properties.writeWithoutResponse) {
+            await btCharacteristic.writeValueWithoutResponse(slice);
+          } else {
+            await btCharacteristic.writeValue(slice);
+          }
+        }
+        return true;
+      }
+
+      function buildEscPosTicket(title, tableName, items, total, footerText) {
+        const encoder = new TextEncoder();
+        const lines = [
+          state.shopName,
+          title,
+          `โต๊ะ: ${tableName}`,
+          "--------------------------------",
+          ...items.map((x) => {
+            const opts = (x.options || []).map((o) => o.label).join(", ");
+            return `${x.qty}x ${x.name}  ${x.totalPrice}B` + (opts ? `\n   (${opts})` : "") + (x.note ? `\n   *${x.note}` : "");
+          }),
+          "--------------------------------",
+          `รวมทั้งสิ้น: ${total} บาท`,
+          footerText,
+          "\n\n\n"
+        ];
+        const initCmd = new Uint8Array([0x1b, 0x40]);
+        const bodyCmd = encoder.encode(lines.join("\n"));
+        const cutCmd = new Uint8Array([0x1d, 0x56, 0x41, 0x03]);
+        const out = new Uint8Array(initCmd.length + bodyCmd.length + cutCmd.length);
+        out.set(initCmd, 0);
+        out.set(bodyCmd, initCmd.length);
+        out.set(cutCmd, initCmd.length + bodyCmd.length);
+        return out;
+      }
+
+      function printFallbackHtml(title, tableName, items, total, note) {
+        const w = window.open("", "_blank", "width=360,height=600");
+        if (!w) return alert("กรุณาอนุญาตป๊อปอัปเพื่อพิมพ์ใบเสร็จ");
+        const rows = items.map((x) => {
+          const opts = (x.options || []).map((o) => o.label).join(", ");
+          return `<div style="margin-bottom:6px;"><b>${x.qty}x ${x.name}</b> — ${formatBath(x.totalPrice)}<br><small>${[opts, x.note].filter(Boolean).join(" · ")}</small></div>`;
+        }).join("");
+        w.document.write(`
+          <style>body{font-family:sans-serif;width:58mm;margin:0 auto;padding:8px;font-size:13px;}hr{border:0;border-top:1px dashed #000;}</style>
+          <div style="text-align:center;"><b>${state.shopName}</b><br>${title}<br>โต๊ะ: ${tableName}</div>
+          <hr>${rows}<hr>
+          <div style="display:flex;justify-content:space-between;font-weight:700;"><span>รวม</span><span>${formatBath(total)}</span></div>
+          <p style="text-align:center;font-size:12px;">${note}</p>
+          <script>window.print();setTimeout(()=>window.close(),400);<\/script>
+        `);
+        w.document.close();
+      }
+
+      async function printTicket(mode) {
+        const items = state.openBills[state.activeTable] || [];
+        if (!items.length) return alert("ยังไม่มีรายการในโต๊ะนี้");
+        const total = items.reduce((s, x) => s + Number(x.totalPrice || 0), 0);
+        const isKitchen = mode === "kitchen";
+        const title = isKitchen ? "ใบรับออเดอร์ (ครัว)" : "ใบเสร็จรับเงิน";
+        const footer = isKitchen ? "ทำตามคิว" : "ขอบคุณที่ใช้บริการครับ";
+
+        const bytes = buildEscPosTicket(title, state.activeTable, items, total, footer);
+        const sentBt = await writeBtBytes(bytes);
+        if (!sentBt) printFallbackHtml(title, state.activeTable, items, total, footer);
+      }
+
+      document.getElementById("btnConnectBt").addEventListener("click", connectBluetoothPrinter);
+      document.getElementById("btnPrintKitchen").addEventListener("click", () => printTicket("kitchen"));
+      document.getElementById("btnPrintReceipt").addEventListener("click", () => printTicket("receipt"));
+
+      document.getElementById("btnShowQr").addEventListener("click", () => {
+        const items = state.openBills[state.activeTable] || [];
+        const total = items.reduce((s, x) => s + Number(x.totalPrice || 0), 0);
+        const promptPay = (state.promptPayId || DEFAULT_PROMPTPAY).trim();
+        document.getElementById("qrTableLabel").textContent = state.activeTable;
+        document.getElementById("qrAmountLabel").textContent = formatBath(total);
+        document.getElementById("qrPromptPayHint").textContent = `PromptPay: ${promptPay}`;
+        document.getElementById("qrImg").src = `https://promptpay.io/${encodeURIComponent(promptPay)}/${total}.png`;
+        document.getElementById("qrModal").classList.add("is-open");
+      });
+      document.getElementById("btnCloseQr").addEventListener("click", () => document.getElementById("qrModal").classList.remove("is-open"));
+
       /* ===== Firebase REST Sync ===== */
       async function pushMenuCatalog() {
-        if (!state.dbUrl) {
-          alert("ยังไม่ได้ตั้งค่า Firebase DB URL");
-          return;
-        }
-        if (!Array.isArray(state.menu) || !state.menu.length) {
-          alert("เมนูว่าง ไม่ส่งทับ Cloud");
-          return;
-        }
+        if (!state.dbUrl) return alert("ยังไม่ได้ตั้งค่า Firebase DB URL");
+        if (!Array.isArray(state.menu) || !state.menu.length) return alert("เมนูว่าง ไม่ส่งทับ Cloud");
         const payload = {
           shopName: state.shopName,
+          categories: state.categories,
           menu: state.menu,
           updatedAt: Date.now()
         };
@@ -1090,13 +1369,11 @@
       async function pullMenuCatalog() {
         if (!state.dbUrl) return;
         const res = await fetch(`${state.dbUrl}/menuCatalog.json`);
-        if (!res.ok) {
-          alert("ดึงข้อมูลจาก Firebase ไม่สำเร็จ");
-          return;
-        }
+        if (!res.ok) return alert("ดึงข้อมูลจาก Firebase ไม่สำเร็จ");
         const data = await res.json();
         if (data && Array.isArray(data.menu) && data.menu.length) {
           state.menu = data.menu;
+          if (Array.isArray(data.categories) && data.categories.length) state.categories = data.categories;
           if (data.shopName) state.shopName = data.shopName;
           saveState();
           renderAll();
@@ -1109,13 +1386,7 @@
         if (!items.length) return;
         const total = items.reduce((s, x) => s + Number(x.totalPrice || 0), 0);
         const saleId = `sale_${Date.now()}`;
-        const record = {
-          id: saleId,
-          table: state.activeTable,
-          total,
-          items,
-          createdAt: new Date().toISOString()
-        };
+        const record = { id: saleId, table: state.activeTable, total, items, createdAt: new Date().toISOString() };
 
         if (state.dbUrl) {
           await fetch(`${state.dbUrl}/salesHistory/${saleId}.json`, {
@@ -1148,12 +1419,14 @@
       const settingsModal = document.getElementById("settingsModal");
       document.getElementById("btnOpenSettings").addEventListener("click", () => {
         document.getElementById("cfgShopName").value = state.shopName;
+        document.getElementById("cfgPromptPay").value = state.promptPayId;
         document.getElementById("cfgDbUrl").value = state.dbUrl;
         settingsModal.classList.add("is-open");
       });
       document.getElementById("btnCloseSettings").addEventListener("click", () => settingsModal.classList.remove("is-open"));
       document.getElementById("btnSaveConfig").addEventListener("click", () => {
         state.shopName = document.getElementById("cfgShopName").value.trim() || state.shopName;
+        state.promptPayId = document.getElementById("cfgPromptPay").value.trim() || DEFAULT_PROMPTPAY;
         state.dbUrl = (document.getElementById("cfgDbUrl").value.trim() || DEFAULT_DB_URL).replace(/\/+$/, "");
         saveState();
         renderAll();
@@ -1161,6 +1434,7 @@
       });
       document.getElementById("btnSaveAndSync").addEventListener("click", async () => {
         state.shopName = document.getElementById("cfgShopName").value.trim() || state.shopName;
+        state.promptPayId = document.getElementById("cfgPromptPay").value.trim() || DEFAULT_PROMPTPAY;
         state.dbUrl = (document.getElementById("cfgDbUrl").value.trim() || DEFAULT_DB_URL).replace(/\/+$/, "");
         saveState();
         renderAll();

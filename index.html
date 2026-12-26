@@ -3,26 +3,22 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ระบบ POS ร้านก๋วยเตี๋ยว (Noodle POS - All-in-One)</title>
-  <link rel="manifest" href="./manifest.json" />
-  <link rel="icon" type="image/png" href="./logo.png" />
-  <link rel="apple-touch-icon" href="./logo.png" />
-  <meta name="theme-color" content="#ea580c" />
+  <title>ก๋วยเตี๋ยวเรือแม่สายบัว สาขา1 — POS</title>
   <style>
     :root {
-      --bg: #f6f4f0;
+      --bg: #f4f5f7;
       --surface: #ffffff;
-      --surface-2: #f9efe6;
-      --text: #1f2328;
-      --muted: #6e7781;
+      --surface-soft: #f8fafc;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
       --accent: #ea580c;
-      --accent-soft: #ffedd5;
-      --ok: #0f766e;
-      --ok-soft: #ccfbf1;
-      --danger: #b91c1c;
-      --border: #e7dfd6;
-      --slip-width: 58mm;
+      --accent-dark: #c2410c;
+      --accent-soft: #fff7ed;
+      --ok: #15803d;
+      --ok-soft: #f0fdf4;
     }
+
     * { box-sizing: border-box; }
     body {
       margin: 0;
@@ -30,1948 +26,869 @@
       background: var(--bg);
       color: var(--text);
     }
-    header {
-      position: sticky;
-      top: 0;
-      z-index: 20;
+
+    /* Top bar */
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 16px;
       background: var(--surface);
       border-bottom: 1px solid var(--border);
-      padding: 12px 16px;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      align-items: center;
-      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 40;
     }
-    .brand { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-    .brand-logo {
-      width: 44px;
-      height: 44px;
-      border-radius: 12px;
-      background: var(--accent-soft);
-      border: 1px solid var(--border);
-      display: grid;
-      place-items: center;
-      font-size: 22px;
-      overflow: hidden;
-    }
-    .brand-logo img { width: 100%; height: 100%; object-fit: cover; }
-    .sub-pills { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 3px; }
-    .chip {
-      font-size: 12px;
-      padding: 2px 9px;
-      border-radius: 999px;
-      background: #f3f4f6;
-      color: #374151;
-      border: 1px solid #e5e7eb;
-    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand h1 { margin: 0; font-size: 18px; }
     .badge {
-      font-size: 12px;
-      padding: 3px 9px;
+      padding: 4px 10px;
       border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
       background: var(--ok-soft);
       color: var(--ok);
-      font-weight: 600;
+      border: 1px solid #bbf7d0;
     }
-    .badge.warn { background: var(--accent-soft); color: var(--accent); }
     .toolbar { display: flex; flex-wrap: wrap; gap: 8px; }
-    button, input, select, textarea {
-      font: inherit;
+    .btn {
+      padding: 8px 12px;
       border-radius: 10px;
       border: 1px solid var(--border);
-    }
-    button {
       background: var(--surface);
       color: var(--text);
-      padding: 7px 12px;
+      font-weight: 600;
+      font-size: 13px;
       cursor: pointer;
     }
-    button:disabled { opacity: 0.45; cursor: not-allowed; }
-    button.primary {
+    .btn:hover { background: var(--surface-soft); }
+    .btn-primary {
       background: var(--accent);
-      color: #fff;
       border-color: var(--accent);
-      font-weight: 600;
-    }
-    button.soft-accent {
-      background: var(--accent-soft);
-      color: #9a3412;
-      border-color: #fdba74;
-      font-weight: 600;
-    }
-    button.ok {
-      background: var(--ok);
       color: #fff;
-      border-color: var(--ok);
-      font-weight: 600;
     }
-    button.danger {
-      background: #fef2f2;
-      color: var(--danger);
-      border-color: #fca5a5;
-      font-weight: 600;
-    }
-    button.small { padding: 4px 8px; font-size: 12px; }
-    .layout {
+    .btn-primary:hover { background: var(--accent-dark); }
+
+    /* Main POS layout */
+    .pos-layout {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) 330px;
-      gap: 16px;
-      padding: 16px;
-      max-width: 1380px;
+      grid-template-columns: minmax(0, 1fr) 340px;
+      gap: 14px;
+      padding: 14px;
+      max-width: 1440px;
       margin: 0 auto;
-      align-items: start;
     }
-    .layout.order-only { grid-template-columns: 1fr; max-width: 820px; }
     @media (max-width: 960px) {
-      .layout { grid-template-columns: 1fr; }
+      .pos-layout { grid-template-columns: 1fr; }
     }
-    .filter-bar {
-      display: flex;
-      gap: 10px;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 14px;
-    }
-    .cats { display: flex; gap: 8px; flex-wrap: wrap; }
-    .cats button {
-      border-radius: 999px;
-      padding: 6px 14px;
-      background: var(--surface);
-      white-space: nowrap;
-    }
-    .cats button.active {
-      background: var(--accent);
-      color: #fff;
-      border-color: var(--accent);
-      font-weight: 600;
-    }
-    .search-input {
-      min-width: 210px;
-      padding: 8px 14px;
-      border-radius: 999px;
-      background: var(--surface);
-    }
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-      gap: 12px;
-    }
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 10px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      gap: 8px;
-      cursor: pointer;
-      transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
-      box-shadow: 0 2px 8px rgba(31, 35, 40, 0.04);
-    }
-    .card:hover {
-      border-color: #fdba74;
-      transform: translateY(-2px);
-      box-shadow: 0 8px 18px rgba(234, 88, 12, 0.09);
-    }
-    .menu-meta {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-      min-width: 0;
-      flex: 1;
-    }
-    .menu-footer {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-    }
-    .menu-title {
-      display: -webkit-box;
-      -webkit-line-clamp: 2;
-      -webkit-box-orient: vertical;
-      overflow: hidden;
-      line-height: 1.35;
-      min-height: 2.7em;
-    }
-    .menu-thumb-wrap {
-      width: 100%;
-      aspect-ratio: 4 / 3;
-      height: auto;
-      border-radius: 12px;
-      background: linear-gradient(180deg, #fffaf4 0%, #f4ebe0 100%);
-      border: 1px solid var(--border);
-      display: grid;
-      place-items: center;
-      overflow: hidden;
-      margin-bottom: 8px;
-      padding: 6px;
-      font-size: 42px;
-    }
-    .menu-thumb {
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
-      object-position: center;
-      border-radius: 8px;
-      display: block;
-    }
-    .menu-thumb-wrap.fit-cover { padding: 0; background: var(--surface-2); }
-    .menu-thumb-wrap.fit-cover .menu-thumb { object-fit: cover; border-radius: 0; }
-    .menu-thumb-wrap.fit-contain,
-    .menu-thumb-wrap.bottle-fit {
-      padding: 10px;
-      background: radial-gradient(circle at top, #ffffff 0%, #efe7de 100%);
-    }
-    .picker-hero {
-      width: 100%;
-      height: 215px;
-      border-radius: 14px;
-      margin-bottom: 12px;
-      padding: 10px;
-      background: linear-gradient(180deg, #fffaf4 0%, #f2e8dc 100%);
-      border: 1px solid var(--border);
-      display: grid;
-      place-items: center;
-      overflow: hidden;
-    }
-    .picker-hero.fit-cover { padding: 0; }
-    .picker-hero img { width: 100%; height: 100%; object-fit: contain; border-radius: 10px; display: block; }
-    .picker-hero.fit-cover img { object-fit: cover; border-radius: 0; }
-    .price { color: var(--accent); font-weight: 700; font-size: 14px; }
+
     .panel {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 14px;
+      border-radius: 16px;
       padding: 14px;
-      position: sticky;
-      top: 78px;
-      max-height: calc(100vh - 96px);
-      overflow-y: auto;
     }
 
-    html,
-    body.order-mode {
-      background: #f5f5f7;
-      padding-bottom: 84px;
-      max-width: 100%;
-      overflow-x: clip;
+    .cats {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
     }
-    body.order-mode header {
-      width: 100%;
-      max-width: 100%;
-      overflow-x: clip;
-      background: rgba(255, 255, 255, 0.96);
-      backdrop-filter: blur(12px);
-      padding: 8px 12px;
+    .cat-btn {
+      padding: 7px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-soft);
+      font-weight: 600;
+      font-size: 13px;
+      cursor: pointer;
     }
-    body.order-mode .brand { flex: 1 1 auto; min-width: 0; }
-    body.order-mode .brand > div:last-child { min-width: 0; flex: 1 1 auto; }
-    body.order-mode .brand-logo { width: 34px; height: 34px; border-radius: 10px; flex-shrink: 0; }
-    body.order-mode .layout.order-only { width: 100%; max-width: 100%; padding: 6px 8px 18px; }
-    body.order-mode .layout.order-only > section,
-    body.order-mode .filter-bar { width: 100%; max-width: 100%; min-width: 0; }
-    body.order-mode .filter-bar {
-      position: sticky;
-      top: 52px;
-      z-index: 15;
-      background: rgba(245, 245, 247, 0.96);
-      backdrop-filter: blur(10px);
-      padding: 6px 0 8px;
-      margin-bottom: 6px;
-      flex-direction: column;
-      align-items: stretch;
-      gap: 6px;
+    .cat-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
     }
-    body.order-mode .cats {
-      width: 100%;
-      max-width: 100%;
-      min-width: 0;
-      flex-wrap: nowrap;
-      overflow-x: auto;
-      overflow-y: hidden;
-      overscroll-behavior-x: contain;
-      scrollbar-width: none;
-      -webkit-overflow-scrolling: touch;
+
+    .menu-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+      gap: 12px;
     }
-    body.order-mode .cats::-webkit-scrollbar { display: none; }
-    body.order-mode .cats button { font-size: 12.5px; padding: 5px 12px; flex: 0 0 auto; }
-    body.order-mode .search-input { width: 100%; min-width: 0; padding: 7px 12px; font-size: 13.5px; }
-    body.order-mode .grid {
-      width: 100%;
-      max-width: 100%;
+    .menu-card {
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      background: var(--surface);
       display: flex;
       flex-direction: column;
-      gap: 0;
-      background: var(--surface);
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.12s ease;
+    }
+    .menu-card:hover { transform: translateY(-2px); border-color: var(--accent); }
+    .menu-card img {
+      width: 100%;
+      height: 124px;
+      object-fit: cover;
+      background: #e2e8f0;
+    }
+    .menu-card-body { padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; }
+    .menu-name { font-weight: 700; font-size: 14px; }
+    .menu-price { color: var(--accent-dark); font-weight: 700; font-size: 13px; }
+
+    /* Bill / Table side */
+    .table-tabs { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
+    .bill-list { display: flex; flex-direction: column; gap: 8px; max-height: 52vh; overflow-y: auto; }
+    .bill-item {
       border: 1px solid var(--border);
       border-radius: 12px;
+      padding: 10px;
+      background: var(--surface-soft);
+    }
+    .bill-top { display: flex; justify-content: space-between; font-weight: 700; font-size: 14px; }
+    .bill-sub { font-size: 12px; color: var(--muted); margin-top: 3px; }
+    .bill-total {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      font-size: 18px;
+      font-weight: 800;
+    }
+
+    /* Settings modal */
+    .backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.58);
+      backdrop-filter: blur(3px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 9000;
+    }
+    .backdrop.is-open { display: flex; }
+    .settings-card {
+      width: min(640px, 95vw);
+      max-height: 88vh;
+      overflow-y: auto;
+      background: var(--surface);
+      border-radius: 18px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .field { display: flex; flex-direction: column; gap: 4px; }
+    .field label { font-size: 13px; font-weight: 700; }
+    .field input {
+      padding: 9px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 14px;
+    }
+
+    /* Option Modal (Tablet Landscape: Left Hero / Right 2-Col Grid) */
+    .pos-opt-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.6);
+      backdrop-filter: blur(3px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 9999;
+    }
+    .pos-opt-backdrop.is-open { display: flex; }
+
+    .pos-opt-modal {
+      width: min(940px, 95vw);
+      height: min(640px, 88vh);
+      background: var(--surface);
+      border-radius: 20px;
+      box-shadow: 0 24px 64px rgba(15, 23, 42, 0.34);
+      display: grid;
+      grid-template-columns: 300px minmax(0, 1fr);
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      grid-template-areas:
+        "hero header"
+        "hero body"
+        "hero footer";
       overflow: hidden;
     }
-    body.order-mode .card {
+
+    .pos-opt-hero {
+      grid-area: hero;
+      background: var(--surface-soft);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+    .pos-opt-hero-img {
       width: 100%;
-      max-width: 100%;
-      min-width: 0;
-      overflow: hidden;
-      flex-direction: row;
+      height: 230px;
+      object-fit: cover;
+      background: #e2e8f0;
+      flex-shrink: 0;
+    }
+    .pos-opt-meta { padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; }
+    .pos-opt-price-badge {
+      display: inline-flex;
+      width: fit-content;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent-dark);
+      border: 1px solid #fed7aa;
+      font-weight: 700;
+      font-size: 14px;
+    }
+    .pos-opt-desc { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.45; }
+
+    .pos-opt-header {
+      grid-area: header;
+      display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
-      padding: 8px 10px;
-      border: 0;
-      border-bottom: 1px solid #f0ece6;
-      border-radius: 0;
-      box-shadow: none;
-      transform: none;
+      gap: 12px;
+      padding: 14px 20px;
+      border-bottom: 1px solid #f1f5f9;
     }
-    body.order-mode .card:last-child { border-bottom: 0; }
-    body.order-mode .card:hover { background: #fffaf5; }
-    body.order-mode .menu-meta { flex: 1 1 auto; min-width: 0; gap: 4px; }
-    body.order-mode .menu-title { font-size: 13.5px; line-height: 1.3; min-height: 0; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
-    body.order-mode .menu-footer { justify-content: flex-start; gap: 8px; align-items: center; margin-top: 2px; }
-    body.order-mode .price { font-size: 14px; }
-    body.order-mode .menu-thumb-wrap {
-      order: 2;
-      margin-left: auto;
-      flex: 0 0 56px;
-      width: 56px;
-      height: 56px;
-      min-width: 56px;
-      max-width: 56px;
-      aspect-ratio: 1 / 1;
-      margin-bottom: 0;
-      padding: 0;
+    .pos-opt-title { margin: 0; font-size: 19px; font-weight: 700; }
+    .pos-opt-close {
+      width: 38px;
+      height: 38px;
       border-radius: 10px;
-      font-size: 24px;
-      background: #faf7f3;
-    }
-    body.order-mode .menu-thumb-wrap.fit-contain,
-    body.order-mode .menu-thumb-wrap.bottle-fit { padding: 4px; background: #ffffff; }
-    body.order-mode .menu-thumb-wrap .menu-thumb { object-fit: cover; border-radius: 10px; }
-    body.order-mode .menu-thumb-wrap.fit-contain .menu-thumb,
-    body.order-mode .menu-thumb-wrap.bottle-fit .menu-thumb { object-fit: contain; border-radius: 6px; }
-    body.order-mode .card .small { padding: 2px 7px; font-size: 11.5px; line-height: 1.2; border-radius: 999px; }
-    .stepper-inline { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
-    .stepper-inline .qty-num { min-width: 16px; text-align: center; font-weight: 700; font-size: 12.5px; }
-    body.order-mode #cartPanel {
-      position: fixed;
-      left: 8px;
-      right: 8px;
-      bottom: 8px;
-      top: auto;
-      z-index: 30;
-      max-height: 76vh;
-      border-radius: 16px;
-      padding: 10px 12px;
-      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.16);
       border: 1px solid var(--border);
+      background: var(--surface);
+      font-size: 18px;
+      font-weight: 700;
+      cursor: pointer;
     }
-    body.order-mode #cartPanel.collapsed { overflow: hidden; padding: 9px 12px; }
-    body.order-mode #cartPanel.collapsed .cart-collapsible { display: none; }
-    .customer-bar-trigger { display: none; }
-    body.order-mode .customer-bar-trigger {
+
+    .pos-opt-body {
+      grid-area: body;
+      padding: 16px 20px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .pos-opt-group { display: flex; flex-direction: column; gap: 8px; }
+    .pos-opt-group-title { font-size: 14px; font-weight: 700; color: #1e293b; }
+    .pos-opt-group-sub { font-size: 12px; font-weight: 500; color: var(--muted); }
+
+    .pos-opt-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .pos-opt-choice {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      width: 100%;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1.5px solid var(--border);
+      background: var(--surface);
+      cursor: pointer;
+      user-select: none;
     }
-    body.order-mode #cartPanel:not(.collapsed) .customer-bar-trigger {
-      margin-bottom: 10px;
-      padding-bottom: 8px;
-      border-bottom: 1px solid var(--border);
+    .pos-opt-choice:hover { border-color: #fb923c; background: #fffaf5; }
+    .pos-opt-choice.is-selected,
+    .pos-opt-choice:has(input:checked) {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+    .pos-opt-choice-left { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 14px; font-weight: 500; }
+    .pos-opt-choice input { accent-color: var(--accent); width: 17px; height: 17px; margin: 0; }
+    .pos-opt-choice-price { font-size: 13px; font-weight: 700; color: #475569; white-space: nowrap; }
+
+    .pos-opt-note {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1.5px solid var(--border);
+      font-size: 14px;
     }
 
-    .order-types { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 10px; }
-    .order-types button.active { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; }
-    .summary-box { border-top: 1px solid var(--border); margin-top: 12px; padding-top: 10px; display: grid; gap: 6px; font-size: 14px; }
-    .cart-item { display: flex; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px dashed var(--border); font-size: 14px; }
-    .modal-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.45); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 50; }
-    .modal-backdrop.open { display: flex; }
-    .modal { background: var(--surface); border-radius: 18px; max-width: 900px; width: 100%; max-height: 90vh; overflow: auto; padding: 18px; border: 1px solid var(--border); }
-    .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
-    .table-qr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; margin-top: 12px; }
-    .qr-box { border: 1px solid var(--border); border-radius: 10px; padding: 10px; background: #faf8f5; font-size: 12px; word-break: break-all; text-align: center; }
-    .check-item { padding: 10px 12px; border-radius: 8px; background: var(--ok-soft); color: var(--ok); margin-bottom: 8px; font-size: 14px; word-break: break-word; }
-    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-    .muted { color: var(--muted); font-size: 13px; }
-    .history-entry { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 6px; font-size: 13px; }
-    .pending-card { background: #fffbeb; border: 1px solid #f59e0b; border-radius: 10px; padding: 10px; margin-bottom: 8px; }
-    .open-bill-card { background: #f0fdfa; border: 1px solid #5eead4; border-radius: 10px; padding: 10px; margin-bottom: 8px; }
-    .kds-card { background: #fffaf5; border: 1px solid #fdba74; border-radius: 12px; padding: 12px; margin-bottom: 10px; }
-    .count-pill { display: inline-block; background: var(--danger); color: #fff; font-size: 12px; padding: 1px 7px; border-radius: 999px; margin-left: 4px; }
-    .count-pill.ok { background: var(--ok); }
-    .option-group { border: 1px solid var(--border); border-radius: 10px; padding: 10px; margin-bottom: 10px; background: #faf8f5; }
-    .option-choice { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 0; font-size: 14px; }
-    .slip { width: var(--slip-width); max-width: 100%; margin: 0 auto; background: #fff; color: #111; border: 1px dashed var(--border); border-radius: 8px; padding: 14px; font-size: 14px; line-height: 1.65; }
-    .slip-center { text-align: center; }
-    .slip-hr { border: 0; border-top: 1px dashed #999; margin: 10px 0; }
-    .slip-row { display: flex; justify-content: space-between; gap: 8px; }
-    .hidden { display: none !important; }
+    .pos-opt-footer {
+      grid-area: footer;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 20px;
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+    }
+    .pos-opt-qty {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 12px;
+      padding: 4px 6px;
+      background: var(--surface-soft);
+    }
+    .pos-opt-qty button {
+      width: 34px; height: 34px; border-radius: 8px; border: none;
+      background: var(--surface); font-size: 18px; font-weight: 700; cursor: pointer;
+    }
+    .pos-opt-qty span { min-width: 28px; text-align: center; font-size: 16px; font-weight: 700; }
+    .pos-opt-submit {
+      flex: 1; height: 46px; border: none; border-radius: 12px;
+      background: var(--accent); color: #fff; font-size: 15px; font-weight: 700; cursor: pointer;
+    }
+    .pos-opt-submit:hover { background: var(--accent-dark); }
+
+    @media (max-width: 780px) {
+      .pos-opt-modal {
+        width: 96vw; height: 92vh;
+        grid-template-columns: 1fr;
+        grid-template-rows: auto auto minmax(0, 1fr) auto;
+        grid-template-areas: "header" "hero" "body" "footer";
+      }
+      .pos-opt-hero { border-right: none; border-bottom: 1px solid var(--border); flex-direction: row; align-items: center; }
+      .pos-opt-hero-img { width: 128px; height: 96px; }
+      .pos-opt-grid { grid-template-columns: 1fr; }
+    }
   </style>
 </head>
 <body>
-  <header>
+  <header class="topbar">
     <div class="brand">
-      <div class="brand-logo" id="headerLogoBox">🍜</div>
-      <div>
-        <strong id="shopTitle">ก๋วยเตี๋ยวเรือรสเด็ด</strong>
-        <div class="sub-pills">
-          <span class="chip" id="modeBadge">หน้าร้าน POS</span>
-          <span class="chip">ก๋วยเตี๋ยวเรือแม่สายบัว สาขา1</span>
-          <span class="badge warn" id="syncBadge">Local พร้อมใช้งาน</span>
-          <button type="button" class="small" id="btnQuickSync">ซิงค์</button>
-        </div>
-      </div>
+      <h1 id="shopTitle">ก๋วยเตี๋ยวเรือแม่สายบัว สาขา1</h1>
+      <span class="badge" id="syncBadge">พร้อมใช้งาน</span>
     </div>
-    <div class="toolbar" id="posToolbar">
-      <button type="button" class="soft-accent" id="btnKitchenModal">รายการที่ต้องทำ <span id="kdsHeaderBadge" class="count-pill ok hidden">0</span></button>
-      <button type="button" class="soft-accent" id="btnPendingModal">คิวรอรับ QR <span id="pendingHeaderBadge" class="count-pill hidden">0</span></button>
-      <button type="button" id="btnBtConnect">BT: ยังไม่เชื่อม</button>
-      <button type="button" id="btnSoundToggle">เปิดเสียงเตือน</button>
-      <button type="button" id="btnQrModal">QR โต๊ะ 1–15</button>
-      <button type="button" id="btnMenuModal">จัดการเมนู/ตัวเลือก</button>
-      <button type="button" id="btnHistoryModal">ประวัติการขาย</button>
-      <button type="button" id="btnSettingsModal">ตั้งค่า &amp; ซิงค์</button>
-      <button type="button" id="btnSelfTest">ตรวจระบบ</button>
+    <div class="toolbar">
+      <button class="btn" id="btnPullCloud">ดึงเมนูจาก Cloud</button>
+      <button class="btn btn-primary" id="btnPushCloud">บันทึก &amp; ซิงค์เมนู</button>
+      <button class="btn" id="btnExportCsv">ส่งออก CSV ยอดขาย</button>
+      <button class="btn" id="btnOpenSettings">ตั้งค่า &amp; ซิงค์</button>
     </div>
   </header>
 
-  <main class="layout" id="mainLayout">
-    <section>
-      <div class="filter-bar">
-        <div class="cats" id="categoryTabs"></div>
-        <input id="menuSearch" class="search-input" placeholder="ค้นหาเมนู..." />
-      </div>
-      <div class="grid" id="menuGrid"></div>
+  <main class="pos-layout">
+    <section class="panel">
+      <div class="cats" id="categoryBar"></div>
+      <div class="menu-grid" id="menuGrid"></div>
     </section>
 
-    <aside class="panel collapsed" id="cartPanel">
-      <div class="customer-bar-trigger" id="customerBarTrigger">
-        <div>
-          <strong style="font-size:15px;">ตะกร้าโต๊ะ <span id="custBarTable">1</span></strong>
-          <div class="muted" id="custBarSummary">0 รายการ · 0 ฿</div>
-        </div>
-        <div class="row">
-          <button type="button" class="small" id="btnToggleCartSheet">ดูรายการ</button>
-          <button type="button" class="primary" id="btnQuickSubmitCustomer">ส่งออเดอร์</button>
-        </div>
+    <aside class="panel">
+      <div class="table-tabs" id="tableTabs"></div>
+      <div class="bill-list" id="billList"></div>
+      <div class="bill-total">
+        <span>รวมโต๊ะ</span>
+        <span id="billTotal">0 ฿</span>
       </div>
-
-      <div class="cart-collapsible">
-        <div class="row" style="justify-content:space-between; margin-bottom:10px;">
-          <div class="row">
-            <strong>ตะกร้าออเดอร์</strong>
-            <span class="chip" id="cartCountPill">0</span>
-          </div>
-          <div class="row">
-            <select id="tableSelect"></select>
-            <button type="button" class="small" id="btnClearCart">ล้าง</button>
-            <button type="button" class="small ok" id="btnPrintCartSlip">พิมพ์ BT</button>
-          </div>
-        </div>
-
-        <div class="order-types" id="orderTypeTabs">
-          <button type="button" class="active" data-otype="dinein">ทานที่ร้าน</button>
-          <button type="button" data-otype="takeaway">กลับบ้าน</button>
-          <button type="button" data-otype="delivery">เดลิเวอรี่</button>
-        </div>
-
-        <div style="margin-bottom:10px;">
-          <input id="orderNote" placeholder="หมายเหตุโต๊ะ/บิล เช่น ไม่เอาถุง, เสิร์ฟพร้อมกัน" style="width:100%; padding:8px;" />
-        </div>
-
-        <div id="cartItems" class="muted" style="min-height:90px;">ยังไม่มีรายการในโต๊ะ 1</div>
-
-        <div class="summary-box">
-          <div class="slip-row"><span class="muted">ยอดรวมรายการ</span><strong id="subtotalText">0 ฿</strong></div>
-          <div class="slip-row" id="discountRow" style="align-items:center;">
-            <span class="muted">ส่วนลด (บาท)</span>
-            <input id="discountInput" type="number" min="0" value="0" style="width:90px; padding:4px 8px; text-align:right;" />
-          </div>
-          <div class="slip-row" style="font-size:16px;"><strong>ยอดสุทธิ</strong><strong class="price" id="cartTotal">0 ฿</strong></div>
-        </div>
-
-        <div id="paymentRow" style="margin-top:10px;">
-          <select id="paymentMethod" style="width:100%; padding:8px;">
-            <option value="promptpay">ชำระเงิน / สร้าง QR (PromptPay / ธนาคาร)</option>
-            <option value="cash">ชำระเงินสด</option>
-          </select>
-        </div>
-
-        <div class="row" style="margin-top:10px;">
-          <button type="button" class="ok" id="btnAddToOpenBill" style="flex:1; padding:10px;">เพิ่มเข้าบิลโต๊ะ</button>
-          <button type="button" class="primary" id="btnSubmitOrder" style="flex:1.2; padding:10px;">ชำระเงิน / สร้าง QR</button>
-        </div>
-      </div>
-
-      <div id="openBillsWrap" style="margin-top:16px;">
-        <strong>บิลเปิดโต๊ะ (รอเช็กบิล) <span id="openBillsCount" class="count-pill ok hidden">0</span></strong>
-        <div id="openBillsList" class="muted" style="margin-top:6px;">ไม่มีบิลเปิดโต๊ะ</div>
-      </div>
-
-      <div id="pendingQueueWrap" style="margin-top:14px;">
-        <strong>คิวรอรับจาก QR โต๊ะ <span id="pendingCount" class="count-pill hidden">0</span></strong>
-        <div id="pendingQueue" class="muted" style="margin-top:6px;">ไม่มีออเดอร์ค้าง</div>
+      <div style="display:flex; gap:8px; margin-top:12px;">
+        <button class="btn btn-primary" style="flex:1;" id="btnCheckout">ชำระเงิน / บันทึกบิล</button>
+        <button class="btn" id="btnClearTable">ล้างโต๊ะ</button>
       </div>
     </aside>
   </main>
 
-  <div class="modal-backdrop" id="modalBackdrop">
-    <div class="modal">
-      <div class="modal-head">
-        <strong id="modalTitle">หน้าต่าง</strong>
-        <button type="button" id="btnCloseModal">✕</button>
+  <!-- Settings Modal -->
+  <div class="backdrop" id="settingsModal">
+    <div class="settings-card">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h3 style="margin:0;">ตั้งค่า &amp; ซิงค์ข้ามเครื่อง</h3>
+        <button class="btn" id="btnCloseSettings">✕</button>
       </div>
-      <div id="modalBody"></div>
+      <div class="field">
+        <label>ชื่อร้าน</label>
+        <input id="cfgShopName" type="text" />
+      </div>
+      <div class="field">
+        <label>Firebase DB URL</label>
+        <input id="cfgDbUrl" type="text" />
+      </div>
+      <div style="display:flex; gap:8px; justify-content:flex-end;">
+        <button class="btn" id="btnSaveConfig">บันทึกการตั้งค่า</button>
+        <button class="btn btn-primary" id="btnSaveAndSync">บันทึก &amp; ซิงค์เมนู</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Option Modal -->
+  <div class="pos-opt-backdrop" id="posOptionModal" role="dialog" aria-modal="true" aria-labelledby="posOptTitle">
+    <div class="pos-opt-modal">
+      <div class="pos-opt-hero">
+        <img id="posOptImg" class="pos-opt-hero-img" src="" alt="รูปเมนู" />
+        <div class="pos-opt-meta">
+          <span class="pos-opt-price-badge" id="posOptBaseBadge">ราคาฐาน 40 ฿</span>
+          <p class="pos-opt-desc" id="posOptDesc">เลือกเส้นและตัวเลือกเพิ่มเติมก่อนกดเพิ่มลงโต๊ะ</p>
+        </div>
+      </div>
+
+      <div class="pos-opt-header">
+        <h3 class="pos-opt-title" id="posOptTitle">ตัวเลือกเมนู</h3>
+        <button type="button" class="pos-opt-close" id="posOptClose" aria-label="ปิด">✕</button>
+      </div>
+
+      <div class="pos-opt-body" id="posOptBody"></div>
+
+      <div class="pos-opt-footer">
+        <div class="pos-opt-qty">
+          <button type="button" id="posOptMinus">−</button>
+          <span id="posOptQty">1</span>
+          <button type="button" id="posOptPlus">+</button>
+        </div>
+        <button type="button" class="pos-opt-submit" id="posOptSubmit">เพิ่มลงบิล · 40 ฿</button>
+      </div>
     </div>
   </div>
 
   <script>
     (function () {
-      const STORAGE_KEY = "noodle_pos_state_v2";
-      const DEFAULT_BASE_URL = "https://kdonline2524-bit.github.io/Noodel-pos/";
-      const CHANNEL_NAME = "noodle_pos_sync_channel";
+      const DEFAULT_DB_URL = "https://noodle-pos-bae13-default-rtdb.asia-southeast1.firebasedatabase.app";
+      const STORAGE_KEY = "noodle_pos_state_v1";
 
-      const DEFAULT_CATEGORIES = ["ทั้งหมด", "ก๋วยเตี๋ยว", "ข้าว", "เครื่องดื่ม", "ของทานเล่น"];
-      const DEFAULT_OPTION_GROUPS = [
+      const DEFAULT_MENU = [
         {
-          id: "noodle-type", name: "เส้น", type: "single", required: false,
-          choices: [
-            { id: "sen-lek", label: "เส้นเล็ก", priceDelta: 0 },
-            { id: "sen-yai", label: "เส้นใหญ่", priceDelta: 0 },
-            { id: "mee-khao", label: "หมี่ขาว", priceDelta: 0 },
-            { id: "woon-sen", label: "วุ้นเส้น", priceDelta: 0 }
+          id: "noodle-pork-waterfall",
+          name: "ก๋วยเตี๋ยวเรือหมูน้ำตก",
+          category: "ก๋วยเตี๋ยว",
+          price: 40,
+          image: "",
+          description: "น้ำตกเข้มข้น หอมเครื่องเทศ เลือกเส้นและระดับความพิเศษได้",
+          optionGroups: [
+            {
+              title: "เลือกเส้น",
+              type: "radio",
+              options: [
+                { label: "บะหมี่", price: 0 },
+                { label: "เส้นเล็ก", price: 0 },
+                { label: "เส้นใหญ่", price: 0 },
+                { label: "เส้นหมี่ขาว", price: 0 },
+                { label: "เส้นมาม่า", price: 0 },
+                { label: "เพิ่มวุ้นเส้น", price: 0 }
+              ]
+            },
+            {
+              title: "พิเศษ",
+              type: "radio",
+              options: [
+                { label: "ธรรมดา", price: 0 },
+                { label: "พิเศษ", price: 10 }
+              ]
+            }
           ]
         },
         {
-          id: "addon", name: "เพิ่มเติม", type: "multi", required: false,
-          choices: [
-            { id: "special", label: "พิเศษ", priceDelta: 10 },
-            { id: "no-veg", label: "ไม่ผัก", priceDelta: 0 },
-            { id: "extra-meat", label: "เพิ่มหมู/เนื้อ", priceDelta: 15 }
+          id: "meatball-stew",
+          name: "ลูกชิ้นหมูตุ๋น",
+          category: "ของทานเล่น",
+          price: 50,
+          image: "",
+          description: "ลูกชิ้นหมูตุ๋นเนื้อเด้ง เสิร์ฟพร้อมน้ำจิ้มรสเด็ด",
+          optionGroups: [
+            {
+              title: "รูปแบบ",
+              type: "radio",
+              options: [
+                { label: "ลวกจิ้ม", price: 0 },
+                { label: "ใส่ชาม", price: 0 }
+              ]
+            }
           ]
         }
       ];
 
-      function cloneOptions(groups) { return JSON.parse(JSON.stringify(groups || [])); }
-
-      const DEFAULT_OPTION_TEMPLATES = [
-        { id: "tpl-noodle", name: "ชุดเส้นก๋วยเตี๋ยว", groups: cloneOptions(DEFAULT_OPTION_GROUPS) },
-        { id: "tpl-spicy", name: "ระดับความเผ็ด", groups: [{ id: "spicy", name: "ความเผ็ด", type: "single", choices: [{ id: "mild", label: "เผ็ดน้อย", priceDelta: 0 }, { id: "normal", label: "เผ็ดปกติ", priceDelta: 0 }, { id: "extra-spicy", label: "เผ็ดมาก", priceDelta: 0 }] }] },
-        { id: "tpl-sweet", name: "ระดับความหวาน", groups: [{ id: "sweet", name: "ความหวาน", type: "single", choices: [{ id: "less", label: "หวานน้อย", priceDelta: 0 }, { id: "normal", label: "ปกติ", priceDelta: 0 }, { id: "extra-sweet", label: "หวานมาก", priceDelta: 0 }] }] }
-      ];
-
-      const DEFAULT_MENU = [
-        { id: 1, name: "ก๋วยเตี๋ยวเรือหมูน้ำตก", category: "ก๋วยเตี๋ยว", price: 50, icon: "🍜", image: "", imageFit: "auto", optionGroups: cloneOptions(DEFAULT_OPTION_GROUPS) },
-        { id: 2, name: "ก๋วยเตี๋ยวเรือเนื้อ", category: "ก๋วยเตี๋ยว", price: 60, icon: "🥩", image: "", imageFit: "auto", optionGroups: cloneOptions(DEFAULT_OPTION_GROUPS) },
-        { id: 3, name: "เย็นตาโฟ", category: "ก๋วยเตี๋ยว", price: 55, icon: "🦑", image: "", imageFit: "auto", optionGroups: cloneOptions(DEFAULT_OPTION_GROUPS) },
-        { id: 4, name: "ก๋วยเตี๋ยวต้มยำ", category: "ก๋วยเตี๋ยว", price: 55, icon: "🌶️", image: "", imageFit: "auto", optionGroups: cloneOptions(DEFAULT_OPTION_GROUPS) },
-        { id: 5, name: "ข้าวหมูแดง", category: "ข้าว", price: 55, icon: "🍚", image: "", imageFit: "auto", optionGroups: [] },
-        { id: 6, name: "ข้าวหมูกรอบ", category: "ข้าว", price: 60, icon: "🥓", image: "", imageFit: "auto", optionGroups: [{ id: "egg", name: "ไข่", type: "multi", choices: [{ id: "fried-egg", label: "เพิ่มไข่ดาว", priceDelta: 10 }, { id: "no-coriander", label: "ไม่ผักชี", priceDelta: 0 }] }] },
-        { id: 7, name: "ข้าวกะเพราหมูไข่ดาว", category: "ข้าว", price: 60, icon: "🍳", image: "", imageFit: "auto", optionGroups: [{ id: "spicy", name: "ความเผ็ด", type: "single", choices: [{ id: "mild", label: "เผ็ดน้อย", priceDelta: 0 }, { id: "normal", label: "เผ็ดปกติ", priceDelta: 0 }, { id: "extra-spicy", label: "เผ็ดมาก", priceDelta: 0 }] }] },
-        { id: 8, name: "ข้าวเปล่า", category: "ข้าว", price: 10, icon: "🍙", image: "", imageFit: "auto", optionGroups: [] },
-        { id: 9, name: "น้ำเก๊กฮวย", category: "เครื่องดื่ม", price: 20, icon: "🌼", image: "", imageFit: "contain", optionGroups: [] },
-        { id: 10, name: "ชาไทยเย็น", category: "เครื่องดื่ม", price: 25, icon: "🧋", image: "", imageFit: "contain", optionGroups: [{ id: "sweet", name: "ความหวาน", type: "single", choices: [{ id: "less", label: "หวานน้อย", priceDelta: 0 }, { id: "normal", label: "ปกติ", priceDelta: 0 }] }] },
-        { id: 11, name: "แคบหมู", category: "ของทานเล่น", price: 20, icon: "🥓", image: "", imageFit: "auto", optionGroups: [] },
-        { id: 12, name: "เกี๊ยวทอด", category: "ของทานเล่น", price: 25, icon: "🥟", image: "", imageFit: "auto", optionGroups: [] }
-      ];
-
-      const params = new URLSearchParams(window.location.search);
-      const isOrderMode = params.get("mode") === "order";
-      const urlTable = Math.min(15, Math.max(1, parseInt(params.get("table") || "1", 10) || 1));
-      const urlDb = params.get("db") || "";
-
-      function getTodayKey() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
-      function normalizeDateKey(raw) { return (typeof raw === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw)) ? raw : getTodayKey(); }
-      function escapeHtml(str) { return String(str || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
-
-      function sanitizeBaseUrl(raw) {
-        const fallback = DEFAULT_BASE_URL, input = String(raw || "").trim();
-        if (!input) return fallback;
-        try { const u = new URL(input); if (!/^https?:$/.test(u.protocol)) return fallback; u.search = ""; u.hash = ""; let p = u.pathname || "/"; if (!p.endsWith("/")) p += "/"; return u.origin + p; } catch { return fallback; }
-      }
-      function sanitizeDbUrl(raw) {
-        let s = String(raw || "").trim(); if (!s) return "";
-        try { const d = decodeURIComponent(s); if (d.startsWith("http")) s = d.trim(); } catch {}
-        s = s.replace(/\/+$/, "");
-        try { const u = new URL(s); if (u.protocol !== "https:" || !u.hostname.endsWith(".firebasedatabase.app")) return ""; return `${u.origin}${u.pathname.replace(/\/+$/, "")}`; } catch { return ""; }
-      }
-      function sanitizeImageUrl(raw) {
-        const s = String(raw || "").trim(); if (!s) return "";
-        if (/^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(s)) return s;
-        try { const u = new URL(s); if (/^https?:$/.test(u.protocol)) return u.toString(); } catch {}
-        return "";
-      }
-      function normalizeFit(raw) { return ["auto", "contain", "cover"].includes(raw) ? raw : "auto"; }
-      function isBottleMenuItem(item) { return /โออิชิ|ขวด|น้ำอัดลม|เครื่องดื่ม|ชาเขียว|bottle|คริสตัล/.test(`${item?.name || ""} ${item?.category || ""}`.toLowerCase()); }
-      function getThumbFitClass(item) {
-        const fit = normalizeFit(item?.imageFit);
-        if (fit === "cover") return "fit-cover";
-        if (fit === "contain") return "fit-contain";
-        if (isBottleMenuItem(item)) return "fit-contain";
-        return "fit-cover";
-      }
-
-      function createDefaultState(keepFirebaseUrl = "") {
-        return {
-          shopName: "ก๋วยเตี๋ยวเรือรสเด็ด", shopLogo: "", promptPayId: "0812345678",
-          qrMode: "promptpay", qrImage: "", slipSize: "58", autoPrintOnBill: true,
-          baseUrl: DEFAULT_BASE_URL, firebaseUrl: sanitizeDbUrl(keepFirebaseUrl || urlDb),
-          catalogUpdatedAt: 0,
-          categories: [...DEFAULT_CATEGORIES], optionTemplates: cloneOptions(DEFAULT_OPTION_TEMPLATES),
-          menu: cloneOptions(DEFAULT_MENU), openBills: [], pendingOrders: [], kitchenQueue: [],
-          salesHistory: [], voidLogs: []
-        };
-      }
+      const TABLES = ["โต๊ะ 1", "โต๊ะ 2", "โต๊ะ 3", "กลับบ้าน"];
 
       function loadState() {
+        const params = new URLSearchParams(location.search);
+        const queryDb = params.get("db");
         try {
           const raw = localStorage.getItem(STORAGE_KEY);
-          if (raw) {
-            const p = JSON.parse(raw);
-            return {
-              shopName: p.shopName || "ก๋วยเตี๋ยวเรือรสเด็ด", shopLogo: sanitizeImageUrl(p.shopLogo || ""),
-              promptPayId: p.promptPayId || "0812345678",
-              qrMode: p.qrMode === "image" ? "image" : "promptpay",
-              qrImage: sanitizeImageUrl(p.qrImage || ""),
-              slipSize: ["58", "80", "a4"].includes(p.slipSize) ? p.slipSize : "58",
-              autoPrintOnBill: p.autoPrintOnBill !== false,
-              baseUrl: sanitizeBaseUrl(p.baseUrl || DEFAULT_BASE_URL), firebaseUrl: sanitizeDbUrl(urlDb || p.firebaseUrl || ""),
-              catalogUpdatedAt: Number(p.catalogUpdatedAt || 0),
-              categories: Array.isArray(p.categories) && p.categories.length ? p.categories : [...DEFAULT_CATEGORIES],
-              optionTemplates: Array.isArray(p.optionTemplates) ? p.optionTemplates : cloneOptions(DEFAULT_OPTION_TEMPLATES),
-              menu: Array.isArray(p.menu) && p.menu.length ? p.menu.map((m) => ({
-                id: m.id, name: m.name, category: m.category || "ก๋วยเตี๋ยว", price: Number(m.price || 0),
-                icon: m.icon || "🍜", image: sanitizeImageUrl(m.image || ""), imageFit: normalizeFit(m.imageFit),
-                optionGroups: Array.isArray(m.optionGroups) ? m.optionGroups : []
-              })) : cloneOptions(DEFAULT_MENU),
-              openBills: Array.isArray(p.openBills) ? p.openBills : [], pendingOrders: Array.isArray(p.pendingOrders) ? p.pendingOrders : [],
-              kitchenQueue: Array.isArray(p.kitchenQueue) ? p.kitchenQueue : [],
-              salesHistory: Array.isArray(p.salesHistory) ? p.salesHistory.map((s) => ({ ...s, dateKey: normalizeDateKey(s.dateKey) })) : [],
-              voidLogs: Array.isArray(p.voidLogs) ? p.voidLogs : []
-            };
-          }
-        } catch {}
-        return createDefaultState(urlDb);
+          const parsed = raw ? JSON.parse(raw) : {};
+          return {
+            shopName: parsed.shopName || "ก๋วยเตี๋ยวเรือแม่สายบัว สาขา1",
+            dbUrl: (queryDb || parsed.dbUrl || DEFAULT_DB_URL).replace(/\/+$/, ""),
+            activeCategory: parsed.activeCategory || "ทั้งหมด",
+            activeTable: parsed.activeTable || TABLES[0],
+            menu: Array.isArray(parsed.menu) && parsed.menu.length ? parsed.menu : DEFAULT_MENU,
+            openBills: parsed.openBills || {},
+            salesHistory: Array.isArray(parsed.salesHistory) ? parsed.salesHistory : []
+          };
+        } catch {
+          return {
+            shopName: "ก๋วยเตี๋ยวเรือแม่สายบัว สาขา1",
+            dbUrl: DEFAULT_DB_URL,
+            activeCategory: "ทั้งหมด",
+            activeTable: TABLES[0],
+            menu: DEFAULT_MENU,
+            openBills: {},
+            salesHistory: []
+          };
+        }
       }
 
       let state = loadState();
-      let activeCategory = "ทั้งหมด", searchQuery = "", orderType = "dinein", currentTable = isOrderMode ? urlTable : 1;
-      let cart = [], soundEnabled = false, audioCtx = null, lastPendingIds = new Set(state.pendingOrders.map((o) => o.id));
-      let pollTimer = null, historyViewMode = "sales";
-      let btDevice = null, btChar = null;
-      let btWriteQueue = Promise.resolve();
-      let speechQueue = [], isSpeakingQueue = false;
-      const channel = "BroadcastChannel" in window ? new BroadcastChannel(CHANNEL_NAME) : null;
 
-      function updateBtBadge() {
-        const btn = document.getElementById("btnBtConnect");
-        if (!btn) return;
-        const connected = Boolean(btDevice && btDevice.gatt && btDevice.gatt.connected && btChar);
-        btn.textContent = connected ? `BT: ${btDevice.name || "พร้อมพิมพ์"}` : "BT: ยังไม่เชื่อม";
-        btn.classList.toggle("ok", connected);
+      function saveState() {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       }
 
-      async function connectBluetoothPrinter(silent = false) {
-        if (!navigator.bluetooth) {
-          if (!silent) alert("เบราว์เซอร์นี้ไม่รองรับ Web Bluetooth (ใช้ Chrome/Edge บน Android หรือ PC ผ่าน HTTPS)");
-          return false;
-        }
-        try {
-          const device = await navigator.bluetooth.requestDevice({
-            acceptAllDevices: true,
-            optionalServices: [
-              "000018f0-0000-1000-8000-00805f9b34fb",
-              "e7810a71-73ae-499d-8c15-faa9aef0c3f2",
-              "49535343-fe7d-4ae5-8fa9-9fafd205e455"
-            ]
-          });
-          device.addEventListener("gattserverdisconnected", () => { btChar = null; updateBtBadge(); });
-          const server = await device.gatt.connect();
-          const services = await server.getPrimaryServices();
-          let writable = null;
-          for (const service of services) {
-            const chars = await service.getCharacteristics();
-            writable = chars.find((c) => c.properties.write || c.properties.writeWithoutResponse);
-            if (writable) break;
-          }
-          if (!writable) throw new Error("ไม่พบช่องส่งข้อมูลของเครื่องพิมพ์");
-          btDevice = device; btChar = writable;
-          updateBtBadge();
-          return true;
-        } catch (err) {
-          if (!silent) alert("เชื่อมบลูทูธไม่สำเร็จ: " + (err?.message || err));
-          updateBtBadge();
-          return false;
-        }
+      function setBadge(text) {
+        document.getElementById("syncBadge").textContent = text;
       }
 
-      async function ensureBtConnected(silent = false) {
-        if (btChar && btDevice?.gatt?.connected) return true;
-        return connectBluetoothPrinter(silent);
+      function formatBath(n) {
+        return `${Number(n || 0).toLocaleString("th-TH")} ฿`;
       }
 
-      function enqueueBtWrite(task) {
-        const next = btWriteQueue.then(task, task);
-        btWriteQueue = next.catch(() => {});
-        return next;
-      }
-
-      async function writeBtBytes(bytes, silent = false) {
-        if (!(bytes instanceof Uint8Array) || !bytes.length) return false;
-        return enqueueBtWrite(async () => {
-          const ready = await ensureBtConnected(silent);
-          if (!ready || !btChar) return false;
-
-          const preferResponse = Boolean(btChar.properties.write);
-          const chunkSize = preferResponse ? 112 : 72;
-          const delayMs = preferResponse ? 24 : 52;
-
-          const sendRaw = async (payload) => {
-            for (let i = 0; i < payload.length; i += chunkSize) {
-              const chunk = payload.slice(i, i + chunkSize);
-              if (preferResponse) {
-                await btChar.writeValue(chunk);
-              } else {
-                await btChar.writeValueWithoutResponse(chunk);
-              }
-              if (delayMs > 0 && i + chunkSize < payload.length) {
-                await new Promise((resolve) => setTimeout(resolve, delayMs));
-              }
-            }
-          };
-
-          const sendAll = async () => {
-            const resetCmd = new Uint8Array([0x1b, 0x40]);
-            if (preferResponse) await btChar.writeValue(resetCmd);
-            else await btChar.writeValueWithoutResponse(resetCmd);
-            await new Promise((resolve) => setTimeout(resolve, 120));
-
-            await sendRaw(bytes);
-            await new Promise((resolve) => setTimeout(resolve, 320));
-          };
-
-          try {
-            await sendAll();
-            return true;
-          } catch (err) {
-            btChar = null;
-            updateBtBadge();
-            const reconnected = await ensureBtConnected(true);
-            if (!reconnected || !btChar) {
-              if (!silent) alert("ส่งข้อมูลไปเครื่องพิมพ์ไม่สำเร็จ: " + (err?.message || err));
-              return false;
-            }
-            try {
-              await sendAll();
-              return true;
-            } catch (err2) {
-              if (!silent) alert("ส่งซ้ำไม่สำเร็จ: " + (err2?.message || err2));
-              return false;
-            }
-          }
-        });
-      }
-
-      function canvasToRasterEscPos(canvas) {
-        const ctx = canvas.getContext("2d");
-        const w = canvas.width, h = canvas.height;
-        const bytesPerRow = Math.ceil(w / 8);
-        const imgData = ctx.getImageData(0, 0, w, h).data;
-        const raster = new Uint8Array(bytesPerRow * h);
-
-        for (let y = 0; y < h; y++) {
-          for (let x = 0; x < w; x++) {
-            const idx = (y * w + x) * 4;
-            const lum = 0.299 * imgData[idx] + 0.587 * imgData[idx + 1] + 0.114 * imgData[idx + 2];
-            if (lum < 175) {
-              raster[y * bytesPerRow + (x >> 3)] |= (0x80 >> (x & 7));
-            }
-          }
-        }
-        const xL = bytesPerRow & 0xff, xH = (bytesPerRow >> 8) & 0xff;
-        const yL = h & 0xff, yH = (h >> 8) & 0xff;
-        const header = [0x1b, 0x40, 0x1d, 0x76, 0x30, 0x00, xL, xH, yL, yH];
-        const footer = [0x0a, 0x0a, 0x0a, 0x0a, 0x0a, 0x0a, 0x1d, 0x56, 0x41, 0x00];
-        const out = new Uint8Array(header.length + raster.length + footer.length);
-        out.set(header, 0);
-        out.set(raster, header.length);
-        out.set(footer, header.length + raster.length);
-        return out;
-      }
-
-      async function printSlipViaBluetooth({ title, tableNo, timeText, items, note, subtotal, discount, total, paymentLabel }, opts = {}) {
-        const silent = Boolean(opts.silent);
-        const is80 = state.slipSize === "80";
-        const width = is80 ? 576 : 384;
-        const padX = is80 ? 28 : 26;
-        const scale = 1.0;
-        const sz = (n) => Math.round(n * scale);
-
-        const safeItems = Array.isArray(items) ? items : [];
-        const calcSubtotal = safeItems.reduce((sum, c) => sum + Number(c.price || 0) * Number(c.qty || 1), 0);
-        const subNum = typeof subtotal === "number" && Number.isFinite(subtotal) ? subtotal : calcSubtotal;
-        const discNum = typeof discount === "number" && Number.isFinite(discount) ? Math.max(0, discount) : 0;
-        const totalNum = typeof total === "number" && Number.isFinite(total) ? Math.max(0, total) : Math.max(0, subNum - discNum);
-
-        const lines = [];
-        lines.push({ text: state.shopName, size: sz(20), bold: true, align: "center" });
-        lines.push({ text: `${title} · โต๊ะ ${tableNo}`, size: sz(17), bold: true, align: "center" });
-        lines.push({ text: timeText || new Date().toLocaleTimeString("th-TH"), size: sz(16), bold: false, align: "center" });
-        if (paymentLabel) lines.push({ text: `ชำระโดย: ${paymentLabel}`, size: sz(16), bold: false, align: "center" });
-        lines.push({ hr: true });
-        for (const c of safeItems) {
-          const qty = Number(c.qty || 1);
-          const lineTotal = Number(c.price || 0) * qty;
-          lines.push({ left: `${c.name} ×${qty}`, right: `${lineTotal} ฿`, size: sz(18), bold: true });
-          const optsList = (c.selectedOptions || []).map((o) => o.label).join(", ");
-          if (optsList) lines.push({ text: `  ${optsList}`, size: sz(16), bold: false });
-          if (c.itemNote) lines.push({ text: `  * ${c.itemNote}`, size: sz(16), bold: false });
-        }
-        if (note) {
-          lines.push({ hr: true });
-          lines.push({ text: `หมายเหตุ: ${note}`, size: sz(16), bold: true });
-        }
-        lines.push({ hr: true });
-        lines.push({ left: "ยอดรวม", right: `${subNum} ฿`, size: sz(18), bold: false });
-        if (discNum > 0) lines.push({ left: "ส่วนลด", right: `-${discNum} ฿`, size: sz(18), bold: false });
-        lines.push({ left: "ยอดสุทธิ", right: `${totalNum} ฿`, size: sz(21), bold: true, extraPad: 18 });
-
-        const measureCanvas = document.createElement("canvas");
-        const mCtx = measureCanvas.getContext("2d");
-        const wrapLines = (text, fontStr, maxW) => {
-          mCtx.font = fontStr;
-          const words = String(text || "").split(" ");
-          const out = [];
-          let cur = "";
-          for (const w of words) {
-            const test = cur ? `${cur} ${w}` : w;
-            if (mCtx.measureText(test).width > maxW && cur) { out.push(cur); cur = w; }
-            else cur = test;
-          }
-          if (cur) out.push(cur);
-          return out;
-        };
-
-        let y = 22;
-        const prepared = [];
-        for (const ln of lines) {
-          if (ln.hr) {
-            prepared.push({ hr: true, y });
-            y += 28;
-            continue;
-          }
-          const fontStr = `${ln.bold ? "700" : "400"} ${ln.size}px "Noto Sans Thai", system-ui, sans-serif`;
-          if (ln.left !== undefined) {
-            mCtx.font = fontStr;
-            const rightText = String(ln.right || "");
-            const rightW = mCtx.measureText(rightText).width;
-            const leftParts = wrapLines(ln.left, fontStr, Math.max(76, width - padX * 2 - rightW - 24));
-            prepared.push({ type: "lr", leftParts, rightText, fontStr, size: ln.size, y });
-            y += leftParts.length * (ln.size + 11) + 12 + (ln.extraPad || 0);
-            continue;
-          }
-          const parts = wrapLines(ln.text, fontStr, width - padX * 2 - 8);
-          prepared.push({ type: "text", parts, fontStr, size: ln.size, align: ln.align || "left", y });
-          y += parts.length * (ln.size + 10) + 10;
-        }
-
-        const canvas = document.createElement("canvas");
-        canvas.width = width;
-        canvas.height = y + 130;
-        const ctx = canvas.getContext("2d");
-        ctx.fillStyle = "#fff";
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.fillStyle = "#000";
-        ctx.textBaseline = "top";
-
-        for (const item of prepared) {
-          if (item.hr) {
-            ctx.beginPath();
-            ctx.setLineDash([8, 5]);
-            ctx.moveTo(padX, item.y + 12);
-            ctx.lineTo(width - padX, item.y + 12);
-            ctx.stroke();
-            ctx.setLineDash([]);
-            continue;
-          }
-          ctx.font = item.fontStr;
-          if (item.type === "lr") {
-            ctx.textAlign = "left";
-            item.leftParts.forEach((txt, i) => ctx.fillText(txt, padX, item.y + i * (item.size + 11)));
-            ctx.textAlign = "right";
-            ctx.fillText(item.rightText, width - padX, item.y);
-            continue;
-          }
-          ctx.textAlign = item.align === "center" ? "center" : "left";
-          const x = item.align === "center" ? width / 2 : padX;
-          item.parts.forEach((txt, i) => ctx.fillText(txt, x, item.y + i * (item.size + 10)));
-        }
-
-        const bytes = canvasToRasterEscPos(canvas);
-        const ok = await writeBtBytes(bytes, silent);
-        if (ok && !silent) alert("พิมพ์บลูทูธเรียบร้อย");
-        return ok;
-      }
-
-      async function autoPrintKitchenBill(title, record, isAddon = false) {
-        if (state.autoPrintOnBill === false) return false;
-        const items = record.items || [];
-        const subtotal = items.reduce((s, i) => s + Number(i.price || 0) * Number(i.qty || 1), 0);
-        const discount = Number(record.discount || 0);
-        const total = Math.max(0, Number(record.total ?? (subtotal - discount)));
-        return printSlipViaBluetooth({
-          title: isAddon ? `${title} (สั่งเพิ่ม)` : title,
-          tableNo: record.table,
-          timeText: record.createdAt || new Date().toLocaleTimeString("th-TH"),
-          items,
-          note: record.note || "",
-          subtotal,
-          discount,
-          total
-        }, { silent: true });
-      }
-
-      function pausePolling() { if (pollTimer) { clearInterval(pollTimer); pollTimer = null; } }
-      function compressImageDataUrl(src, maxSize = 240, quality = 0.65, maxBytes = 32000) {
-        return new Promise((resolve) => {
-          const clean = sanitizeImageUrl(src);
-          if (!clean) return resolve("");
-          if (!clean.startsWith("data:")) return resolve(clean);
-          const img = new Image();
-          img.onload = () => {
-            const scale = Math.min(1, maxSize / Math.max(img.width, img.height));
-            const canvas = document.createElement("canvas");
-            canvas.width = Math.max(1, Math.round(img.width * scale)); canvas.height = Math.max(1, Math.round(img.height * scale));
-            canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
-            const out = canvas.toDataURL("image/jpeg", quality);
-            resolve(out.length <= maxBytes ? out : "");
-          };
-          img.onerror = () => resolve(""); img.src = clean;
-        });
-      }
-      function compressImageFile(file, maxSize = 520, quality = 0.8) {
-        return new Promise((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = () => {
-            const img = new Image();
-            img.onload = () => {
-              const scale = Math.min(1, maxSize / Math.max(img.width, img.height));
-              const canvas = document.createElement("canvas");
-              canvas.width = Math.max(1, Math.round(img.width * scale)); canvas.height = Math.max(1, Math.round(img.height * scale));
-              canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
-              resolve(canvas.toDataURL("image/jpeg", quality));
-            };
-            img.onerror = reject; img.src = reader.result;
-          };
-          reader.onerror = reject; reader.readAsDataURL(file);
-        });
-      }
-
-      function crc16Ccitt(str) { let crc = 0xffff; for (let i = 0; i < str.length; i++) { crc ^= str.charCodeAt(i) << 8; for (let b = 0; b < 8; b++) crc = (crc & 0x8000) ? ((crc << 1) ^ 0x1021) & 0xffff : (crc << 1) & 0xffff; } return crc.toString(16).toUpperCase().padStart(4, "0"); }
-      function tlv(id, value) { const v = String(value || ""); return `${id}${String(v.length).padStart(2, "0")}${v}`; }
-      function buildPromptPayPayload(mobile, amount) {
-        const digits = String(mobile || "").replace(/\D/g, "");
-        const merchantAccount = digits.length >= 13 ? tlv("00", "A000000677010112") + tlv("02", digits.slice(0, 13)) : tlv("00", "A000000677010111") + tlv("01", (digits.slice(-10).length === 10 ? "0066" + digits.slice(-10).slice(1) : "0066812345678"));
-        const amtNum = Number(amount || 0), body = tlv("00", "01") + tlv("01", amtNum > 0 ? "12" : "11") + tlv("29", merchantAccount) + tlv("52", "0000") + tlv("53", "764") + (amtNum > 0 ? tlv("54", amtNum.toFixed(2)) : "") + tlv("58", "TH") + "6304";
-        return body + crc16Ccitt(body);
-      }
-      function getQrImageUrl(text, size = 240) { return `https://api.qrserver.com/v1/create-qr-code/?size=${size}x${size}&data=${encodeURIComponent(text)}`; }
-
-      function speakThaiText(msg) {
-        if (!("speechSynthesis" in window)) return;
-        try {
-          window.speechSynthesis.cancel();
-          const utter = new SpeechSynthesisUtterance(msg);
-          utter.lang = "th-TH"; utter.rate = 0.98; utter.pitch = 1;
-          const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
-          const thVoice = voices.find((v) => /th/i.test(v.lang || ""));
-          if (thVoice) utter.voice = thVoice;
-          window.speechSynthesis.speak(utter);
-        } catch {}
-      }
-
-      function processSpeechQueue() {
-        if (isSpeakingQueue || !speechQueue.length || !("speechSynthesis" in window)) return;
-        isSpeakingQueue = true;
-        const msg = speechQueue.shift();
-        try {
-          const utter = new SpeechSynthesisUtterance(msg);
-          utter.lang = "th-TH"; utter.rate = 0.98; utter.pitch = 1;
-          const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
-          const thVoice = voices.find((v) => /th/i.test(v.lang || ""));
-          if (thVoice) utter.voice = thVoice;
-          utter.onend = () => { isSpeakingQueue = false; setTimeout(processSpeechQueue, 250); };
-          utter.onerror = () => { isSpeakingQueue = false; processSpeechQueue(); };
-          window.speechSynthesis.speak(utter);
-        } catch {
-          isSpeakingQueue = false;
-          processSpeechQueue();
-        }
-      }
-
-      function enqueueSpeech(msg) {
-        if (!("speechSynthesis" in window) || !msg) return;
-        speechQueue.push(msg);
-        processSpeechQueue();
-      }
-
-      function speakNewOrders(orders) {
-        if (!soundEnabled || isOrderMode || !Array.isArray(orders) || !orders.length) return;
-        const sorted = [...orders].sort((a, b) => Number(a.id) - Number(b.id));
-        for (const order of sorted) {
-          const tableNo = order.table || "";
-          const count = (order.items || []).reduce((s, i) => s + Number(i.qty || 1), 0);
-          enqueueSpeech(count ? `รับออเดอร์โต๊ะ ${tableNo} จำนวน ${count} รายการครับ` : `รับออเดอร์โต๊ะ ${tableNo} ครับ`);
-        }
-      }
-
-      function speakPaymentConfirmed(amount, tableNo = null) { speakThaiText(tableNo ? `โต๊ะ ${tableNo} ชำระเงินสำเร็จ ${Number(amount || 0)} บาทครับ` : `ชำระเงินสำเร็จ ${Number(amount || 0)} บาทครับ`); }
-
-      function showPromptPayQrModal({ tableNo, amount, items = [], note = "", subtotal = null, discount = 0, paymentLabel = "QR / PromptPay", title = "QR ชำระเงิน", onDone = null, showPrint = true }) {
-        const useBankImage = state.qrMode === "image" && Boolean(state.qrImage);
-        const pp = (state.promptPayId || "0812345678").trim();
-        const qrUrl = useBankImage ? state.qrImage : getQrImageUrl(buildPromptPayPayload(pp, amount), 240);
-        const subtitle = useBankImage
-          ? `<div class="muted">โหมด: <strong>QR บัญชีธนาคาร</strong></div>`
-          : `<div class="muted">พร้อมเพย์: <strong>${escapeHtml(pp)}</strong></div>`;
-        const hint = useBankImage
-          ? "สแกน QR บัญชีธนาคารที่ตั้งค่าไว้ และตรวจสอบยอดโอน"
-          : "สแกน QR ด้วยแอปธนาคารเพื่อชำระเงิน";
-        const safeItems = Array.isArray(items) ? items : [];
-        const calcSub = safeItems.reduce((s, i) => s + Number(i.price || 0) * Number(i.qty || 1), 0);
-        const subVal = typeof subtotal === "number" && Number.isFinite(subtotal) ? subtotal : calcSub;
-        const discVal = typeof discount === "number" && Number.isFinite(discount) ? Math.max(0, discount) : 0;
-        const totalVal = Math.max(0, Number(amount ?? (subVal - discVal)));
-
-        openModal(`${title} · โต๊ะ ${tableNo}`, `
-          <div class="slip-center">
-            ${subtitle}
-            <div class="price" style="font-size:24px; margin:8px 0;">ยอดสุทธิ ${totalVal} ฿</div>
-            <img src="${escapeHtml(qrUrl)}" alt="QR ชำระเงิน" width="230" height="230" style="border-radius:14px; border:1px solid var(--border); background:#fff; padding:6px; object-fit:contain;" />
-            <div class="muted" style="margin-top:8px;">${hint}</div>
-            <div class="row" style="justify-content:center; margin-top:14px;">
-              ${showPrint ? `<button type="button" class="ok" id="btnQrPrint">พิมพ์ใบเสร็จ BT</button>` : ""}
-              <button type="button" class="primary" id="btnQrDone">${onDone ? "ยืนยันรับเงินแล้ว" : "ปิดหน้าต่าง"}</button>
-            </div>
-          </div>
-        `);
-        document.getElementById("btnQrPrint")?.addEventListener("click", () => printSlipViaBluetooth({
-          title: "ใบเสร็จรับเงิน",
-          tableNo,
-          timeText: new Date().toLocaleTimeString("th-TH"),
-          items: safeItems,
-          note,
-          subtotal: subVal,
-          discount: discVal,
-          total: totalVal,
-          paymentLabel
-        }));
-        document.getElementById("btnQrDone").onclick = () => {
-          window.speechSynthesis?.cancel?.();
-          if (onDone) { onDone(); speakPaymentConfirmed(totalVal, tableNo); }
-          closeModal();
-        };
-      }
-
-      function playAlertSound() {
-        if (!soundEnabled || isOrderMode) return;
-        try {
-          if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-          if (audioCtx.state === "suspended") audioCtx.resume();
-          const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
-          osc.type = "sine"; osc.frequency.setValueAtTime(880, audioCtx.currentTime); osc.frequency.exponentialRampToValueAtTime(1320, audioCtx.currentTime + 0.12);
-          gain.gain.setValueAtTime(0.25, audioCtx.currentTime); gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.35);
-          osc.connect(gain); gain.connect(audioCtx.destination); osc.start(); osc.stop(audioCtx.currentTime + 0.36);
-        } catch {}
-      }
-
-      function saveState(broadcast = true) {
-        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch { alert("พื้นที่จัดเก็บ localStorage เต็ม กรุณาลดขนาดรูปหรือลบรูปบางรายการ"); }
-        if (broadcast && channel) channel.postMessage({ type: "STATE_UPDATED", at: Date.now() });
-      }
-      function updateSyncBadge() { const el = document.getElementById("syncBadge"); el.textContent = state.firebaseUrl ? "Cloud พร้อมซิงค์" : "Local พร้อมใช้งาน"; el.classList.toggle("warn", !state.firebaseUrl); }
-      function updateKdsBadge() { const b = document.getElementById("kdsHeaderBadge"), c = (state.kitchenQueue || []).length; b.textContent = String(c); b.classList.toggle("hidden", !c); }
-
-      function ensureSaleId(sale, idx) {
-        if (!sale.saleId) sale.saleId = sale.id ? `sale_${sale.id}` : `sale_${idx}_${Date.now()}`;
-        return sale.saleId;
-      }
-
-      async function pushSaleToCloud(sale) {
-        if (!state.firebaseUrl || !sale) return false;
-        const key = sale.saleId || sale.id || String(Date.now());
-        const lite = { ...sale, saleId: key, items: (sale.items || []).map((it) => ({ ...it, image: "" })) };
-        try { const res = await fetch(`${state.firebaseUrl}/salesHistory/${key}.json`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(lite) }); return res.ok; } catch { return false; }
-      }
-      async function removeSaleFromCloud(saleId) {
-        if (!state.firebaseUrl || !saleId) return;
-        try { await fetch(`${state.firebaseUrl}/salesHistory/${saleId}.json`, { method: "DELETE" }); } catch {}
-      }
-      async function pushVoidLogToCloud(entry) {
-        if (!state.firebaseUrl || !entry) return;
-        try { await fetch(`${state.firebaseUrl}/voidLogs/${entry.voidId}.json`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(entry) }); } catch {}
-      }
-
-      async function pushMenuCatalogToCloud() {
-        if (!state.firebaseUrl || isOrderMode) return false;
-        const menuWithCloudImg = await Promise.all((state.menu || []).map(async (m) => ({
-          id: m.id, name: m.name, category: m.category || "ก๋วยเตี๋ยว", price: Number(m.price || 0),
-          icon: m.icon || "🍜", image: await compressImageDataUrl(m.image || "", 240, 0.65),
-          imageFit: normalizeFit(m.imageFit), optionGroups: cloneOptions(m.optionGroups || [])
-        })));
-        const nowTs = Date.now();
-        const catalog = {
-          shopName: state.shopName || "ก๋วยเตี๋ยวเรือรสเด็ด", shopLogo: await compressImageDataUrl(state.shopLogo || "", 180, 0.62),
-          promptPayId: state.promptPayId || "0812345678",
-          qrMode: state.qrMode === "image" ? "image" : "promptpay",
-          qrImage: await compressImageDataUrl(state.qrImage || "", 420, 0.78, 140000),
-          categories: state.categories || [...DEFAULT_CATEGORIES], optionTemplates: cloneOptions(state.optionTemplates || []),
-          menu: menuWithCloudImg, updatedAt: nowTs
-        };
-        try {
-          const res = await fetch(`${state.firebaseUrl}/menuCatalog.json`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(catalog) });
-          if (res.ok) {
-            state.catalogUpdatedAt = nowTs;
-            saveState(false);
-            return true;
-          }
-          return false;
-        } catch { return false; }
-      }
-
-      async function pullMenuCatalogFromCloud() {
-        if (!state.firebaseUrl) return false;
-        try {
-          const res = await fetch(`${state.firebaseUrl}/menuCatalog.json?_t=${Date.now()}`, { cache: "no-store" });
-          if (!res.ok) return false;
-          const data = await res.json();
-          if (!data || !Array.isArray(data.menu) || !data.menu.length) return false;
-          if (data.shopName) state.shopName = data.shopName;
-          if (data.shopLogo) state.shopLogo = sanitizeImageUrl(data.shopLogo) || state.shopLogo;
-          if (data.promptPayId) state.promptPayId = data.promptPayId;
-          if (data.qrMode === "image" || data.qrMode === "promptpay") state.qrMode = data.qrMode;
-          if (data.qrImage) state.qrImage = sanitizeImageUrl(data.qrImage) || state.qrImage;
-          if (Array.isArray(data.categories) && data.categories.length) state.categories = data.categories;
-          if (Array.isArray(data.optionTemplates)) state.optionTemplates = data.optionTemplates;
-          const localImgMap = new Map((state.menu || []).map((m) => [m.id, m.image]));
-          state.menu = data.menu.map((m) => ({
-            id: m.id, name: m.name, category: m.category || "ก๋วยเตี๋ยว", price: Number(m.price || 0),
-            icon: m.icon || "🍜", image: sanitizeImageUrl(m.image || "") || localImgMap.get(m.id) || "",
-            imageFit: normalizeFit(m.imageFit), optionGroups: Array.isArray(m.optionGroups) ? m.optionGroups : []
-          }));
-          if (data.updatedAt) state.catalogUpdatedAt = Number(data.updatedAt);
-          if (!state.categories.includes(activeCategory)) activeCategory = "ทั้งหมด";
-          saveState(false);
-          return true;
-        } catch { return false; }
-      }
-
-      function mergeItemsList(baseList, incomingList, isAddon = false) {
-        const out = (baseList || []).map((i) => ({ ...i }));
-        for (const inc of (incomingList || [])) {
-          const incOpts = JSON.stringify(inc.selectedOptions || []), incNote = inc.itemNote || "";
-          const match = out.find((x) => x.id === inc.id && JSON.stringify(x.selectedOptions || []) === incOpts && (x.itemNote || "") === incNote && Boolean(x.isAddon) === Boolean(isAddon));
-          if (match) match.qty = Number(match.qty || 0) + Number(inc.qty || 0); else out.push({ ...inc, isAddon: Boolean(isAddon) });
-        }
-        return out;
-      }
-
-      function mergeIntoOpenBill(record) {
-        const existing = state.openBills.find((b) => Number(b.table) === Number(record.table));
-        if (existing) {
-          const isAddon = (existing.items || []).length > 0;
-          existing.items = mergeItemsList(existing.items, record.items, isAddon);
-          existing.subtotal = existing.items.reduce((s, i) => s + Number(i.price || 0) * Number(i.qty || 0), 0);
-          existing.discount = Number(existing.discount || 0) + Number(record.discount || 0);
-          existing.total = Math.max(0, existing.subtotal - existing.discount);
-          existing.rounds = Number(existing.rounds || 1) + 1;
-          if (record.note) existing.note = existing.note ? `${existing.note} | ${record.note}` : record.note;
-          existing.updatedAt = new Date().toLocaleTimeString("th-TH");
-          return { bill: existing, isAddon };
-        }
-        const subtotal = (record.items || []).reduce((s, i) => s + Number(i.price || 0) * Number(i.qty || 0), 0), discount = Number(record.discount || 0);
-        const bill = { id: record.id || String(Date.now()), table: Number(record.table), orderType: record.orderType || "dinein", items: (record.items || []).map((i) => ({ ...i, isAddon: false })), subtotal, discount, total: Math.max(0, subtotal - discount), note: record.note || "", rounds: 1, createdAt: record.createdAt || new Date().toLocaleTimeString("th-TH"), updatedAt: new Date().toLocaleTimeString("th-TH") };
-        state.openBills.unshift(bill); return { bill, isAddon: false };
-      }
-
-      async function pushOrderToCloud(record) {
-        if (!state.firebaseUrl) return false;
-        const lite = { ...record, items: (record.items || []).map((it) => ({ ...it, image: "" })) };
-        const res = await fetch(`${state.firebaseUrl}/pendingOrders/${record.id}.json`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(lite) });
-        return res.ok;
-      }
-      async function removeOrderFromCloud(id) { if (state.firebaseUrl) try { await fetch(`${state.firebaseUrl}/pendingOrders/${id}.json`, { method: "DELETE" }); } catch {} }
-      async function pushOpenBillToCloud(bill) {
-        if (!state.firebaseUrl || !bill) return false;
-        const t = Number(bill.table), lite = { ...bill, table: t, items: (bill.items || []).map((it) => ({ ...it, image: "" })) };
-        try { const res = await fetch(`${state.firebaseUrl}/openBills/table_${t}.json`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(lite) }); return res.ok; } catch { return false; }
-      }
-      async function removeOpenBillFromCloud(tableNo) {
-        if (!state.firebaseUrl) return;
-        const t = Number(tableNo);
-        try { await fetch(`${state.firebaseUrl}/openBills/table_${t}.json`, { method: "DELETE" }); await fetch(`${state.firebaseUrl}/openBills/${t}.json`, { method: "DELETE" }); } catch {}
-      }
-      async function pushKitchenToCloud(record) {
-        if (!state.firebaseUrl) return;
-        try { const lite = { ...record, items: (record.items || []).map((it) => ({ ...it, image: "" })) }; await fetch(`${state.firebaseUrl}/kitchenQueue/${record.id}.json`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(lite) }); } catch {}
-      }
-      async function removeKitchenFromCloud(id) {
-        if (!state.firebaseUrl || !id) return;
-        try { await fetch(`${state.firebaseUrl}/kitchenQueue/${id}.json`, { method: "DELETE" }); } catch {}
-      }
-
-      async function pollCloudOrders() {
-        if (!state.firebaseUrl) return;
-        if (isOrderMode) { if (await pullMenuCatalogFromCloud()) { renderHeader(); renderCategories(); renderMenu(); } return; }
-        try {
-          const res = await fetch(`${state.firebaseUrl}/pendingOrders.json`);
-          if (res.ok) {
-            const data = await res.json(), cloudList = data ? Object.values(data).sort((a, b) => Number(b.id) - Number(a.id)) : [];
-            const newOrders = cloudList.filter((o) => !lastPendingIds.has(o.id));
-            state.pendingOrders = cloudList; lastPendingIds = new Set(cloudList.map((o) => o.id));
-            renderPendingQueue();
-            if (newOrders.length) { playAlertSound(); speakNewOrders(newOrders); }
-          }
-          const bRes = await fetch(`${state.firebaseUrl}/openBills.json`);
-          if (bRes.ok) {
-            const bData = await bRes.json(), byTable = new Map(), rawList = Array.isArray(bData) ? bData.filter(Boolean) : (bData && typeof bData === "object" ? Object.values(bData).filter(Boolean) : []);
-            for (const bill of rawList) { const t = Number(bill.table); if (!t) continue; const prev = byTable.get(t); if (!prev || Number(bill.rounds || 1) >= Number(prev.rounds || 1)) byTable.set(t, { ...bill, table: t }); }
-            state.openBills = Array.from(byTable.values()).sort((a, b) => Number(a.table) - Number(b.table)); renderOpenBills();
-          }
-          const kRes = await fetch(`${state.firebaseUrl}/kitchenQueue.json`);
-          if (kRes.ok) { const kData = await kRes.json(); state.kitchenQueue = kData ? Object.values(kData).sort((a, b) => Number(a.id) - Number(b.id)) : []; updateKdsBadge(); }
-          const sRes = await fetch(`${state.firebaseUrl}/salesHistory.json`);
-          if (sRes.ok) {
-            const sData = await sRes.json();
-            if (sData && typeof sData === "object") {
-              const cloudSales = Object.values(sData).map((s, i) => ({ ...s, saleId: ensureSaleId(s, i), dateKey: normalizeDateKey(s.dateKey) }));
-              const map = new Map((state.salesHistory || []).map((s, i) => [ensureSaleId(s, i), s]));
-              for (const cs of cloudSales) if (!map.has(cs.saleId)) map.set(cs.saleId, cs);
-              state.salesHistory = Array.from(map.values()).sort((a, b) => String(b.saleId).localeCompare(String(a.saleId)));
-            }
-          }
-          const cRes = await fetch(`${state.firebaseUrl}/menuCatalog.json?_t=${Date.now()}`, { cache: "no-store" });
-          if (cRes.ok) {
-            const catData = await cRes.json();
-            const cloudTs = Number(catData?.updatedAt || 0);
-            if (catData && Array.isArray(catData.menu) && catData.menu.length && cloudTs > Number(state.catalogUpdatedAt || 0)) {
-              await pullMenuCatalogFromCloud();
-              renderHeader(); renderCategories(); renderMenu();
-            }
-          }
-          saveState(false);
-        } catch {}
-      }
-
-      function startPolling() { pausePolling(); if (!state.firebaseUrl) return; pollCloudOrders(); pollTimer = setInterval(pollCloudOrders, isOrderMode ? 10000 : 3000); }
-      function enqueueKitchenOrder(record, isAddon = false) {
-        const kRecord = { id: `k_${record.id}_${Math.random().toString(36).slice(2, 6)}`, orderId: record.id, table: record.table, orderType: record.orderType || "dinein", isAddon: Boolean(isAddon), items: (record.items || []).map((i) => ({ ...i })), note: record.note || "", createdAt: record.approvedAt || record.createdAt || new Date().toLocaleTimeString("th-TH") };
-        state.kitchenQueue.push(kRecord); updateKdsBadge(); pushKitchenToCloud(kRecord);
-      }
-
-      function showKitchenModal() {
-        const list = state.kitchenQueue || [];
-        const html = list.length
-          ? list.map((k) => `<div class="kds-card"><div class="row" style="justify-content:space-between;"><strong>โต๊ะ ${escapeHtml(k.table)} ${k.isAddon ? `<span class="chip">สั่งเพิ่ม</span>` : ""}</strong><button type="button" class="small ok" data-kds-done="${escapeHtml(k.id)}">เสร็จ</button></div><div class="muted" style="margin-top:4px;">${(k.items || []).map((i) => `${escapeHtml(i.name)}×${i.qty}${(i.selectedOptions || []).length ? ` (${i.selectedOptions.map((x) => x.label).join("/")})` : ""}`).join(", ")}</div>${k.note ? `<div class="muted" style="margin-top:4px;">* ${escapeHtml(k.note)}</div>` : ""}</div>`).join("")
-          : `<div class="muted">ไม่มีคิว</div>`;
-        openModal("คิวครัว", html);
-        document.querySelectorAll("[data-kds-done]").forEach((btn) => {
-          btn.onclick = async () => {
-            const id = btn.dataset.kdsDone;
-            state.kitchenQueue = (state.kitchenQueue || []).filter((k) => k.id !== id);
-            updateKdsBadge(); saveState(true); await removeKitchenFromCloud(id); showKitchenModal();
-          };
-        });
-      }
-
-      function printPendingOrderSlip(order) {
-        if (!order) return;
-        const items = order.items || [];
-        const subtotal = items.reduce((s, i) => s + Number(i.price || 0) * Number(i.qty || 0), 0);
-        const discount = Number(order.discount || 0);
-        const total = Math.max(0, Number(order.total ?? (subtotal - discount)));
-        const timeText = order.createdAt || new Date().toLocaleTimeString("th-TH");
-        openModal(`บิลเตรียมทำ (QR) · โต๊ะ ${escapeHtml(order.table)}`, `
-          <div class="slip">
-            <div class="slip-center">
-              <strong>${escapeHtml(state.shopName)}</strong>
-              <div class="muted">คิวรอรับจาก QR · โต๊ะ ${escapeHtml(order.table)} · ${escapeHtml(timeText)}</div>
-            </div>
-            <hr class="slip-hr" />
-            ${items.map((c) => {
-              const opts = (c.selectedOptions || []).map((o) => o.label).join(", ");
-              return `
-                <div style="margin-bottom:6px;">
-                  <div class="slip-row"><span>${escapeHtml(c.name)} × ${Number(c.qty || 1)}</span><strong>${Number(c.price || 0) * Number(c.qty || 1)} ฿</strong></div>
-                  ${opts ? `<div class="muted" style="font-size:12px;">${escapeHtml(opts)}</div>` : ""}
-                  ${c.itemNote ? `<div class="muted" style="font-size:12px;">* ${escapeHtml(c.itemNote)}</div>` : ""}
-                </div>
-              `;
-            }).join("") || `<div class="muted">ไม่มีรายการ</div>`}
-            ${order.note ? `<hr class="slip-hr" /><div class="muted">หมายเหตุ: ${escapeHtml(order.note)}</div>` : ""}
-            <hr class="slip-hr" />
-            <div class="slip-row"><strong>ยอดสุทธิ</strong><strong>${total} ฿</strong></div>
-          </div>
-          <div class="row" style="justify-content:center; margin-top:12px;">
-            <button type="button" class="ok" id="btnBtPrintPending">พิมพ์บลูทูธ</button>
-          </div>
-        `);
-        document.getElementById("btnBtPrintPending").onclick = () => printSlipViaBluetooth({ title: "บิลเตรียมทำ QR", tableNo: order.table, timeText, items, note: order.note, subtotal, discount, total });
-      }
-
-      function buildPendingQueueHtml() {
-        if (!state.pendingOrders.length) return `<div class="muted">ไม่มีออเดอร์ค้าง</div>`;
-        return state.pendingOrders.map((o) => `
-          <div class="pending-card">
-            <div class="row" style="justify-content:space-between;">
-              <strong>โต๊ะ ${escapeHtml(o.table)} · ${Number(o.total || 0)} ฿</strong>
-              <div class="row">
-                <button type="button" class="small" data-print-pending="${escapeHtml(o.id)}">พิมพ์ BT</button>
-                <button type="button" class="small ok" data-merge="${escapeHtml(o.id)}">รับเข้าบิลโต๊ะ</button>
-              </div>
-            </div>
-            <div class="muted" style="margin-top:4px;">
-              ${(o.items || []).map((i) => `${escapeHtml(i.name)}×${i.qty}${(i.selectedOptions || []).length ? ` (${i.selectedOptions.map((x) => x.label).join("/")})` : ""}`).join(", ")}
-            </div>
-          </div>
-        `).join("");
-      }
-
-      function bindPendingMergeButtons(container, onAfterMerge = null) {
-        container.querySelectorAll("[data-print-pending]").forEach((btn) => {
-          btn.onclick = () => {
-            const id = btn.dataset.printPending;
-            const order = (state.pendingOrders || []).find((o) => String(o.id) === String(id));
-            if (order) printPendingOrderSlip(order);
-          };
-        });
-        container.querySelectorAll("[data-merge]").forEach((btn) => {
-          btn.onclick = async () => {
-            const id = btn.dataset.merge;
-            const idx = state.pendingOrders.findIndex((o) => String(o.id) === String(id));
-            if (idx === -1) return;
-            const [order] = state.pendingOrders.splice(idx, 1);
-            lastPendingIds.delete(id);
-            const { bill, isAddon } = mergeIntoOpenBill(order);
-            enqueueKitchenOrder({ ...order, id: bill.id, items: order.items }, isAddon);
-            await removeOrderFromCloud(id);
-            await pushOpenBillToCloud(bill);
-            saveState(true);
-            renderPendingQueue();
-            renderOpenBills();
-            await autoPrintKitchenBill("บิลเตรียมทำ QR", { ...order, table: bill.table }, isAddon);
-            if (onAfterMerge) onAfterMerge();
-          };
-        });
-      }
-
-      function showPendingModal() {
-        openModal("คิวรอรับจาก QR โต๊ะ", buildPendingQueueHtml());
-        bindPendingMergeButtons(document.getElementById("modalBody"), () => showPendingModal());
-      }
-
-      function exportSalesCsv(rows, label) {
-        const headers = ["saleId", "dateKey", "time", "table", "paymentMethod", "subtotal", "discount", "total", "items"];
-        const lines = [headers.join(",")];
-        for (const s of rows) {
-          const itemsStr = (s.items || []).map((i) => `${i.name}x${i.qty}`).join(" | ");
-          const vals = [s.saleId || "", s.dateKey || "", s.approvedAt || "", s.table || "", s.paymentMethod || "cash", s.subtotal || 0, s.discount || 0, s.total || 0, itemsStr]
-            .map((v) => `"${String(v).replace(/"/g, '""')}"`);
-          lines.push(vals.join(","));
-        }
-        const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8;" });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a"); a.href = url; a.download = `sales_${label}.csv`; a.click();
-        URL.revokeObjectURL(url);
-      }
-
-      function showHistoryModal(selectedDate = null, selectedMonth = null) {
-        const list = (state.salesHistory || []).map((s, idx) => ({ ...s, saleId: ensureSaleId(s, idx), dateKey: normalizeDateKey(s.dateKey) }));
-        const todayKey = getTodayKey();
-        const monthKey = selectedMonth || (selectedDate ? selectedDate.slice(0, 7) : todayKey.slice(0, 7));
-        const dayKey = selectedDate || todayKey;
-        const dailySales = list.filter((s) => s.dateKey === dayKey);
-        const monthlySales = list.filter((s) => s.dateKey.startsWith(monthKey));
-        const sumTotal = (arr) => arr.reduce((sum, s) => sum + Number(s.total || 0), 0);
-        const sumMethod = (arr, m) => arr.filter((s) => (s.paymentMethod || "cash") === m).reduce((sum, s) => sum + Number(s.total || 0), 0);
-        const filteredList = selectedDate ? dailySales : monthlySales;
-
-        const itemMap = new Map();
-        for (const s of filteredList) {
-          for (const it of (s.items || [])) {
-            const cur = itemMap.get(it.name) || { name: it.name, qty: 0, revenue: 0 };
-            cur.qty += Number(it.qty || 0);
-            cur.revenue += Number(it.price || 0) * Number(it.qty || 0);
-            itemMap.set(it.name, cur);
-          }
-        }
-        const topItems = Array.from(itemMap.values()).sort((a, b) => b.qty - a.qty).slice(0, 6);
-
-        const salesHtml = filteredList.length
-          ? filteredList.map((s) => `<div class="history-entry"><div><div><strong>โต๊ะ ${escapeHtml(s.table)}</strong> · ${escapeHtml(s.dateKey)} ${escapeHtml(s.approvedAt || "")}</div><div class="muted">วิธีชำระ: ${escapeHtml(s.paymentMethod || "cash")} · ${(s.items || []).map((i) => `${escapeHtml(i.name)}×${i.qty}`).join(", ")}</div></div><div class="row"><strong>${Number(s.total || 0)} ฿</strong><button type="button" class="small" data-print-sale="${escapeHtml(s.saleId)}">พิมพ์ BT</button><button type="button" class="small danger" data-del-sale="${escapeHtml(s.saleId)}">ลบ</button></div></div>`).join("")
-          : `<div class="muted">ไม่มีรายการในช่วงที่เลือก</div>`;
-
-        const voidHtml = (state.voidLogs || []).length
-          ? (state.voidLogs || []).map((v) => `<div class="history-entry"><div><div><strong>[VOID] โต๊ะ ${escapeHtml(v.table)}</strong> · ${escapeHtml(v.dateKey)} ${escapeHtml(v.voidedAt || "")}</div><div class="muted">เหตุผล: ${escapeHtml(v.reason || "ไม่ได้ขายจริง")} · ${(v.items || []).map((i) => `${escapeHtml(i.name)}×${i.qty}`).join(", ")}</div></div><strong>${Number(v.total || 0)} ฿</strong></div>`).join("")
-          : `<div class="muted">ยังไม่มีประวัติบิลที่ถูกลบ</div>`;
-
-        openModal("ประวัติการขาย", `
-          <div class="row" style="justify-content:space-between; margin-bottom:10px;">
-            <div class="row">
-              <label class="muted">วัน: <input type="date" id="histDateFilter" value="${escapeHtml(dayKey)}" /></label>
-              <label class="muted">เดือน: <input type="month" id="histMonthFilter" value="${escapeHtml(monthKey)}" /></label>
-              <button type="button" class="small" id="btnHistShowMonth">ดูทั้งเดือน</button>
-            </div>
-            <div class="row">
-              <button type="button" class="small ${historyViewMode === "sales" ? "primary" : ""}" id="btnHistTabSales">ยอดขาย (${filteredList.length})</button>
-              <button type="button" class="small ${historyViewMode === "void" ? "primary" : ""}" id="btnHistTabVoid">บิลที่ลบ (${(state.voidLogs || []).length})</button>
-              <button type="button" class="small ok" id="btnExportCsv">ส่งออก CSV</button>
-            </div>
-          </div>
-          <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); margin-bottom:12px;">
-            <div class="open-bill-card">
-              <div class="muted">ยอดรวมรายวัน (${escapeHtml(dayKey)})</div>
-              <div class="price" style="font-size:20px;">${sumTotal(dailySales)} ฿</div>
-              <div class="muted">เงินสด ${sumMethod(dailySales, "cash")} ฿ · QR ${sumMethod(dailySales, "promptpay")} ฿</div>
-            </div>
-            <div class="pending-card">
-              <div class="muted">ยอดรวมรายเดือน (${escapeHtml(monthKey)})</div>
-              <div class="price" style="font-size:20px;">${sumTotal(monthlySales)} ฿</div>
-              <div class="muted">เงินสด ${sumMethod(monthlySales, "cash")} ฿ · QR ${sumMethod(monthlySales, "promptpay")} ฿</div>
-            </div>
-          </div>
-          ${topItems.length ? `<div class="option-group"><strong>เมนูขายดีในช่วงที่เลือก</strong><div class="row" style="margin-top:6px;">${topItems.map((t) => `<span class="chip">${escapeHtml(t.name)} ×${t.qty} (${t.revenue} ฿)</span>`).join("")}</div></div>` : ""}
-          ${historyViewMode === "void" ? voidHtml : salesHtml}
-        `);
-
-        document.getElementById("histDateFilter").onchange = (e) => showHistoryModal(e.target.value, e.target.value.slice(0, 7));
-        document.getElementById("histMonthFilter").onchange = (e) => showHistoryModal(null, e.target.value);
-        document.getElementById("btnHistShowMonth").onclick = () => showHistoryModal(null, document.getElementById("histMonthFilter").value);
-        document.getElementById("btnHistTabSales").onclick = () => { historyViewMode = "sales"; showHistoryModal(selectedDate, monthKey); };
-        document.getElementById("btnHistTabVoid").onclick = () => { historyViewMode = "void"; showHistoryModal(selectedDate, monthKey); };
-        document.getElementById("btnExportCsv").onclick = () => exportSalesCsv(filteredList, selectedDate ? dayKey : monthKey);
-
-        document.querySelectorAll("[data-print-sale]").forEach((btn) => {
-          btn.onclick = () => {
-            const sale = list.find((s) => s.saleId === btn.dataset.printSale);
-            if (!sale) return;
-            printSlipViaBluetooth({
-              title: "ใบเสร็จรับเงิน",
-              tableNo: sale.table,
-              timeText: `${sale.dateKey} ${sale.approvedAt || ""}`,
-              items: sale.items || [],
-              note: sale.note || "",
-              subtotal: sale.subtotal,
-              discount: sale.discount || 0,
-              total: sale.total || 0,
-              paymentLabel: sale.paymentMethod === "promptpay" ? "QR / PromptPay" : "เงินสด"
-            });
-          };
-        });
-
-        document.querySelectorAll("[data-del-sale]").forEach((btn) => {
-          btn.onclick = async () => {
-            const targetId = btn.dataset.delSale;
-            const target = list.find((s) => s.saleId === targetId);
-            if (!target) return;
-            const reason = prompt(`เหตุผลที่ลบบิลโต๊ะ ${target.table} ยอด ${target.total} ฿ (เช่น กดผิด / ยกเลิก):`, "ไม่ได้ขายจริง / กดผิด");
-            if (reason === null) return;
-            const voidEntry = { voidId: `void_${Date.now()}`, ...target, reason: reason.trim() || "ไม่ได้ขายจริง", voidedAt: new Date().toLocaleTimeString("th-TH") };
-            state.voidLogs.unshift(voidEntry);
-            state.salesHistory = (state.salesHistory || []).filter((s, idx) => ensureSaleId(s, idx) !== targetId);
-            saveState(true);
-            await removeSaleFromCloud(targetId);
-            await pushVoidLogToCloud(voidEntry);
-            showHistoryModal(selectedDate, monthKey);
-          };
-        });
-      }
-
-      function getTableOrderUrl(tableNo) { const u = new URL(sanitizeBaseUrl(state.baseUrl)); u.searchParams.set("mode", "order"); u.searchParams.set("table", String(tableNo)); if (state.firebaseUrl) u.searchParams.set("db", state.firebaseUrl); return u.toString(); }
-      function openModal(title, html) { document.getElementById("modalTitle").textContent = title; document.getElementById("modalBody").innerHTML = html; document.getElementById("modalBackdrop").classList.add("open"); }
-      function closeModal() { document.getElementById("modalBackdrop").classList.remove("open"); startPolling(); }
-
-      function renderHeader() {
-        document.body.classList.toggle("order-mode", isOrderMode);
-        document.getElementById("shopTitle").textContent = state.shopName;
-        document.getElementById("headerLogoBox").innerHTML = state.shopLogo ? `<img src="${escapeHtml(state.shopLogo)}" alt="โลโก้" />` : "🍜";
-        document.getElementById("modeBadge").textContent = isOrderMode ? `โต๊ะ ${urlTable}` : "หน้าร้าน POS";
-        document.getElementById("posToolbar").classList.toggle("hidden", isOrderMode);
-        document.getElementById("mainLayout").classList.toggle("order-only", isOrderMode);
-        document.getElementById("pendingQueueWrap").classList.toggle("hidden", isOrderMode);
-        document.getElementById("openBillsWrap").classList.toggle("hidden", isOrderMode);
-        document.getElementById("btnAddToOpenBill").classList.toggle("hidden", isOrderMode);
-        document.getElementById("discountRow").classList.toggle("hidden", isOrderMode);
-        document.getElementById("paymentRow").classList.toggle("hidden", isOrderMode);
-        document.getElementById("btnPrintCartSlip").classList.toggle("hidden", isOrderMode);
-        document.getElementById("btnQuickSync").classList.toggle("hidden", isOrderMode);
-        document.getElementById("syncBadge").classList.toggle("hidden", isOrderMode);
-        document.getElementById("btnSubmitOrder").textContent = isOrderMode ? "ส่งออเดอร์เข้าครัว" : "ชำระเงิน / สร้าง QR";
-        document.getElementById("custBarTable").textContent = String(urlTable);
-        updateSyncBadge(); updateKdsBadge(); updateBtBadge();
-      }
-
-      function renderTableSelect() {
-        const sel = document.getElementById("tableSelect"); sel.innerHTML = "";
-        for (let i = 1; i <= 15; i++) { const opt = document.createElement("option"); opt.value = String(i); opt.textContent = `โต๊ะ ${i}`; if (i === currentTable) opt.selected = true; sel.appendChild(opt); }
-        sel.disabled = isOrderMode;
-      }
-
+      /* ===== Render Categories & Menu ===== */
       function renderCategories() {
-        const wrap = document.getElementById("categoryTabs"); wrap.innerHTML = "";
-        state.categories.forEach((cat) => { const btn = document.createElement("button"); btn.type = "button"; btn.textContent = cat; if (cat === activeCategory) btn.classList.add("active"); btn.onclick = () => { activeCategory = cat; renderCategories(); renderMenu(); }; wrap.appendChild(btn); });
-      }
-
-      function getEffectiveOptionGroups(menuItem) {
-        if (Array.isArray(menuItem.optionGroups) && menuItem.optionGroups.length > 0) return menuItem.optionGroups;
-        if (isOrderMode && menuItem.category === "ก๋วยเตี๋ยว") return cloneOptions(DEFAULT_OPTION_GROUPS);
-        return [];
-      }
-
-      function openOptionPicker(menuItem, existingCartItem = null, onConfirm = null) {
-        const groups = getEffectiveOptionGroups(menuItem);
-        const initialSelected = existingCartItem?.selectedOptions || [], initialQty = existingCartItem?.qty || 1, initialNote = existingCartItem?.itemNote || "";
-        const groupsHtml = groups.map((g, gi) => {
-          const isSingle = g.type === "single";
-          const choicesHtml = (g.choices || []).map((c, ci) => {
-            const checked = initialSelected.some((s) => s.groupName === g.name && s.label === c.label);
-            const deltaText = Number(c.priceDelta || 0) > 0 ? ` (+${c.priceDelta} ฿)` : "";
-            return `<label class="option-choice"><span><input type="${isSingle ? "radio" : "checkbox"}" name="opt_g_${gi}" data-g="${gi}" data-c="${ci}" ${checked ? "checked" : ""} /> ${escapeHtml(c.label)}</span><span class="price">${deltaText || "0 ฿"}</span></label>`;
-          }).join("");
-          return `<div class="option-group"><strong>${escapeHtml(g.name)}</strong> <span class="muted">(${isSingle ? "เลือกได้ 1 อย่าง" : "เลือกได้หลายอย่าง"})</span><div style="margin-top:6px;">${choicesHtml}</div></div>`;
-        }).join("");
-        const heroFitClass = normalizeFit(menuItem.imageFit) === "cover" ? "fit-cover" : "";
-        openModal(`ตัวเลือก: ${menuItem.name}`, `
-          ${menuItem.image ? `<div class="picker-hero ${heroFitClass}"><img src="${escapeHtml(menuItem.image)}" alt="${escapeHtml(menuItem.name)}" onerror="this.parentElement.style.display='none'" /></div>` : ""}
-          <div class="muted" style="margin-bottom:8px;">ราคาฐาน ${menuItem.price} ฿</div>
-          ${groupsHtml || `<div class="muted" style="margin-bottom:10px;">เมนูนี้ไม่มีกลุ่มตัวเลือกเพิ่มเติม (กรอกหมายเหตุหรือจำนวนด้านล่างได้)</div>`}
-          <div style="margin-bottom:10px;"><input id="optItemNote" placeholder="หมายเหตุเฉพาะรายการนี้ เช่น ไม่ผัก, เผ็ดน้อย" value="${escapeHtml(initialNote)}" style="width:100%; padding:8px;" /></div>
-          <div class="row" style="justify-content:space-between;">
-            <div class="row"><span>จำนวน:</span><input id="optQty" type="number" min="1" value="${initialQty}" style="width:72px; padding:6px;" /></div>
-            <div class="row"><strong id="optPreviewPrice">รวม ${menuItem.price * initialQty} ฿</strong><button type="button" class="primary" id="btnConfirmOption">${existingCartItem ? "บันทึกตัวเลือก" : "เพิ่มลงตะกร้า"}</button></div>
-          </div>
-        `);
-        const calcPreview = () => {
-          const qty = Math.max(1, Number(document.getElementById("optQty").value || 1)); let delta = 0;
-          document.querySelectorAll("#modalBody [data-g]").forEach((inp) => { if (!inp.checked) return; const c = groups[Number(inp.dataset.g)]?.choices?.[Number(inp.dataset.c)]; if (c) delta += Number(c.priceDelta || 0); });
-          document.getElementById("optPreviewPrice").textContent = `รวม ${(menuItem.price + delta) * qty} ฿`;
-        };
-        document.querySelectorAll("#modalBody [data-g], #optQty").forEach((el) => { el.addEventListener("change", calcPreview); el.addEventListener("input", calcPreview); });
-        document.getElementById("btnConfirmOption").onclick = () => {
-          const selectedOptions = []; let delta = 0;
-          document.querySelectorAll("#modalBody [data-g]").forEach((inp) => {
-            if (!inp.checked) return;
-            const g = groups[Number(inp.dataset.g)], c = g?.choices?.[Number(inp.dataset.c)]; if (!c) return;
-            const priceDelta = Number(c.priceDelta || 0); delta += priceDelta; selectedOptions.push({ groupName: g.name, label: c.label, priceDelta });
+        const bar = document.getElementById("categoryBar");
+        const cats = ["ทั้งหมด", ...new Set(state.menu.map((m) => m.category || "ทั่วไป"))];
+        bar.innerHTML = "";
+        cats.forEach((cat) => {
+          const btn = document.createElement("button");
+          btn.className = `cat-btn ${state.activeCategory === cat ? "active" : ""}`;
+          btn.textContent = cat;
+          btn.addEventListener("click", () => {
+            state.activeCategory = cat;
+            saveState();
+            renderCategories();
+            renderMenu();
           });
-          const qty = Math.max(1, Number(document.getElementById("optQty").value || 1)), itemNote = document.getElementById("optItemNote").value.trim(), unitPrice = Number(menuItem.price || 0) + delta;
-          if (onConfirm) onConfirm({ selectedOptions, unitPrice, qty, itemNote }); else addCartEntry(menuItem, selectedOptions, unitPrice, qty, itemNote);
-          renderMenu();
-          closeModal();
-        };
-      }
-
-      function addCartEntry(menuItem, selectedOptions, unitPrice, qty, itemNote) {
-        const key = `${menuItem.id}|${JSON.stringify(selectedOptions)}|${itemNote}`, existing = cart.find((c) => c.key === key);
-        if (existing) existing.qty += qty; else cart.push({ key, id: menuItem.id, name: menuItem.name, basePrice: Number(menuItem.price || 0), price: unitPrice, qty, image: menuItem.image || "", selectedOptions, itemNote });
-        renderCart();
+          bar.appendChild(btn);
+        });
       }
 
       function renderMenu() {
-        const grid = document.getElementById("menuGrid"), q = searchQuery.trim().toLowerCase();
-        const list = state.menu.filter((m) => (activeCategory === "ทั้งหมด" || m.category === activeCategory) && (!q || m.name.toLowerCase().includes(q) || m.category.toLowerCase().includes(q)));
-        grid.innerHTML = list.map((item) => {
-          const hasOpts = getEffectiveOptionGroups(item).length > 0, fitClass = item.image ? getThumbFitClass(item) : "";
-          const btnLabel = hasOpts ? (item.category === "ก๋วยเตี๋ยว" ? "เลือกเส้น" : "ตัวเลือก") : "+ เพิ่ม";
-          const qtyInCart = cart.filter((c) => c.id === item.id).reduce((s, c) => s + Number(c.qty || 0), 0);
-          const actionHtml = isOrderMode
-            ? `<div class="stepper-inline" onclick="event.stopPropagation()">
-                 <button type="button" class="small" data-step-minus="${item.id}" ${qtyInCart === 0 ? "disabled" : ""}>-</button>
-                 <span class="qty-num">${qtyInCart}</span>
-                 <button type="button" class="small primary" data-step-plus="${item.id}">+</button>
-               </div>`
-            : `<button type="button" class="small ${hasOpts ? "soft-accent" : "primary"}" data-add="${item.id}">${btnLabel}</button>`;
-          return `<div class="card" data-card="${item.id}"><div class="menu-thumb-wrap ${fitClass}">${item.image ? `<img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.name)}" class="menu-thumb" loading="lazy" onerror="this.parentElement.className='menu-thumb-wrap'; this.parentElement.textContent='${escapeHtml(item.icon || "🍜")}'" />` : escapeHtml(item.icon || "🍜")}</div><div class="menu-meta"><div class="menu-title"><strong>${escapeHtml(item.name)}</strong></div><div class="menu-footer"><span class="price">${item.price} ฿</span>${actionHtml}</div></div></div>`;
-        }).join("");
-        const openForId = (rawId) => { const found = state.menu.find((m) => m.id === Number(rawId)); if (found) openOptionPicker(found); };
-        grid.querySelectorAll("[data-add]").forEach((btn) => { btn.onclick = (e) => { e.stopPropagation(); openForId(btn.getAttribute("data-add")); }; });
-        grid.querySelectorAll("[data-card]").forEach((card) => { card.onclick = () => openForId(card.getAttribute("data-card")); });
-        grid.querySelectorAll("[data-step-plus]").forEach((btn) => {
-          btn.onclick = (e) => {
-            e.stopPropagation();
-            const item = state.menu.find((m) => m.id === Number(btn.dataset.stepPlus));
-            if (!item) return;
-            if (getEffectiveOptionGroups(item).length > 0) {
-              openOptionPicker(item);
-            } else {
-              addCartEntry(item, [], Number(item.price || 0), 1, "");
-              renderMenu();
-            }
-          };
-        });
-        grid.querySelectorAll("[data-step-minus]").forEach((btn) => {
-          btn.onclick = (e) => {
-            e.stopPropagation();
-            const id = Number(btn.dataset.stepMinus);
-            const idx = cart.findIndex((c) => c.id === id);
-            if (idx === -1) return;
-            cart[idx].qty -= 1;
-            if (cart[idx].qty <= 0) cart.splice(idx, 1);
-            renderCart();
-            renderMenu();
-          };
-        });
-      }
+        const grid = document.getElementById("menuGrid");
+        const items = state.activeCategory === "ทั้งหมด"
+          ? state.menu
+          : state.menu.filter((m) => (m.category || "ทั่วไป") === state.activeCategory);
 
-      function getCartTotals() { const subtotal = cart.reduce((sum, item) => sum + item.price * item.qty, 0), discount = isOrderMode ? 0 : Math.max(0, Math.min(subtotal, Number(document.getElementById("discountInput").value || 0))); return { subtotal, discount, total: subtotal - discount }; }
-
-      function renderCart() {
-        const box = document.getElementById("cartItems");
-        const count = cart.reduce((s, c) => s + c.qty, 0);
-        document.getElementById("cartCountPill").textContent = String(count);
-        const { subtotal, discount, total } = getCartTotals();
-        const netTotal = Math.max(0, total);
-        const custSummary = document.getElementById("custBarSummary");
-        if (custSummary) custSummary.textContent = `${count} รายการ · ${netTotal} ฿`;
-        const quickBtn = document.getElementById("btnQuickSubmitCustomer");
-        if (quickBtn) quickBtn.disabled = count === 0;
-
-        if (!cart.length) { box.innerHTML = `<div class="muted" style="text-align:center; padding:24px 0;">ยังไม่มีรายการในโต๊ะ ${currentTable}</div>`; document.getElementById("subtotalText").textContent = `${subtotal} ฿`; document.getElementById("cartTotal").textContent = `${netTotal} ฿`; return; }
-        box.innerHTML = cart.map((c, idx) => { const optsText = (c.selectedOptions || []).map((o) => `${o.label}${o.priceDelta ? ` (+${o.priceDelta})` : ""}`).join(", "); return `<div class="cart-item"><div><div><strong>${escapeHtml(c.name)}</strong> × ${c.qty}</div>${optsText ? `<div class="muted">${escapeHtml(optsText)}</div>` : ""}${c.itemNote ? `<div class="muted">* ${escapeHtml(c.itemNote)}</div>` : ""}</div><div class="row"><span>${c.price * c.qty} ฿</span><button type="button" class="small" data-edit-cart="${idx}">แก้</button><button type="button" class="small" data-rm="${idx}">-</button></div></div>`; }).join("");
-        document.getElementById("subtotalText").textContent = `${subtotal} ฿`; document.getElementById("cartTotal").textContent = `${total} ฿`;
-        box.querySelectorAll("[data-rm]").forEach((btn) => { btn.onclick = () => { const idx = Number(btn.dataset.rm); cart[idx].qty -= 1; if (cart[idx].qty <= 0) cart.splice(idx, 1); renderCart(); renderMenu(); }; });
-        box.querySelectorAll("[data-edit-cart]").forEach((btn) => { btn.onclick = () => { const idx = Number(btn.dataset.editCart), item = cart[idx], menuObj = state.menu.find((m) => m.id === item.id) || { id: item.id, name: item.name, price: item.basePrice || item.price, image: item.image || "", optionGroups: [] }; openOptionPicker(menuObj, item, (res) => { cart[idx] = { ...item, qty: res.qty, price: res.unitPrice, selectedOptions: res.selectedOptions, itemNote: res.itemNote, key: `${item.id}|${JSON.stringify(res.selectedOptions)}|${res.itemNote}` }; renderCart(); renderMenu(); }); }; });
-      }
-
-      function showMenuModal(editingId = null) {
-        const editing = editingId != null ? state.menu.find((m) => m.id === editingId) : null;
-        let draftGroups = cloneOptions(editing?.optionGroups || []), draftImage = editing?.image || "", draftIcon = editing?.icon || "🍜", draftFit = normalizeFit(editing?.imageFit);
-        const renderInner = () => {
-          const groupsEditorHtml = draftGroups.map((g, gi) => `<div class="option-group"><div class="row" style="justify-content:space-between;"><input data-gname="${gi}" value="${escapeHtml(g.name)}" placeholder="ชื่อกลุ่ม" style="flex:1; padding:6px;" /><select data-gtype="${gi}" style="padding:6px;"><option value="single" ${g.type === "single" ? "selected" : ""}>เลือก 1 อย่าง</option><option value="multi" ${g.type === "multi" ? "selected" : ""}>เลือกหลายอย่าง</option></select><button type="button" class="small" data-del-g="${gi}">ลบกลุ่ม</button></div><div style="margin-top:6px;">${(g.choices || []).map((c, ci) => `<div class="row" style="margin-bottom:4px;"><input data-clabel="${gi}_${ci}" value="${escapeHtml(c.label)}" placeholder="ตัวเลือก" style="flex:2; padding:5px;" /><input data-cdelta="${gi}_${ci}" type="number" value="${Number(c.priceDelta || 0)}" placeholder="+บาท" style="width:80px; padding:5px;" /><button type="button" class="small" data-del-c="${gi}_${ci}">✕</button></div>`).join("")}<button type="button" class="small" data-add-c="${gi}">+ เพิ่มตัวเลือกย่อย</button></div></div>`).join("");
-          const sourceMenuOptionsHtml = state.menu.filter((m) => (m.optionGroups || []).length > 0 && (!editing || m.id !== editing.id)).map((m) => `<option value="${m.id}">เมนู: ${escapeHtml(m.name)} (${m.optionGroups.length} กลุ่ม)</option>`).join("");
-          const templates = Array.isArray(state.optionTemplates) ? state.optionTemplates : [], templateOptionsHtml = templates.map((t) => `<option value="${escapeHtml(t.id)}">เทมเพลต: ${escapeHtml(t.name)} (${(t.groups || []).length} กลุ่ม)</option>`).join("");
-          const editableCats = state.categories.filter((c) => c !== "ทั้งหมด");
-          const catChipsHtml = editableCats.map((cat, idx) => `<span class="chip" style="display:inline-flex; align-items:center; gap:4px; padding:4px 8px;"><button type="button" class="small" style="padding:0 4px;" data-move-cat="${escapeHtml(cat)}" data-dir="-1" ${idx === 0 ? "disabled" : ""}>←</button><button type="button" class="small" style="padding:0 4px;" data-move-cat="${escapeHtml(cat)}" data-dir="1" ${idx === editableCats.length - 1 ? "disabled" : ""}>→</button><span>${escapeHtml(cat)}</span><button type="button" class="small" style="padding:0 5px;" data-del-cat="${escapeHtml(cat)}">✕</button></span>`).join("");
-
-          openModal(editing ? `แก้ไขเมนู: ${editing.name}` : "จัดการเมนู & ตัวเลือก", `
-            <div class="row" style="margin-bottom:8px;"><input id="editMenuIcon" value="${escapeHtml(draftIcon)}" style="width:62px; padding:8px; text-align:center;" /><input id="editMenuName" placeholder="ชื่อเมนู" value="${escapeHtml(editing?.name || "")}" style="flex:2; padding:8px;" /><select id="editMenuCat" style="padding:8px;">${editableCats.map((c) => `<option value="${escapeHtml(c)}" ${editing?.category === c ? "selected" : ""}>${escapeHtml(c)}</option>`).join("")}</select><input id="editMenuPrice" type="number" placeholder="ราคา" value="${editing?.price || ""}" style="width:90px; padding:8px;" /></div>
-            <div class="row" style="margin-bottom:10px;"><input id="editMenuImgUrl" placeholder="ลิงก์รูปภาพ (https://...)" value="${escapeHtml(draftImage.startsWith("data:") ? "" : draftImage)}" style="flex:1; padding:8px;" /><select id="editMenuFit" style="padding:8px;"><option value="auto" ${draftFit === "auto" ? "selected" : ""}>กรอบ: อัตโนมัติ</option><option value="contain" ${draftFit === "contain" ? "selected" : ""}>กรอบ: เต็มภาพ (contain)</option><option value="cover" ${draftFit === "cover" ? "selected" : ""}>กรอบ: เต็มกรอบ (cover)</option></select><input id="editMenuImgFile" type="file" accept="image/*" style="max-width:190px;" />${draftImage ? `<button type="button" class="small" id="btnClearMenuImg">ลบรูป</button>` : ""}</div>
-            <div style="margin-bottom:8px;">
-              <div class="row" style="justify-content:space-between; margin-bottom:6px;"><strong>กลุ่มตัวเลือก (Options)</strong><div class="row"><select id="copyOptFromMenu" style="padding:5px; max-width:230px;"><option value="">-- ดึงจากเมนูอื่น / เทมเพลต --</option>${templateOptionsHtml}${sourceMenuOptionsHtml}</select><button type="button" class="small soft-accent" id="btnCopyOptReplace">แทนที่</button><button type="button" class="small" id="btnCopyOptAppend">+ ต่อท้าย</button><button type="button" class="small" id="btnAddOptGroup">+ เพิ่มกลุ่มตัวเลือก</button></div></div>
-              <div class="row" style="margin-bottom:8px;"><input id="optTemplateName" placeholder="ชื่อเทมเพลต เช่น ชุดเส้นก๋วยเตี๋ยว" style="flex:1; padding:5px 8px;" /><button type="button" class="small ok" id="btnSaveOptTemplate">บันทึกเป็นเทมเพลต</button>${templates.length ? `<button type="button" class="small" id="btnDeleteOptTemplate">ลบเทมเพลตที่เลือก</button>` : ""}</div>
-              ${groupsEditorHtml || `<div class="muted">ยังไม่มีกลุ่มตัวเลือก</div>`}
+        grid.innerHTML = "";
+        items.forEach((item) => {
+          const card = document.createElement("div");
+          card.className = "menu-card";
+          card.innerHTML = `
+            <img src="${item.image || ""}" alt="${item.name}" />
+            <div class="menu-card-body">
+              <div class="menu-name">${item.name}</div>
+              <div class="menu-price">${formatBath(item.price)}</div>
             </div>
-            <div class="row" style="margin-bottom:14px;"><button type="button" class="primary" id="btnSaveMenuItem">${editing ? "บันทึกการแก้ไข" : "เพิ่มเมนู"}</button><button type="button" class="ok" id="btnPushCatalogNow">ซิงค์เมนู+รูปไปหน้าลูกค้า</button>${editing ? `<button type="button" id="btnCancelEditMenu">ยกเลิกแก้ไข</button>` : ""}</div>
-            <hr class="slip-hr" />
-            <div class="row" style="margin-bottom:8px;"><input id="newCatName" placeholder="เพิ่มหมวดหมู่ใหม่" style="flex:1; padding:7px;" /><button type="button" class="small" id="btnAddCat">เพิ่มหมวด</button></div>
-            <div class="row" style="margin-bottom:12px; gap:6px; flex-wrap:wrap;">${catChipsHtml || `<span class="muted">ยังไม่มีหมวดหมู่ย่อย</span>`}</div>
-            ${state.menu.map((m, idx) => `<div class="history-entry"><div class="row"><span>${escapeHtml(m.icon || "🍜")} <strong>${escapeHtml(m.name)}</strong> (${escapeHtml(m.category)} · ${normalizeFit(m.imageFit)}) ${(m.optionGroups || []).length ? `<span class="chip">${m.optionGroups.length} กลุ่มตัวเลือก</span>` : ""}</span></div><div class="row"><strong>${m.price} ฿</strong><button type="button" class="small" data-move-menu="${m.id}" data-dir="-1" ${idx === 0 ? "disabled" : ""}>↑</button><button type="button" class="small" data-move-menu="${m.id}" data-dir="1" ${idx === state.menu.length - 1 ? "disabled" : ""}>↓</button><button type="button" class="small" data-edit-menu="${m.id}">แก้ไข</button><button type="button" class="small" data-del-menu="${m.id}">ลบ</button></div></div>`).join("")}
-          `);
+          `;
+          card.addEventListener("click", () => openItemOptionModal(item));
+          grid.appendChild(card);
+        });
+      }
 
-          const syncDraftFromDom = () => {
-            draftIcon = (document.getElementById("editMenuIcon")?.value || "🍜").trim() || "🍜";
-            draftFit = normalizeFit(document.getElementById("editMenuFit")?.value || draftFit);
-            draftGroups.forEach((g, gi) => {
-              const gn = document.querySelector(`[data-gname="${gi}"]`), gt = document.querySelector(`[data-gtype="${gi}"]`);
-              if (gn) g.name = gn.value.trim() || "ตัวเลือก"; if (gt) g.type = gt.value;
-              (g.choices || []).forEach((c, ci) => { const cl = document.querySelector(`[data-clabel="${gi}_${ci}"]`), cd = document.querySelector(`[data-cdelta="${gi}_${ci}"]`); if (cl) c.label = cl.value.trim() || "ตัวเลือกย่อย"; if (cd) c.priceDelta = Number(cd.value || 0); });
-            });
-            const urlInp = document.getElementById("editMenuImgUrl"); if (urlInp && urlInp.value.trim()) { const clean = sanitizeImageUrl(urlInp.value.trim()); if (clean) draftImage = clean; }
-          };
-          const resolveSourceGroups = (rawVal) => {
-            if (!rawVal) return null;
-            const tpl = (state.optionTemplates || []).find((t) => String(t.id) === rawVal); if (tpl) return cloneOptions(tpl.groups || []);
-            const srcMenu = state.menu.find((m) => String(m.id) === rawVal); return srcMenu ? cloneOptions(srcMenu.optionGroups || []) : null;
-          };
-
-          document.getElementById("btnCopyOptReplace").onclick = () => { const p = resolveSourceGroups(document.getElementById("copyOptFromMenu")?.value || ""); if (!p) return alert("กรุณาเลือกเมนูต้นแบบหรือเทมเพลตก่อน"); syncDraftFromDom(); draftGroups = p; renderInner(); };
-          document.getElementById("btnCopyOptAppend").onclick = () => { const p = resolveSourceGroups(document.getElementById("copyOptFromMenu")?.value || ""); if (!p) return alert("กรุณาเลือกเมนูต้นแบบหรือเทมเพลตก่อน"); syncDraftFromDom(); draftGroups = [...draftGroups, ...p]; renderInner(); };
-          document.getElementById("btnSaveOptTemplate").onclick = () => { syncDraftFromDom(); const tplName = (document.getElementById("optTemplateName")?.value || "").trim(); if (!tplName || !draftGroups.length) return alert("กรอกชื่อเทมเพลตและมีกลุ่มตัวเลือกก่อน"); const idx = (state.optionTemplates || []).findIndex((t) => t.name === tplName); if (idx >= 0) state.optionTemplates[idx].groups = cloneOptions(draftGroups); else state.optionTemplates.push({ id: "tpl_" + Date.now(), name: tplName, groups: cloneOptions(draftGroups) }); saveState(true); pushMenuCatalogToCloud(); renderInner(); };
-          document.getElementById("btnDeleteOptTemplate")?.addEventListener("click", () => { const tpl = (state.optionTemplates || []).find((t) => String(t.id) === (document.getElementById("copyOptFromMenu")?.value || "")); if (!tpl || !confirm(`ยืนยันลบเทมเพลต "${tpl.name}"?`)) return; state.optionTemplates = state.optionTemplates.filter((t) => t.id !== tpl.id); saveState(true); pushMenuCatalogToCloud(); syncDraftFromDom(); renderInner(); });
-          document.getElementById("editMenuImgFile").onchange = async (e) => { const f = e.target.files?.[0]; if (!f) return; syncDraftFromDom(); draftImage = await compressImageFile(f, 520, 0.8); renderInner(); };
-          document.getElementById("btnClearMenuImg")?.addEventListener("click", () => { syncDraftFromDom(); draftImage = ""; renderInner(); });
-          document.getElementById("btnAddOptGroup").onclick = () => { syncDraftFromDom(); draftGroups.push({ id: "g_" + Date.now(), name: "กลุ่มใหม่", type: "single", choices: [{ id: "c_" + Date.now(), label: "ปกติ", priceDelta: 0 }] }); renderInner(); };
-          document.querySelectorAll("[data-del-g]").forEach((btn) => { btn.onclick = () => { syncDraftFromDom(); draftGroups.splice(Number(btn.dataset.delG), 1); renderInner(); }; });
-          document.querySelectorAll("[data-add-c]").forEach((btn) => { btn.onclick = () => { syncDraftFromDom(); draftGroups[Number(btn.dataset.addC)].choices.push({ id: "c_" + Date.now(), label: "เพิ่ม", priceDelta: 10 }); renderInner(); }; });
-          document.querySelectorAll("[data-del-c]").forEach((btn) => { btn.onclick = () => { syncDraftFromDom(); const [gi, ci] = btn.dataset.delC.split("_").map(Number); draftGroups[gi].choices.splice(ci, 1); renderInner(); }; });
-          document.getElementById("btnAddCat").onclick = () => { const cat = document.getElementById("newCatName").value.trim(); if (!cat || state.categories.includes(cat)) return; state.categories.push(cat); saveState(true); pushMenuCatalogToCloud(); renderCategories(); syncDraftFromDom(); renderInner(); };
-          document.querySelectorAll("[data-move-cat]").forEach((btn) => { btn.onclick = () => { const cat = btn.dataset.moveCat, dir = Number(btn.dataset.dir), idx = state.categories.indexOf(cat), t = idx + dir; if (idx <= 0 || t <= 0 || t >= state.categories.length) return; [state.categories[idx], state.categories[t]] = [state.categories[t], state.categories[idx]]; saveState(true); pushMenuCatalogToCloud(); renderCategories(); syncDraftFromDom(); renderInner(); }; });
-          document.querySelectorAll("[data-del-cat]").forEach((btn) => {
-            btn.onclick = () => {
-              const cat = btn.dataset.delCat, remaining = state.categories.filter((c) => c !== cat), fallbackCat = remaining.find((c) => c !== "ทั้งหมด") || "ก๋วยเตี๋ยว";
-              if (!confirm(`ยืนยันลบหมวด "${cat}" และย้ายเมนูไปที่ "${fallbackCat}"?`)) return;
-              state.menu.forEach((m) => { if (m.category === cat) m.category = fallbackCat; });
-              state.categories = remaining.includes("ทั้งหมด") ? remaining : ["ทั้งหมด", ...remaining]; if (activeCategory === cat) activeCategory = "ทั้งหมด";
-              saveState(true); pushMenuCatalogToCloud(); renderCategories(); renderMenu(); syncDraftFromDom(); renderInner();
-            };
+      /* ===== Render Table Bill ===== */
+      function renderTables() {
+        const tabs = document.getElementById("tableTabs");
+        tabs.innerHTML = "";
+        TABLES.forEach((t) => {
+          const btn = document.createElement("button");
+          btn.className = `cat-btn ${state.activeTable === t ? "active" : ""}`;
+          btn.textContent = t;
+          btn.addEventListener("click", () => {
+            state.activeTable = t;
+            saveState();
+            renderTables();
+            renderBill();
           });
-          document.querySelectorAll("[data-move-menu]").forEach((btn) => { btn.onclick = () => { const id = Number(btn.dataset.moveMenu), dir = Number(btn.dataset.dir), idx = state.menu.findIndex((m) => m.id === id), t = idx + dir; if (idx === -1 || t < 0 || t >= state.menu.length) return; [state.menu[idx], state.menu[t]] = [state.menu[t], state.menu[idx]]; saveState(true); pushMenuCatalogToCloud(); renderMenu(); syncDraftFromDom(); renderInner(); }; });
-          document.getElementById("btnSaveMenuItem").onclick = () => {
-            syncDraftFromDom(); const name = document.getElementById("editMenuName").value.trim(), category = document.getElementById("editMenuCat").value, price = Number(document.getElementById("editMenuPrice").value || 0);
-            if (!name || price <= 0) return alert("กรุณากรอกชื่อเมนูและราคา");
-            const cleanGroups = draftGroups.map((g) => ({ id: g.id || ("g_" + Date.now()), name: g.name || "ตัวเลือก", type: g.type === "multi" ? "multi" : "single", choices: (g.choices || []).filter((c) => c.label).map((c) => ({ id: c.id || ("c_" + Math.random().toString(36).slice(2, 7)), label: c.label, priceDelta: Number(c.priceDelta || 0) })) })).filter((g) => g.choices.length > 0);
-            if (editing) Object.assign(editing, { name, category, price, icon: draftIcon, image: draftImage, imageFit: draftFit, optionGroups: cleanGroups });
-            else state.menu.push({ id: Date.now(), name, category, price, icon: draftIcon, image: draftImage, imageFit: draftFit, optionGroups: cleanGroups });
-            saveState(true); pushMenuCatalogToCloud(); renderMenu(); showMenuModal(null);
-          };
-          document.getElementById("btnPushCatalogNow").onclick = async () => { const ok = await pushMenuCatalogToCloud(); alert(ok ? "อัปโหลดเมนู ตัวเลือก รูปภาพ และโหมดกรอบรูปไปหน้าลูกค้าแล้ว" : "ยังไม่ได้ตั้งค่า Firebase DB URL หรือซิงค์ไม่สำเร็จ"); };
-          document.getElementById("btnCancelEditMenu")?.addEventListener("click", () => showMenuModal(null));
-          document.querySelectorAll("[data-edit-menu]").forEach((btn) => { btn.onclick = () => showMenuModal(Number(btn.dataset.editMenu)); });
-          document.querySelectorAll("[data-del-menu]").forEach((btn) => { btn.onclick = () => { const id = Number(btn.dataset.delMenu); state.menu = state.menu.filter((m) => m.id !== id); saveState(true); pushMenuCatalogToCloud(); renderMenu(); showMenuModal(editingId === id ? null : editingId); }; });
-        };
-        renderInner();
-      }
-
-      function renderOpenBills() {
-        const box = document.getElementById("openBillsList"), countEl = document.getElementById("openBillsCount");
-        if (!state.openBills.length) { box.innerHTML = `<div class="muted">ไม่มีบิลเปิดโต๊ะ</div>`; countEl.classList.add("hidden"); return; }
-        countEl.textContent = String(state.openBills.length); countEl.classList.remove("hidden");
-        box.innerHTML = state.openBills.map((b) => `<div class="open-bill-card"><div class="row" style="justify-content:space-between;"><strong>โต๊ะ ${b.table} · ${b.total} ฿ <span class="muted">(${b.rounds || 1} รอบ)</span></strong><div class="row"><button type="button" class="small" data-bill-qr="${b.id}">QR</button><button type="button" class="small ok" data-bill-checkout="${b.id}">เช็กบิล</button></div></div><div class="muted" style="margin-top:4px;">${(b.items || []).map((i) => `${escapeHtml(i.name)}×${i.qty}`).join(", ")}</div></div>`).join("");
-        box.querySelectorAll("[data-bill-qr]").forEach((btn) => {
-          btn.onclick = () => {
-            const bill = state.openBills.find((b) => b.id === btn.dataset.billQr);
-            if (bill) showPromptPayQrModal({ tableNo: bill.table, amount: bill.total, items: bill.items || [], note: bill.note || "", subtotal: bill.subtotal, discount: bill.discount || 0, title: "QR บิลโต๊ะ", showPrint: true });
-          };
-        });
-        box.querySelectorAll("[data-bill-checkout]").forEach((btn) => {
-          btn.onclick = () => {
-            const idx = state.openBills.findIndex((b) => b.id === btn.dataset.billCheckout); if (idx === -1) return;
-            const bill = state.openBills[idx];
-            const finishCheckout = async (method) => {
-              state.openBills.splice(idx, 1);
-              const sale = { ...bill, saleId: `sale_${bill.id}_${Date.now()}`, paymentMethod: method, dateKey: getTodayKey(), approvedAt: new Date().toLocaleTimeString("th-TH") };
-              state.salesHistory.unshift(sale);
-              saveState(true); renderOpenBills(); await removeOpenBillFromCloud(bill.table); await pushSaleToCloud(sale);
-            };
-            const method = document.getElementById("paymentMethod")?.value || "cash";
-            if (method === "promptpay") showPromptPayQrModal({ tableNo: bill.table, amount: bill.total, items: bill.items || [], note: bill.note || "", subtotal: bill.subtotal, discount: bill.discount || 0, title: "เช็กบิล QR", onDone: () => finishCheckout("promptpay") });
-            else { finishCheckout("cash"); speakPaymentConfirmed(bill.total, bill.table); }
-          };
+          tabs.appendChild(btn);
         });
       }
 
-      function renderPendingQueue() {
-        const box = document.getElementById("pendingQueue"), countEl = document.getElementById("pendingCount");
-        const headerBadge = document.getElementById("pendingHeaderBadge");
-        const count = (state.pendingOrders || []).length;
-        if (headerBadge) { headerBadge.textContent = String(count); headerBadge.classList.toggle("hidden", !count); }
-        if (!count) { box.innerHTML = `<div class="muted">ไม่มีออเดอร์ค้าง</div>`; countEl.classList.add("hidden"); return; }
-        countEl.textContent = String(count); countEl.classList.remove("hidden");
-        box.innerHTML = buildPendingQueueHtml();
-        bindPendingMergeButtons(box);
-      }
+      function renderBill() {
+        const list = document.getElementById("billList");
+        const items = state.openBills[state.activeTable] || [];
+        list.innerHTML = "";
+        let total = 0;
 
-      function showQrModal() {
-        const cards = [];
-        for (let t = 1; t <= 15; t++) { const url = getTableOrderUrl(t); cards.push(`<div class="qr-box"><strong>โต๊ะ ${t}</strong><div style="margin:8px auto;"><img src="${getQrImageUrl(url, 180)}" alt="QR โต๊ะ ${t}" width="140" height="140" loading="lazy" /></div><div style="margin:6px 0; font-size:11px;">${escapeHtml(url)}</div><button type="button" data-copy="${escapeHtml(url)}">คัดลอกลิงก์</button></div>`); }
-        openModal("QR โต๊ะ 1–15", `<div class="table-qr-grid">${cards.join("")}</div>`);
-        document.querySelectorAll("[data-copy]").forEach((btn) => { btn.onclick = async () => { try { await navigator.clipboard.writeText(btn.dataset.copy); } catch {} btn.textContent = "คัดลอกแล้ว"; }; });
-      }
-
-      function showSettingsModal() {
-        pausePolling();
-        let draftShopLogo = state.shopLogo || "";
-        let draftQrMode = state.qrMode === "image" ? "image" : "promptpay";
-        let draftQrImage = state.qrImage || "";
-        let draftSlipSize = ["58", "80"].includes(state.slipSize) ? state.slipSize : "58";
-        let draftAutoPrint = state.autoPrintOnBill !== false;
-
-        const renderCfg = () => {
-          openModal("ตั้งค่า & ซิงค์ข้ามเครื่อง", `
-            <div class="row" style="margin-bottom:10px;"><label style="width:140px;">ชื่อร้าน</label><input id="cfgShop" value="${escapeHtml(state.shopName)}" style="flex:1; padding:8px;" /></div>
-            <div class="row" style="margin-bottom:10px;">
-              <label style="width:140px;">โลโก้ร้าน</label>
-              <input id="cfgLogoFile" type="file" accept="image/*" style="max-width:210px;" />
-              ${draftShopLogo ? `<img src="${escapeHtml(draftShopLogo)}" alt="โลโก้" width="40" height="40" style="border-radius:10px; object-fit:cover; border:1px solid var(--border); background:#fff;" /><button type="button" class="small danger" id="btnClearLogoImg">ลบ</button>` : `<span class="muted">ยังไม่มีโลโก้</span>`}
-            </div>
-            <div class="row" style="margin-bottom:10px;"><label style="width:140px;">PromptPay</label><input id="cfgPp" value="${escapeHtml(state.promptPayId)}" style="flex:1; padding:8px;" /></div>
-            <div class="row" style="margin-bottom:10px;"><label style="width:140px;">ขนาดกระดาษ BT</label><select id="cfgSlipSize" style="flex:1; padding:8px;"><option value="58" ${draftSlipSize === "58" ? "selected" : ""}>58 mm</option><option value="80" ${draftSlipSize === "80" ? "selected" : ""}>80 mm</option></select></div>
-            <div class="row" style="margin-bottom:10px;"><label style="width:140px;">พิมพ์ BT อัตโนมัติ</label><label class="row" style="flex:1;"><input id="cfgAutoPrint" type="checkbox" ${draftAutoPrint ? "checked" : ""} /> สั่งพิมพ์ทันทีเมื่อกดรับคิว QR หรือเพิ่มเข้าบิลโต๊ะ</label></div>
-            <div class="row" style="margin-bottom:10px;"><label style="width:140px;">โหมด QR ชำระเงิน</label><select id="cfgQrMode" style="flex:1; padding:8px;"><option value="promptpay" ${draftQrMode === "promptpay" ? "selected" : ""}>สร้าง QR จาก PromptPay อัตโนมัติ</option><option value="image" ${draftQrMode === "image" ? "selected" : ""}>ใช้รูป QR ธนาคารที่อัปโหลด</option></select></div>
-            <div class="option-group">
-              <div class="row" style="justify-content:space-between; margin-bottom:6px;">
-                <strong>รูป QR โค้ดธนาคาร</strong>
-                <div class="row">
-                  <input id="cfgQrFile" type="file" accept="image/*" style="max-width:210px;" />
-                  ${draftQrImage ? `<button type="button" class="small danger" id="btnClearQrImg">ลบรูป QR</button>` : ""}
-                </div>
-              </div>
-              ${draftQrImage ? `<div class="slip-center"><img src="${escapeHtml(draftQrImage)}" alt="QR ธนาคาร" style="max-width:190px; max-height:190px; border-radius:10px; border:1px solid var(--border); background:#fff; padding:4px;" /></div>` : `<div class="muted">ยังไม่ได้อัปโหลดรูป QR ธนาคาร</div>`}
-            </div>
-            <div class="row" style="margin-bottom:10px;"><label style="width:140px;">Base URL</label><input id="cfgBase" value="${escapeHtml(state.baseUrl)}" style="flex:1; padding:8px;" /></div>
-            <div class="row" style="margin-bottom:10px;"><label style="width:140px;">Firebase DB URL</label><input id="cfgDb" placeholder="https://xxx.firebasedatabase.app" value="${escapeHtml(state.firebaseUrl)}" style="flex:1; padding:8px;" /></div>
-            <div class="row"><button type="button" class="primary" id="btnSaveCfg">บันทึก & ซิงค์เมนู+รูป</button></div>
-          `);
-
-          document.getElementById("cfgLogoFile").onchange = async (e) => {
-            const f = e.target.files?.[0];
-            if (!f) return;
-            draftShopLogo = await compressImageFile(f, 240, 0.78);
-            renderCfg();
-          };
-          document.getElementById("btnClearLogoImg")?.addEventListener("click", () => {
-            draftShopLogo = "";
-            renderCfg();
-          });
-          document.getElementById("cfgSlipSize").onchange = (e) => { draftSlipSize = e.target.value === "80" ? "80" : "58"; };
-          document.getElementById("cfgAutoPrint").onchange = (e) => { draftAutoPrint = Boolean(e.target.checked); };
-          document.getElementById("cfgQrMode").onchange = (e) => { draftQrMode = e.target.value === "image" ? "image" : "promptpay"; };
-          document.getElementById("cfgQrFile").onchange = async (e) => {
-            const f = e.target.files?.[0];
-            if (!f) return;
-            draftQrImage = await compressImageFile(f, 520, 0.82);
-            draftQrMode = "image";
-            renderCfg();
-          };
-          document.getElementById("btnClearQrImg")?.addEventListener("click", () => {
-            draftQrImage = "";
-            draftQrMode = "promptpay";
-            renderCfg();
-          });
-          document.getElementById("btnSaveCfg").onclick = async () => {
-            const rawDb = document.getElementById("cfgDb").value.trim(), cleanDb = sanitizeDbUrl(rawDb);
-            if (rawDb && !cleanDb) return alert("รูปแบบ Firebase DB URL ไม่ถูกต้อง");
-            state.shopName = document.getElementById("cfgShop").value.trim() || "ก๋วยเตี๋ยวเรือรสเด็ด";
-            state.shopLogo = draftShopLogo;
-            state.promptPayId = document.getElementById("cfgPp").value.trim();
-            state.slipSize = draftSlipSize;
-            state.autoPrintOnBill = draftAutoPrint;
-            state.qrMode = draftQrMode;
-            state.qrImage = draftQrImage;
-            state.baseUrl = sanitizeBaseUrl(document.getElementById("cfgBase").value);
-            state.firebaseUrl = cleanDb;
-            saveState(true); renderHeader();
-            const pushed = await pushMenuCatalogToCloud();
-            startPolling(); closeModal();
-            if (cleanDb && !pushed) alert("บันทึกแล้ว แต่ส่งแคตตาล็อกขึ้น Firebase ไม่สำเร็จ");
-          };
-        };
-        renderCfg();
-      }
-
-      function printCartSlip() {
-        const { subtotal, discount, total } = getCartTotals();
-        const timeText = new Date().toLocaleTimeString("th-TH");
-        openModal(`ใบสรุปรายการ · โต๊ะ ${currentTable}`, `
-          <div class="slip">
-            <div class="slip-center"><strong>${escapeHtml(state.shopName)}</strong><div class="muted">โต๊ะ ${currentTable} · ${escapeHtml(timeText)}</div></div>
-            <hr class="slip-hr" />
-            ${cart.map((c) => `<div class="slip-row"><span>${escapeHtml(c.name)} × ${c.qty}</span><strong>${c.price * c.qty} ฿</strong></div>`).join("") || `<div class="muted">ไม่มีรายการ</div>`}
-            <hr class="slip-hr" />
-            <div class="slip-row"><span>ยอดรวม</span><strong>${subtotal} ฿</strong></div>
-            <div class="slip-row"><span>ส่วนลด</span><strong>${discount} ฿</strong></div>
-            <div class="slip-row"><strong>ยอดสุทธิ</strong><strong>${total} ฿</strong></div>
-          </div>
-          <div class="row" style="justify-content:center; margin-top:12px;">
-            <button type="button" class="ok" id="btnBtPrintCart">พิมพ์บลูทูธ</button>
-          </div>
-        `);
-        document.getElementById("btnBtPrintCart").onclick = () => printSlipViaBluetooth({ title: "ใบสรุปรายการ", tableNo: currentTable, timeText, items: cart, note: document.getElementById("orderNote").value.trim(), subtotal, discount, total });
-      }
-
-      document.getElementById("btnToggleCartSheet").onclick = () => {
-        const panel = document.getElementById("cartPanel");
-        const isCollapsed = panel.classList.toggle("collapsed");
-        document.getElementById("btnToggleCartSheet").textContent = isCollapsed ? "ดูรายการ" : "พับลง";
-      };
-      document.getElementById("btnQuickSubmitCustomer").onclick = () => {
-        document.getElementById("btnSubmitOrder").click();
-      };
-
-      document.getElementById("btnBtConnect").onclick = () => connectBluetoothPrinter(false);
-      document.getElementById("btnQuickSync").onclick = async () => {
-        const pulled = await pullMenuCatalogFromCloud();
-        if (pulled) {
-          renderHeader(); renderCategories(); renderMenu();
-        }
-        if (!isOrderMode) {
-          await pollCloudOrders();
-          updateSyncBadge();
-        }
-      };
-      document.getElementById("btnCloseModal").onclick = closeModal;
-      document.getElementById("modalBackdrop").onclick = (e) => { if (e.target.id === "modalBackdrop") closeModal(); };
-      document.getElementById("menuSearch").oninput = (e) => { searchQuery = e.target.value; renderMenu(); };
-      document.getElementById("discountInput").oninput = renderCart;
-      document.querySelectorAll("#orderTypeTabs [data-otype]").forEach((btn) => { btn.onclick = () => { orderType = btn.dataset.otype; document.querySelectorAll("#orderTypeTabs [data-otype]").forEach((b) => b.classList.toggle("active", b === btn)); }; });
-      document.getElementById("tableSelect").onchange = (e) => { currentTable = Number(e.target.value) || 1; renderCart(); renderMenu(); };
-      document.getElementById("btnClearCart").onclick = () => { cart = []; renderCart(); renderMenu(); };
-      document.getElementById("btnPrintCartSlip").onclick = printCartSlip;
-      document.getElementById("btnQrModal").onclick = showQrModal;
-      document.getElementById("btnMenuModal").onclick = () => showMenuModal(null);
-      document.getElementById("btnSettingsModal").onclick = showSettingsModal;
-      document.getElementById("btnSelfTest").onclick = () => openModal("Self-Test", `<div class="check-item">✓ PWA + Cloud-First Sync + Anti-Overwrite Guard + Buffet List Customer UI + Inline +/- Stepper + Clip Overflow Lock + Sticky Cart Bar + Logo Upload + Speech Queue + Auto-print BT (${state.autoPrintOnBill !== false ? "ON" : "OFF"}) + BT Reset/Queue (72B/52ms) + Margin Pad (26px) + Receipt Footer Padding (y+130) + ESC/POS Raster (lum 175) + Cart Column 330px + QR + CSV + Void Log พร้อมใช้งาน</div>`);
-      document.getElementById("btnKitchenModal").onclick = showKitchenModal;
-      document.getElementById("btnPendingModal").onclick = showPendingModal;
-      document.getElementById("btnHistoryModal").onclick = () => { historyViewMode = "sales"; showHistoryModal(getTodayKey(), getTodayKey().slice(0, 7)); };
-      document.getElementById("btnSoundToggle").onclick = () => {
-        soundEnabled = !soundEnabled;
-        if (!soundEnabled) { speechQueue = []; isSpeakingQueue = false; window.speechSynthesis?.cancel?.(); }
-        document.getElementById("btnSoundToggle").textContent = soundEnabled ? "เสียงเตือน: เปิดอยู่" : "เปิดเสียงเตือน";
-      };
-
-      document.getElementById("btnAddToOpenBill").onclick = async () => {
-        if (!cart.length) return;
-        const { subtotal, discount, total } = getCartTotals(), record = { id: String(Date.now()), table: currentTable, orderType, subtotal, discount, items: cart.map((i) => ({ ...i })), total, note: document.getElementById("orderNote").value.trim(), createdAt: new Date().toLocaleTimeString("th-TH") };
-        const { bill, isAddon } = mergeIntoOpenBill(record); enqueueKitchenOrder({ ...record, id: bill.id }, isAddon); await pushOpenBillToCloud(bill);
-        saveState(true); cart = []; document.getElementById("orderNote").value = ""; renderCart(); renderMenu(); renderOpenBills();
-        await autoPrintKitchenBill("บิลเตรียมทำ", record, isAddon);
-      };
-
-      document.getElementById("btnSubmitOrder").onclick = async () => {
-        if (!cart.length) return;
-        const { subtotal, discount, total } = getCartTotals(), record = { id: String(Date.now()), table: currentTable, orderType, subtotal, discount, items: cart.map((i) => ({ ...i })), total, note: document.getElementById("orderNote").value.trim(), paymentMethod: document.getElementById("paymentMethod").value || "promptpay", createdAt: new Date().toLocaleTimeString("th-TH") };
-        if (isOrderMode) {
-          let synced = false; if (state.firebaseUrl) { try { synced = await pushOrderToCloud(record); } catch {} }
-          state.pendingOrders.unshift(record); saveState(true); cart = []; document.getElementById("orderNote").value = "";
-          document.getElementById("cartPanel").classList.add("collapsed");
-          document.getElementById("btnToggleCartSheet").textContent = "ดูรายการ";
-          renderCart();
-          renderMenu();
-          openModal(synced ? "ส่งออเดอร์เข้าครัวแล้ว" : "บันทึกออเดอร์ไว้ในเครื่องนี้", `
-            <div>ส่งรายการของ <strong>โต๊ะ ${currentTable}</strong> ยอด <strong>${total} ฿</strong> เรียบร้อยแล้ว</div>
-            <div class="row" style="margin-top:12px;">
-              <button type="button" class="primary" id="btnCustClose">ปิด</button>
-            </div>
-          `);
-          document.getElementById("btnCustClose").onclick = closeModal;
+        if (!items.length) {
+          list.innerHTML = `<div class="bill-sub">ยังไม่มีรายการใน ${state.activeTable}</div>`;
         } else {
-          const { bill, isAddon } = mergeIntoOpenBill(record); enqueueKitchenOrder({ ...record, id: bill.id }, isAddon);
-          state.openBills = state.openBills.filter((b) => b.id !== bill.id);
-          const sale = { ...bill, saleId: `sale_${bill.id}_${Date.now()}`, paymentMethod: record.paymentMethod, dateKey: getTodayKey(), approvedAt: new Date().toLocaleTimeString("th-TH") };
-          state.salesHistory.unshift(sale);
-          await removeOpenBillFromCloud(bill.table); await pushSaleToCloud(sale); saveState(true); cart = []; document.getElementById("orderNote").value = ""; renderCart(); renderMenu(); renderOpenBills();
-          if (record.paymentMethod === "promptpay") showPromptPayQrModal({ tableNo: currentTable, amount: total, items: record.items, note: record.note, subtotal, discount, paymentLabel: "QR / PromptPay", title: "ชำระเงิน QR" });
-          else { openModal("รับเงินสดเรียบร้อย", `<div>โต๊ะ ${currentTable} · ยอด <strong>${total} ฿</strong></div>`); speakPaymentConfirmed(total, currentTable); }
+          items.forEach((entry) => {
+            total += Number(entry.totalPrice || 0);
+            const optText = (entry.options || []).map((o) => o.label).join(", ");
+            const div = document.createElement("div");
+            div.className = "bill-item";
+            div.innerHTML = `
+              <div class="bill-top">
+                <span>${entry.qty}x ${entry.name}</span>
+                <span>${formatBath(entry.totalPrice)}</span>
+              </div>
+              <div class="bill-sub">${[optText, entry.note].filter(Boolean).join(" · ") || "ปกติ"}</div>
+            `;
+            list.appendChild(div);
+          });
         }
-      };
-
-      if (channel) channel.onmessage = (ev) => { if (ev.data?.type === "STATE_UPDATED") { state = loadState(); renderHeader(); renderCategories(); renderMenu(); renderPendingQueue(); renderOpenBills(); } };
-
-      renderHeader(); renderTableSelect(); renderCategories(); renderMenu(); renderCart(); renderPendingQueue(); renderOpenBills();
-      if (state.firebaseUrl) {
-        (async () => {
-          const pulled = await pullMenuCatalogFromCloud();
-          if (pulled) {
-            renderHeader(); renderCategories(); renderMenu();
-          }
-          startPolling();
-        })();
+        document.getElementById("billTotal").textContent = formatBath(total);
       }
-    })();
-  </script>
-  <script>
-    if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.getRegistrations().then((regs) => {
-        regs.forEach((r) => r.unregister());
-      }).finally(() => {
-        navigator.serviceWorker.register("./sw.js?v=20261226-pos").catch(() => {});
+
+      /* ===== Option Modal Logic ===== */
+      const optModal = document.getElementById("posOptionModal");
+      const optBody = document.getElementById("posOptBody");
+      const optTitle = document.getElementById("posOptTitle");
+      const optImg = document.getElementById("posOptImg");
+      const optBadge = document.getElementById("posOptBaseBadge");
+      const optDesc = document.getElementById("posOptDesc");
+      const optQtyEl = document.getElementById("posOptQty");
+      const optSubmit = document.getElementById("posOptSubmit");
+
+      let currentModalItem = null;
+      let currentQty = 1;
+
+      function computeOptTotal() {
+        if (!currentModalItem) return 0;
+        let extra = 0;
+        (currentModalItem.optionGroups || []).forEach((g, gIdx) => {
+          optBody.querySelectorAll(`input[name="opt_g_${gIdx}"]:checked`).forEach((inp) => {
+            extra += Number(inp.dataset.price || 0);
+          });
+        });
+        return (Number(currentModalItem.price || 0) + extra) * currentQty;
+      }
+
+      function syncOptUI() {
+        optBody.querySelectorAll(".pos-opt-choice").forEach((lbl) => {
+          const inp = lbl.querySelector("input");
+          lbl.classList.toggle("is-selected", Boolean(inp && inp.checked));
+        });
+        optSubmit.textContent = `เพิ่มลงบิล · ${formatBath(computeOptTotal())}`;
+      }
+
+      function openItemOptionModal(item) {
+        currentModalItem = item;
+        currentQty = 1;
+        optQtyEl.textContent = "1";
+        optTitle.textContent = `ตัวเลือก: ${item.name}`;
+        optBadge.textContent = `ราคาฐาน ${formatBath(item.price)}`;
+        optDesc.textContent = item.description || "เลือกเส้นและตัวเลือกเพิ่มเติมก่อนกดเพิ่มลงโต๊ะ";
+        optImg.src = item.image || "";
+        optBody.innerHTML = "";
+
+        (item.optionGroups || []).forEach((group, gIdx) => {
+          const isMulti = group.type === "checkbox";
+          const inputType = isMulti ? "checkbox" : "radio";
+          const wrap = document.createElement("div");
+          wrap.className = "pos-opt-group";
+          wrap.innerHTML = `
+            <div class="pos-opt-group-title">
+              ${group.title} <span class="pos-opt-group-sub">(${isMulti ? "เลือกได้หลายอย่าง" : "เลือกได้ 1 อย่าง"})</span>
+            </div>
+          `;
+          const grid = document.createElement("div");
+          grid.className = "pos-opt-grid";
+
+          (group.options || []).forEach((opt, oIdx) => {
+            const p = Number(opt.price || 0);
+            const checked = !isMulti && oIdx === 0 ? "checked" : "";
+            const lbl = document.createElement("label");
+            lbl.className = "pos-opt-choice";
+            lbl.innerHTML = `
+              <span class="pos-opt-choice-left">
+                <input type="${inputType}" name="opt_g_${gIdx}" value="${opt.label}" data-price="${p}" ${checked} />
+                <span>${opt.label}</span>
+              </span>
+              <span class="pos-opt-choice-price">${p > 0 ? `+${formatBath(p)}` : "0 ฿"}</span>
+            `;
+            lbl.querySelector("input").addEventListener("change", syncOptUI);
+            grid.appendChild(lbl);
+          });
+
+          wrap.appendChild(grid);
+          optBody.appendChild(wrap);
+        });
+
+        const noteBox = document.createElement("div");
+        noteBox.className = "pos-opt-group";
+        noteBox.innerHTML = `
+          <div class="pos-opt-group-title">หมายเหตุเพิ่มเติม <span class="pos-opt-group-sub">(ไม่บังคับ)</span></div>
+          <input type="text" class="pos-opt-note" id="posOptNote" placeholder="เช่น ไม่ผัก, ไม่ใส่ผักโรย, แยกน้ำ..." />
+        `;
+        optBody.appendChild(noteBox);
+
+        syncOptUI();
+        optModal.classList.add("is-open");
+      }
+
+      function closeItemOptionModal() {
+        optModal.classList.remove("is-open");
+      }
+
+      document.getElementById("posOptClose").addEventListener("click", closeItemOptionModal);
+      optModal.addEventListener("click", (e) => { if (e.target === optModal) closeItemOptionModal(); });
+      document.getElementById("posOptMinus").addEventListener("click", () => {
+        if (currentQty > 1) { currentQty -= 1; optQtyEl.textContent = String(currentQty); syncOptUI(); }
       });
-    }
+      document.getElementById("posOptPlus").addEventListener("click", () => {
+        currentQty += 1; optQtyEl.textContent = String(currentQty); syncOptUI();
+      });
+
+      optSubmit.addEventListener("click", () => {
+        if (!currentModalItem) return;
+        const selected = [];
+        (currentModalItem.optionGroups || []).forEach((g, gIdx) => {
+          optBody.querySelectorAll(`input[name="opt_g_${gIdx}"]:checked`).forEach((inp) => {
+            selected.push({ group: g.title, label: inp.value, price: Number(inp.dataset.price || 0) });
+          });
+        });
+        const note = (document.getElementById("posOptNote")?.value || "").trim();
+        const entry = {
+          menuId: currentModalItem.id,
+          name: currentModalItem.name,
+          qty: currentQty,
+          totalPrice: computeOptTotal(),
+          options: selected,
+          note,
+          createdAt: Date.now()
+        };
+        if (!state.openBills[state.activeTable]) state.openBills[state.activeTable] = [];
+        state.openBills[state.activeTable].push(entry);
+        saveState();
+        renderBill();
+        closeItemOptionModal();
+      });
+
+      /* ===== Firebase REST Sync ===== */
+      async function pushMenuCatalog() {
+        if (!state.dbUrl) {
+          alert("ยังไม่ได้ตั้งค่า Firebase DB URL");
+          return;
+        }
+        if (!Array.isArray(state.menu) || !state.menu.length) {
+          alert("เมนูว่าง ไม่ส่งทับ Cloud");
+          return;
+        }
+        const payload = {
+          shopName: state.shopName,
+          menu: state.menu,
+          updatedAt: Date.now()
+        };
+        const res = await fetch(`${state.dbUrl}/menuCatalog.json`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) {
+          setBadge("ซิงค์ไม่สำเร็จ");
+          alert("บันทึกแล้ว แต่ส่งแคตตาล็อกขึ้น Firebase ไม่สำเร็จ");
+          return;
+        }
+        setBadge("Cloud พร้อมซิงค์");
+        alert("ซิงค์ menuCatalog ขึ้น Firebase เรียบร้อย");
+      }
+
+      async function pullMenuCatalog() {
+        if (!state.dbUrl) return;
+        const res = await fetch(`${state.dbUrl}/menuCatalog.json`);
+        if (!res.ok) {
+          alert("ดึงข้อมูลจาก Firebase ไม่สำเร็จ");
+          return;
+        }
+        const data = await res.json();
+        if (data && Array.isArray(data.menu) && data.menu.length) {
+          state.menu = data.menu;
+          if (data.shopName) state.shopName = data.shopName;
+          saveState();
+          renderAll();
+          setBadge("Cloud พร้อมซิงค์");
+        }
+      }
+
+      async function checkoutTable() {
+        const items = state.openBills[state.activeTable] || [];
+        if (!items.length) return;
+        const total = items.reduce((s, x) => s + Number(x.totalPrice || 0), 0);
+        const saleId = `sale_${Date.now()}`;
+        const record = {
+          id: saleId,
+          table: state.activeTable,
+          total,
+          items,
+          createdAt: new Date().toISOString()
+        };
+
+        if (state.dbUrl) {
+          await fetch(`${state.dbUrl}/salesHistory/${saleId}.json`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(record)
+          });
+        }
+        state.salesHistory.push(record);
+        state.openBills[state.activeTable] = [];
+        saveState();
+        renderBill();
+        alert(`บันทึกบิล ${state.activeTable} ยอด ${formatBath(total)} แล้ว`);
+      }
+
+      function exportSalesCsv() {
+        const rows = [["id", "table", "total", "createdAt"]];
+        state.salesHistory.forEach((s) => rows.push([s.id, s.table, s.total, s.createdAt]));
+        const csv = rows.map((r) => r.map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
+        const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `sales_${new Date().toISOString().slice(0, 10)}.csv`;
+        a.click();
+        URL.revokeObjectURL(url);
+      }
+
+      /* ===== Settings Modal Wiring ===== */
+      const settingsModal = document.getElementById("settingsModal");
+      document.getElementById("btnOpenSettings").addEventListener("click", () => {
+        document.getElementById("cfgShopName").value = state.shopName;
+        document.getElementById("cfgDbUrl").value = state.dbUrl;
+        settingsModal.classList.add("is-open");
+      });
+      document.getElementById("btnCloseSettings").addEventListener("click", () => settingsModal.classList.remove("is-open"));
+      document.getElementById("btnSaveConfig").addEventListener("click", () => {
+        state.shopName = document.getElementById("cfgShopName").value.trim() || state.shopName;
+        state.dbUrl = (document.getElementById("cfgDbUrl").value.trim() || DEFAULT_DB_URL).replace(/\/+$/, "");
+        saveState();
+        renderAll();
+        settingsModal.classList.remove("is-open");
+      });
+      document.getElementById("btnSaveAndSync").addEventListener("click", async () => {
+        state.shopName = document.getElementById("cfgShopName").value.trim() || state.shopName;
+        state.dbUrl = (document.getElementById("cfgDbUrl").value.trim() || DEFAULT_DB_URL).replace(/\/+$/, "");
+        saveState();
+        renderAll();
+        await pushMenuCatalog();
+        settingsModal.classList.remove("is-open");
+      });
+
+      document.getElementById("btnPushCloud").addEventListener("click", pushMenuCatalog);
+      document.getElementById("btnPullCloud").addEventListener("click", pullMenuCatalog);
+      document.getElementById("btnCheckout").addEventListener("click", checkoutTable);
+      document.getElementById("btnClearTable").addEventListener("click", () => {
+        state.openBills[state.activeTable] = [];
+        saveState();
+        renderBill();
+      });
+      document.getElementById("btnExportCsv").addEventListener("click", exportSalesCsv);
+
+      function renderAll() {
+        document.getElementById("shopTitle").textContent = state.shopName;
+        document.title = `${state.shopName} — POS`;
+        renderCategories();
+        renderMenu();
+        renderTables();
+        renderBill();
+      }
+
+      renderAll();
+    })();
   </script>
 </body>
 </html>

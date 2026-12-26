@@ -46,7 +46,6 @@
       backdrop-filter: blur(8px);
     }
 
-    /* Top bar */
     .topbar {
       display: flex;
       flex-wrap: wrap;
@@ -85,6 +84,7 @@
       white-space: nowrap;
     }
     .btn:hover { background: var(--surface-soft); }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
     .btn-primary {
       background: var(--accent);
       border-color: var(--accent);
@@ -92,7 +92,6 @@
     }
     .btn-primary:hover { background: var(--accent-dark); }
 
-    /* Main POS layout */
     .pos-layout {
       display: grid;
       grid-template-columns: minmax(0, 1fr) minmax(310px, 380px);
@@ -154,7 +153,6 @@
     }
     .search-input:focus { border-color: #fdba74; background: #fff; }
 
-    /* Staff grid */
     .menu-grid {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
@@ -186,7 +184,6 @@
     .menu-card-actions { padding: 0 10px 10px; display: flex; gap: 6px; }
     .menu-card-actions .btn { flex: 1; padding: 5px 6px; font-size: 12px; min-width: 0; }
 
-    /* Customer row card */
     body.customer-mode .menu-grid { grid-template-columns: 1fr; gap: 10px; }
     body.customer-mode .menu-card {
       flex-direction: row;
@@ -217,7 +214,6 @@
     .stepper-qty { min-width: 18px; text-align: center; font-weight: 700; font-size: 15px; color: #0f172a; }
     body.customer-mode .menu-card img { width: 78px; height: 78px; border-radius: 16px; flex-shrink: 0; }
 
-    /* Bill / Table side */
     .table-tabs { display: flex; gap: 5px; margin-bottom: 10px; flex-wrap: wrap; max-height: 112px; overflow-y: auto; }
     .bill-list { display: flex; flex-direction: column; gap: 8px; max-height: 32vh; overflow-y: auto; }
     .bill-item {
@@ -263,7 +259,6 @@
       text-align: center;
     }
 
-    /* Sticky bottom bar in customer mode */
     body.customer-mode .bill-panel {
       position: fixed; left: 0; right: 0; bottom: 0; z-index: 45;
       border-radius: 20px 20px 0 0; border-top: 1px solid #e2e8f0;
@@ -285,7 +280,6 @@
       border-radius: 12px; padding: 9px 10px; font-size: 12.5px;
     }
 
-    /* Modals */
     .backdrop {
       position: fixed; inset: 0; background: rgba(15, 23, 42, 0.58);
       backdrop-filter: blur(3px); display: none; align-items: center;
@@ -325,7 +319,6 @@
     .m-opt-rows { display: flex; flex-direction: column; gap: 6px; }
     .m-opt-row { display: grid; grid-template-columns: 1fr 96px 38px; gap: 6px; align-items: center; }
 
-    /* Option Modal */
     .pos-opt-backdrop {
       position: fixed; inset: 0; background: rgba(15, 23, 42, 0.6);
       backdrop-filter: blur(3px); display: none; align-items: center;
@@ -434,7 +427,6 @@
     </aside>
   </main>
 
-  <!-- Daily / Monthly Report Modal -->
   <div class="backdrop" id="reportModal">
     <div class="settings-card" style="max-width:720px;">
       <div style="display:flex; justify-content:space-between; align-items:center;">
@@ -453,7 +445,6 @@
     </div>
   </div>
 
-  <!-- QR 15 Tables Modal -->
   <div class="backdrop" id="qr15Modal">
     <div class="settings-card">
       <div style="display:flex; justify-content:space-between; align-items:center;">
@@ -465,7 +456,6 @@
     </div>
   </div>
 
-  <!-- Category Manager Modal -->
   <div class="backdrop" id="catMgrModal">
     <div class="settings-card" style="max-width:520px;">
       <div style="display:flex; justify-content:space-between; align-items:center;">
@@ -480,7 +470,6 @@
     </div>
   </div>
 
-  <!-- Menu Manager Modal -->
   <div class="backdrop" id="menuMgrModal">
     <div class="settings-card">
       <div style="display:flex; justify-content:space-between; align-items:center;">
@@ -525,7 +514,6 @@
     </div>
   </div>
 
-  <!-- Settings Modal -->
   <div class="backdrop" id="settingsModal">
     <div class="settings-card">
       <div style="display:flex; justify-content:space-between; align-items:center;">
@@ -542,7 +530,6 @@
     </div>
   </div>
 
-  <!-- QR Single Modal -->
   <div class="backdrop" id="qrModal">
     <div class="settings-card" style="text-align:center; max-width:420px;">
       <div style="display:flex; justify-content:space-between; align-items:center;">
@@ -556,7 +543,6 @@
     </div>
   </div>
 
-  <!-- Option Modal -->
   <div class="pos-opt-backdrop" id="posOptionModal">
     <div class="pos-opt-modal">
       <div class="pos-opt-hero">
@@ -612,6 +598,13 @@
         { id: "noodle-pork-waterfall", name: "ก๋วยเตี๋ยวเรือหมูน้ำตก", category: "ก๋วยเตี๋ยว", price: 40, image: "", description: "น้ำตกเข้มข้น เลือกเส้นและพิเศษได้", optionGroups: JSON.parse(JSON.stringify(NOODLE_PRESET_GROUPS)) }
       ];
 
+      function normalizeDbUrl(rawUrl) {
+        const clean = String(rawUrl || DEFAULT_DB_URL).trim().replace(/\/+$/, "");
+        if (!clean) return DEFAULT_DB_URL;
+        if (/^https?:\/\//i.test(clean)) return clean;
+        return `https://${clean}`;
+      }
+
       function sanitizeCategories(list, menu) {
         const raw = [...(Array.isArray(list) ? list : []), ...(Array.isArray(menu) ? menu.map((m) => m.category || "ทั่วไป") : [])];
         return [...new Set(raw.map((c) => String(c || "").trim()).filter((c) => c && c !== "ทั้งหมด"))];
@@ -626,7 +619,7 @@
           return {
             shopName: raw.shopName || "ก๋วยเตี๋ยวเรือแม่สายบัว สาขา1",
             promptPayId: raw.promptPayId || DEFAULT_PROMPTPAY,
-            dbUrl: (params.get("db") || raw.dbUrl || DEFAULT_DB_URL).replace(/\/+$/, ""),
+            dbUrl: normalizeDbUrl(params.get("db") || raw.dbUrl || DEFAULT_DB_URL),
             activeCategory: isCustomerOrder ? defaultCustCat : "ทั้งหมด",
             activeTable: TABLES.includes(paramTable) ? paramTable : (TABLES.includes(raw.activeTable) ? raw.activeTable : TABLES[0]),
             categories,
@@ -643,6 +636,7 @@
       let searchQuery = "";
       let btCharacteristic = null;
       let isPrintingTicket = false;
+      let isSendingOrder = false;
       let pendingImageDataUrl = "";
       let editingMenuId = null;
 
@@ -826,7 +820,6 @@
         document.getElementById("billTotal").textContent = formatBath(total);
       }
 
-      /* Category Manager */
       const catMgrModal = document.getElementById("catMgrModal");
       function renderCatMgrList() {
         const list = document.getElementById("catMgrList");
@@ -864,7 +857,6 @@
         inp.value = ""; saveState(); renderCatMgrList(); renderAll();
       };
 
-      /* Menu Manager + WebP + Options */
       const menuMgrModal = document.getElementById("menuMgrModal");
       const mCatSelect = document.getElementById("mCat");
       const mFileInput = document.getElementById("mFile");
@@ -983,7 +975,6 @@
         saveState(); renderAll(); menuMgrModal.classList.remove("is-open");
       };
 
-      /* Option Modal */
       const optModal = document.getElementById("posOptionModal");
       let currentItem = null, currentQty = 1;
       function calcOptTotal() {
@@ -1035,7 +1026,6 @@
         renderBill(); renderMenu(); optModal.classList.remove("is-open");
       };
 
-      /* QR 15 Tables + Single QR */
       function buildCustomerOrderUrl(tableLabel) {
         const baseUrl = `${location.origin}${location.pathname}`;
         return `${baseUrl}?order=1&table=${encodeURIComponent(tableLabel)}&db=${encodeURIComponent(state.dbUrl)}`;
@@ -1078,26 +1068,62 @@
       };
       document.getElementById("btnCloseQr").onclick = () => document.getElementById("qrModal").classList.remove("is-open");
 
-      /* Customer order submit + Staff incoming queue */
-      document.getElementById("btnCustomerSendOrder").onclick = async () => {
+      const sendBtn = document.getElementById("btnCustomerSendOrder");
+      sendBtn.onclick = async () => {
+        if (isSendingOrder) return;
         const items = state.openBills[state.activeTable] || [];
         if (!items.length) return alert("กรุณาเลือกเมนูก่อนครับ");
 
-        const orderId = `ord_${Date.now()}`;
+        const dbUrl = normalizeDbUrl(state.dbUrl);
+        const orderId = `ord_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
         const total = items.reduce((s, x) => s + Number(x.totalPrice || 0), 0);
-        const res = await fetch(`${state.dbUrl}/incomingOrders/${orderId}.json`, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ id: orderId, table: state.activeTable, total, items, status: "pending", createdAt: Date.now() })
-        });
-        if (!res.ok) return alert("ส่งออเดอร์ไม่สำเร็จ");
-        state.openBills[state.activeTable] = []; renderBill(); renderMenu();
-        alert(`ส่งออเดอร์ ${state.activeTable} เข้าครัวแล้ว`);
+
+        isSendingOrder = true;
+        sendBtn.disabled = true;
+        sendBtn.textContent = "กำลังส่งออเดอร์...";
+
+        try {
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 12000);
+          const res = await fetch(`${dbUrl}/incomingOrders/${encodeURIComponent(orderId)}.json`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            signal: controller.signal,
+            body: JSON.stringify({
+              id: orderId,
+              table: state.activeTable,
+              total,
+              items,
+              status: "pending",
+              createdAt: Date.now()
+            })
+          });
+          clearTimeout(timer);
+
+          if (!res.ok) {
+            const errBody = await res.text().catch(() => "");
+            throw new Error(`HTTP ${res.status} ${errBody.slice(0, 120)}`);
+          }
+
+          state.openBills[state.activeTable] = [];
+          renderBill();
+          renderMenu();
+          alert(`ส่งออเดอร์ ${state.activeTable} เข้าครัวแล้ว`);
+        } catch (err) {
+          const msg = err && err.name === "AbortError"
+            ? "หมดเวลาเชื่อมต่อฐานข้อมูล (ลองกดส่งอีกครั้ง)"
+            : (err && err.message ? err.message : "เชื่อมต่อไม่ได้");
+          alert(`ส่งออเดอร์ไม่สำเร็จ: ${msg}`);
+        } finally {
+          isSendingOrder = false;
+          sendBtn.disabled = false;
+          sendBtn.textContent = "ส่งออเดอร์เข้าครัว";
+        }
       };
 
       async function pullIncomingOrders() {
         if (!state.dbUrl || isCustomerOrder) return;
-        const res = await fetch(`${state.dbUrl}/incomingOrders.json`);
+        const res = await fetch(`${normalizeDbUrl(state.dbUrl)}/incomingOrders.json`);
         if (!res.ok) return;
         const data = await res.json();
         const pending = data ? Object.values(data).filter((o) => o && o.status === "pending") : [];
@@ -1106,7 +1132,7 @@
         pending.forEach((ord) => {
           const card = document.createElement("div");
           card.className = "incoming-card";
-          card.innerHTML = `<strong>${ord.table}</strong> · ${formatBath(ord.total)}<div class="bill-sub">${ord.items.map((i) => `${i.qty}x ${i.name}`).join(", ")}</div>`;
+          card.innerHTML = `<strong>${ord.table}</strong> · ${formatBath(ord.total)}<div class="bill-sub">${(ord.items || []).map((i) => `${i.qty}x ${i.name}`).join(", ")}</div>`;
           const btnRow = document.createElement("div");
           btnRow.style.display = "flex";
           btnRow.style.gap = "6px";
@@ -1116,9 +1142,9 @@
           btn.className = "btn btn-primary"; btn.textContent = "รับเข้าบิลโต๊ะ";
           btn.onclick = async () => {
             if (!state.openBills[ord.table]) state.openBills[ord.table] = [];
-            state.openBills[ord.table].push(...ord.items);
+            state.openBills[ord.table].push(...(ord.items || []));
             saveState();
-            await fetch(`${state.dbUrl}/incomingOrders/${ord.id}/status.json`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify("accepted") });
+            await fetch(`${normalizeDbUrl(state.dbUrl)}/incomingOrders/${encodeURIComponent(ord.id)}/status.json`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify("accepted") });
             state.activeTable = ord.table; renderTables(); renderBill(); renderMenu(); pullIncomingOrders();
           };
 
@@ -1126,7 +1152,7 @@
           delBtn.className = "btn"; delBtn.textContent = "ลบคิว";
           delBtn.onclick = async () => {
             if (!confirm(`ลบคิวของ ${ord.table} ใช่ไหมครับ?`)) return;
-            await fetch(`${state.dbUrl}/incomingOrders/${encodeURIComponent(ord.id)}.json`, { method: "DELETE" });
+            await fetch(`${normalizeDbUrl(state.dbUrl)}/incomingOrders/${encodeURIComponent(ord.id)}.json`, { method: "DELETE" });
             pullIncomingOrders();
           };
 
@@ -1137,7 +1163,6 @@
         });
       }
 
-      /* Daily / Monthly Report + Delete Wrong Sale */
       let reportMode = "day";
       const reportModal = document.getElementById("reportModal");
       const repDatePicker = document.getElementById("repDatePicker");
@@ -1154,7 +1179,7 @@
 
       async function pullSalesHistory() {
         if (!state.dbUrl) return;
-        const res = await fetch(`${state.dbUrl}/salesHistory.json`);
+        const res = await fetch(`${normalizeDbUrl(state.dbUrl)}/salesHistory.json`);
         if (!res.ok) return;
         const data = await res.json();
         if (!data) { state.salesHistory = []; saveState(); return; }
@@ -1169,7 +1194,7 @@
         state.salesHistory = state.salesHistory.filter((s) => s.id !== saleId);
         saveState();
         if (state.dbUrl) {
-          await fetch(`${state.dbUrl}/salesHistory/${encodeURIComponent(saleId)}.json`, { method: "DELETE" });
+          await fetch(`${normalizeDbUrl(state.dbUrl)}/salesHistory/${encodeURIComponent(saleId)}.json`, { method: "DELETE" });
         }
         renderReport();
       }
@@ -1235,7 +1260,6 @@
       repMonthPicker.onchange = renderReport;
       document.getElementById("btnPullSalesCloud").onclick = async () => { await pullSalesHistory(); renderReport(); };
 
-      /* Bluetooth 1-bit Raster Band Print */
       async function connectBluetoothPrinter() {
         if (!navigator.bluetooth) return alert("เบราว์เซอร์ไม่รองรับ Web Bluetooth");
         const device = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: ["000018f0-0000-1000-8000-00805f9b34fb"] });
@@ -1247,17 +1271,13 @@
       }
 
       const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
       async function writeBtBytes(bytes) {
         if (!btCharacteristic) return false;
         const chunkSize = 96;
         for (let i = 0; i < bytes.length; i += chunkSize) {
           const slice = bytes.slice(i, i + chunkSize);
-          if (btCharacteristic.properties.writeWithoutResponse) {
-            await btCharacteristic.writeValueWithoutResponse(slice);
-          } else {
-            await btCharacteristic.writeValue(slice);
-          }
+          if (btCharacteristic.properties.writeWithoutResponse) await btCharacteristic.writeValueWithoutResponse(slice);
+          else await btCharacteristic.writeValue(slice);
           await sleep(24);
         }
         return true;
@@ -1270,12 +1290,8 @@
         let current = "";
         for (const ch of clean) {
           const next = current + ch;
-          if (ctx.measureText(next).width > maxWidth && current) {
-            lines.push(current);
-            current = ch;
-          } else {
-            current = next;
-          }
+          if (ctx.measureText(next).width > maxWidth && current) { lines.push(current); current = ch; }
+          else current = next;
         }
         if (current) lines.push(current);
         return lines;
@@ -1287,7 +1303,6 @@
         const imgData = canvas.getContext("2d").getImageData(0, 0, width, h).data;
         const bpr = width / 8;
         const raster = new Uint8Array(bpr * h);
-
         for (let r = 0; r < h; r++) {
           for (let col = 0; col < width; col++) {
             const idx = (r * width + col) * 4;
@@ -1296,146 +1311,71 @@
             }
           }
         }
-
         const init = withInit ? new Uint8Array([0x1b, 0x40]) : new Uint8Array(0);
-        const hdr = new Uint8Array([
-          0x1d, 0x76, 0x30, 0x00,
-          bpr & 255, (bpr >> 8) & 255,
-          h & 255, (h >> 8) & 255
-        ]);
-        const cut = withFeedCut
-          ? new Uint8Array([0x0a, 0x0a, 0x0a, 0x0a, 0x1d, 0x56, 0x41, 0x03])
-          : new Uint8Array(0);
-
+        const hdr = new Uint8Array([0x1d, 0x76, 0x30, 0x00, bpr & 255, (bpr >> 8) & 255, h & 255, (h >> 8) & 255]);
+        const cut = withFeedCut ? new Uint8Array([0x0a, 0x0a, 0x0a, 0x0a, 0x1d, 0x56, 0x41, 0x03]) : new Uint8Array(0);
         const out = new Uint8Array(init.length + hdr.length + raster.length + cut.length);
         let pos = 0;
-        out.set(init, pos); pos += init.length;
-        out.set(hdr, pos); pos += hdr.length;
-        out.set(raster, pos); pos += raster.length;
-        out.set(cut, pos);
+        out.set(init, pos); pos += init.length; out.set(hdr, pos); pos += hdr.length; out.set(raster, pos); pos += raster.length; out.set(cut, pos);
         return out;
       }
 
       function makeTicketCanvas(height = 260) {
         const c = document.createElement("canvas");
-        c.width = 384;
-        c.height = height;
+        c.width = 384; c.height = height;
         const ctx = c.getContext("2d");
-        ctx.fillStyle = "#fff";
-        ctx.fillRect(0, 0, c.width, c.height);
-        ctx.fillStyle = "#000";
-        ctx.textBaseline = "top";
+        ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);
+        ctx.fillStyle = "#000"; ctx.textBaseline = "top";
         return { c, ctx };
       }
 
       function drawDashedLineOnBand(ctx, width, pad, y) {
-        ctx.save();
-        ctx.setLineDash([7, 4]);
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(pad, y + 5);
-        ctx.lineTo(width - pad, y + 5);
-        ctx.stroke();
-        ctx.restore();
+        ctx.save(); ctx.setLineDash([7, 4]); ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(pad, y + 5); ctx.lineTo(width - pad, y + 5); ctx.stroke(); ctx.restore();
       }
 
       async function printTicketByBands(title, tableName, items, total, footerNote) {
-        const width = 384;
-        const pad = 10;
-        const innerW = width - pad * 2;
-
-        // 1) Header band
+        const width = 384, pad = 10, innerW = width - pad * 2;
         {
           const { c, ctx } = makeTicketCanvas(220);
           let y = 10;
-          ctx.font = "bold 28px sans-serif";
-          ctx.textAlign = "center";
-          wrapCanvasText(ctx, state.shopName, innerW).forEach((line) => {
-            ctx.fillText(line, width / 2, y);
-            y += 36;
-          });
-          ctx.font = "bold 24px sans-serif";
-          ctx.fillText(`${title} · ${tableName}`, width / 2, y);
-          y += 32;
+          ctx.font = "bold 28px sans-serif"; ctx.textAlign = "center";
+          wrapCanvasText(ctx, state.shopName, innerW).forEach((line) => { ctx.fillText(line, width / 2, y); y += 36; });
+          ctx.font = "bold 24px sans-serif"; ctx.fillText(`${title} · ${tableName}`, width / 2, y); y += 32;
           const timeStr = new Date().toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" });
-          ctx.font = "bold 20px sans-serif";
-          ctx.fillText(`เวลา ${timeStr} น.`, width / 2, y);
-          y += 30;
-          drawDashedLineOnBand(ctx, width, pad, y);
-          y += 20;
-
-          await writeBtBytes(canvasToRasterBand(c, y, true, false));
-          await sleep(160);
+          ctx.font = "bold 20px sans-serif"; ctx.fillText(`เวลา ${timeStr} น.`, width / 2, y); y += 30;
+          drawDashedLineOnBand(ctx, width, pad, y); y += 20;
+          await writeBtBytes(canvasToRasterBand(c, y, true, false)); await sleep(160);
         }
-
-        // 2) Item bands (1 item per band so buffer never overflows)
         for (let i = 0; i < items.length; i++) {
-          const x = items[i];
-          const qty = Number(x.qty || 1);
-          const priceStr = formatBath(x.totalPrice);
+          const x = items[i], qty = Number(x.qty || 1), priceStr = formatBath(x.totalPrice);
           const { c, ctx } = makeTicketCanvas(320);
           let y = 4;
-
           ctx.font = "bold 25px sans-serif";
           const priceW = ctx.measureText(priceStr).width + 12;
           const nameLines = wrapCanvasText(ctx, `${qty}x ${x.name}`, Math.max(120, innerW - priceW));
           ctx.textAlign = "left";
           nameLines.forEach((line, idx) => {
             ctx.fillText(line, pad, y);
-            if (idx === 0) {
-              ctx.textAlign = "right";
-              ctx.fillText(priceStr, width - pad, y);
-              ctx.textAlign = "left";
-            }
+            if (idx === 0) { ctx.textAlign = "right"; ctx.fillText(priceStr, width - pad, y); ctx.textAlign = "left"; }
             y += 34;
           });
-
           const opts = (x.options || []).map((o) => o.label).filter(Boolean).join(", ");
-          if (opts) {
-            ctx.font = "bold 24px sans-serif";
-            wrapCanvasText(ctx, opts, innerW - 32).forEach((line, idx) => {
-              ctx.fillText(`${idx === 0 ? "└ " : "  "}${line}`, pad + 8, y);
-              y += 32;
-            });
-          }
-
-          if (x.note) {
-            ctx.font = "bold 22px sans-serif";
-            wrapCanvasText(ctx, `หมายเหตุ: ${x.note}`, innerW - 32).forEach((line) => {
-              ctx.fillText(`  * ${line}`, pad + 8, y);
-              y += 30;
-            });
-          }
-
+          if (opts) { ctx.font = "bold 24px sans-serif"; wrapCanvasText(ctx, opts, innerW - 32).forEach((line, idx) => { ctx.fillText(`${idx === 0 ? "└ " : "  "}${line}`, pad + 8, y); y += 32; }); }
+          if (x.note) { ctx.font = "bold 22px sans-serif"; wrapCanvasText(ctx, `หมายเหตุ: ${x.note}`, innerW - 32).forEach((line) => { ctx.fillText(`  * ${line}`, pad + 8, y); y += 30; }); }
           y += 14;
-          await writeBtBytes(canvasToRasterBand(c, y, false, false));
-          await sleep(i === items.length - 1 ? 320 : 160);
+          await writeBtBytes(canvasToRasterBand(c, y, false, false)); await sleep(i === items.length - 1 ? 320 : 160);
         }
-
-        // 3) Total + Footer + Cut band (re-init before GS v 0 to prevent garbage bytes)
         {
           const { c, ctx } = makeTicketCanvas(300);
           let y = 4;
-          drawDashedLineOnBand(ctx, width, pad, y);
-          y += 22;
-
-          ctx.font = "bold 28px sans-serif";
-          ctx.textAlign = "left";
-          ctx.fillText("รวมทั้งสิ้น", pad, y);
-          ctx.textAlign = "right";
-          ctx.fillText(formatBath(total), width - pad, y);
-          y += 46;
-
-          ctx.textAlign = "center";
-          ctx.font = "bold 23px sans-serif";
-          wrapCanvasText(ctx, footerNote, innerW - 12).forEach((line) => {
-            ctx.fillText(line, width / 2, y);
-            y += 34;
-          });
+          drawDashedLineOnBand(ctx, width, pad, y); y += 22;
+          ctx.font = "bold 28px sans-serif"; ctx.textAlign = "left"; ctx.fillText("รวมทั้งสิ้น", pad, y);
+          ctx.textAlign = "right"; ctx.fillText(formatBath(total), width - pad, y); y += 46;
+          ctx.textAlign = "center"; ctx.font = "bold 23px sans-serif";
+          wrapCanvasText(ctx, footerNote, innerW - 12).forEach((line) => { ctx.fillText(line, width / 2, y); y += 34; });
           y += 32;
-
-          await writeBtBytes(canvasToRasterBand(c, y, true, true));
-          await sleep(240);
+          await writeBtBytes(canvasToRasterBand(c, y, true, true)); await sleep(240);
         }
       }
 
@@ -1448,19 +1388,13 @@
           const total = items.reduce((s, x) => s + Number(x.totalPrice || 0), 0);
           const title = mode === "kitchen" ? "ใบรับออเดอร์ (ครัว)" : "ใบเสร็จรับเงิน";
           const footer = mode === "kitchen" ? "ทำตามคิว" : "ก๋วยเตี๋ยวเรือแม่สายบัว ขอบคุณค่ะ";
-          if (btCharacteristic) {
-            await printTicketByBands(title, state.activeTable, items, total, footer);
-            return;
-          }
+          if (btCharacteristic) { await printTicketByBands(title, state.activeTable, items, total, footer); return; }
           window.print();
-        } finally {
-          isPrintingTicket = false;
-        }
+        } finally { isPrintingTicket = false; }
       }
 
-      /* Sync & Settings */
       async function pullMenuCatalog() {
-        const res = await fetch(`${state.dbUrl}/menuCatalog.json`);
+        const res = await fetch(`${normalizeDbUrl(state.dbUrl)}/menuCatalog.json`);
         if (!res.ok) return;
         const data = await res.json();
         if (data && Array.isArray(data.menu) && data.menu.length) {
@@ -1475,7 +1409,7 @@
         }
       }
       async function pushMenuCatalog() {
-        const res = await fetch(`${state.dbUrl}/menuCatalog.json`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ shopName: state.shopName, categories: sanitizeCategories(state.categories, state.menu), menu: state.menu, updatedAt: Date.now() }) });
+        const res = await fetch(`${normalizeDbUrl(state.dbUrl)}/menuCatalog.json`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ shopName: state.shopName, categories: sanitizeCategories(state.categories, state.menu), menu: state.menu, updatedAt: Date.now() }) });
         setBadge(res.ok ? "Cloud พร้อมซิงค์" : "ซิงค์ไม่สำเร็จ");
         alert(res.ok ? "ซิงค์ menuCatalog ขึ้น Firebase แล้ว" : "ซิงค์ไม่สำเร็จ");
       }
@@ -1493,7 +1427,7 @@
         const total = items.reduce((s, x) => s + Number(x.totalPrice || 0), 0);
         const id = `sale_${Date.now()}`;
         const record = { id, table: state.activeTable, total, items, createdAt: new Date().toISOString() };
-        await fetch(`${state.dbUrl}/salesHistory/${id}.json`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(record) });
+        await fetch(`${normalizeDbUrl(state.dbUrl)}/salesHistory/${id}.json`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(record) });
         state.salesHistory.unshift(record);
         state.openBills[state.activeTable] = []; saveState(); renderBill(); renderMenu();
         alert(`บันทึกบิล ${state.activeTable} ยอด ${formatBath(total)} แล้ว`);
@@ -1516,7 +1450,7 @@
       const applySettings = () => {
         state.shopName = document.getElementById("cfgShopName").value.trim() || state.shopName;
         state.promptPayId = document.getElementById("cfgPromptPay").value.trim() || DEFAULT_PROMPTPAY;
-        state.dbUrl = (document.getElementById("cfgDbUrl").value.trim() || DEFAULT_DB_URL).replace(/\/+$/, "");
+        state.dbUrl = normalizeDbUrl(document.getElementById("cfgDbUrl").value.trim() || DEFAULT_DB_URL);
         saveState(); renderAll(); settingsModal.classList.remove("is-open");
       };
       document.getElementById("btnSaveConfig").onclick = applySettings;

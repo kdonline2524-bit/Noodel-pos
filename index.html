@@ -114,7 +114,7 @@
 
     .menu-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
       gap: 12px;
     }
     .menu-card {
@@ -130,13 +130,17 @@
     .menu-card:hover { transform: translateY(-2px); border-color: var(--accent); }
     .menu-card img {
       width: 100%;
-      height: 124px;
+      height: 126px;
       object-fit: cover;
       background: #e2e8f0;
+      display: block;
     }
-    .menu-card-body { padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; }
+    .menu-card-body { padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; flex: 1; }
     .menu-name { font-weight: 700; font-size: 14px; }
     .menu-price { color: var(--accent-dark); font-weight: 700; font-size: 13px; }
+    .menu-opt-hint { color: var(--muted); font-size: 11px; }
+    .menu-card-actions { padding: 0 12px 10px; display: flex; gap: 6px; }
+    .menu-card-actions .btn { flex: 1; padding: 5px 8px; font-size: 12px; }
 
     /* Bill / Table side */
     .table-tabs { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
@@ -160,7 +164,7 @@
       font-weight: 800;
     }
 
-    /* Settings modal */
+    /* Generic / Settings / Menu Manager Modals */
     .backdrop {
       position: fixed;
       inset: 0;
@@ -174,8 +178,8 @@
     }
     .backdrop.is-open { display: flex; }
     .settings-card {
-      width: min(640px, 95vw);
-      max-height: 88vh;
+      width: min(720px, 95vw);
+      max-height: 90vh;
       overflow-y: auto;
       background: var(--surface);
       border-radius: 18px;
@@ -184,13 +188,41 @@
       flex-direction: column;
       gap: 12px;
     }
-    .field { display: flex; flex-direction: column; gap: 4px; }
+    .field { display: flex; flex-direction: column; gap: 5px; }
     .field label { font-size: 13px; font-weight: 700; }
-    .field input {
+    .field input, .field select {
       padding: 9px 12px;
       border: 1px solid var(--border);
       border-radius: 10px;
       font-size: 14px;
+      background: #fff;
+    }
+
+    .m-opt-group {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+      background: var(--surface-soft);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .m-opt-group-head {
+      display: grid;
+      grid-template-columns: 1fr 145px 76px;
+      gap: 6px;
+      align-items: center;
+    }
+    .m-opt-rows { display: flex; flex-direction: column; gap: 6px; }
+    .m-opt-row {
+      display: grid;
+      grid-template-columns: 1fr 96px 38px;
+      gap: 6px;
+      align-items: center;
+    }
+    @media (max-width: 640px) {
+      .m-opt-group-head { grid-template-columns: 1fr 1fr; }
+      .m-opt-row { grid-template-columns: 1fr 80px 38px; }
     }
 
     /* Option Modal (Tablet Landscape: Left Hero / Right 2-Col Grid) */
@@ -369,6 +401,7 @@
       <span class="badge" id="syncBadge">พร้อมใช้งาน</span>
     </div>
     <div class="toolbar">
+      <button class="btn" id="btnOpenMenuMgr">+ เพิ่ม/แก้เมนู</button>
       <button class="btn" id="btnPullCloud">ดึงเมนูจาก Cloud</button>
       <button class="btn btn-primary" id="btnPushCloud">บันทึก &amp; ซิงค์เมนู</button>
       <button class="btn" id="btnExportCsv">ส่งออก CSV ยอดขาย</button>
@@ -395,6 +428,62 @@
       </div>
     </aside>
   </main>
+
+  <!-- Menu Manager Modal -->
+  <div class="backdrop" id="menuMgrModal">
+    <div class="settings-card">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h3 style="margin:0;" id="menuMgrTitle">เพิ่ม / แก้ไขเมนู</h3>
+        <button class="btn" id="btnCloseMenuMgr">✕</button>
+      </div>
+
+      <div class="field">
+        <label>ชื่อเมนู</label>
+        <input id="mName" type="text" placeholder="เช่น ก๋วยเตี๋ยวเรือเนื้อน้ำตก" />
+      </div>
+
+      <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
+        <div class="field">
+          <label>หมวดหมู่</label>
+          <input id="mCat" type="text" value="ก๋วยเตี๋ยว" />
+        </div>
+        <div class="field">
+          <label>ราคาฐาน (บาท)</label>
+          <input id="mPrice" type="number" value="40" />
+        </div>
+      </div>
+
+      <div class="field">
+        <label>คำอธิบายสั้นๆ (ไม่บังคับ)</label>
+        <input id="mDesc" type="text" placeholder="เช่น น้ำตกเข้มข้น หอมเครื่องเทศ" />
+      </div>
+
+      <div class="field">
+        <label>รูปภาพ (เลือกจากเครื่อง / โฟลเดอร์ Download — ระบบย่อเป็น WebP อัตโนมัติ)</label>
+        <input id="mFile" type="file" accept="image/*" />
+        <div style="display:flex; gap:8px; align-items:center; margin-top:6px;">
+          <img id="mPreview" alt="ตัวอย่างรูป" style="width:140px; height:100px; object-fit:cover; border-radius:10px; display:none; border:1px solid var(--border);" />
+          <button type="button" class="btn" id="btnClearMenuImg">ลบรูป</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+          <label>กลุ่มตัวเลือก (เช่น เลือกเส้น, พิเศษ)</label>
+          <div style="display:flex; gap:6px;">
+            <button type="button" class="btn" id="btnPresetNoodle">+ ชุดก๋วยเตี๋ยว</button>
+            <button type="button" class="btn" id="btnAddOptGroup">+ เพิ่มกลุ่ม</button>
+          </div>
+        </div>
+        <div id="mOptionGroups" style="display:flex; flex-direction:column; gap:10px; margin-top:6px;"></div>
+      </div>
+
+      <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:6px;">
+        <button class="btn" id="btnCancelMenuMgr">ยกเลิก</button>
+        <button class="btn btn-primary" id="btnSaveMenuItem">บันทึกเมนู</button>
+      </div>
+    </div>
+  </div>
 
   <!-- Settings Modal -->
   <div class="backdrop" id="settingsModal">
@@ -452,6 +541,29 @@
       const DEFAULT_DB_URL = "https://noodle-pos-bae13-default-rtdb.asia-southeast1.firebasedatabase.app";
       const STORAGE_KEY = "noodle_pos_state_v1";
 
+      const NOODLE_PRESET_GROUPS = [
+        {
+          title: "เลือกเส้น",
+          type: "radio",
+          options: [
+            { label: "บะหมี่", price: 0 },
+            { label: "เส้นเล็ก", price: 0 },
+            { label: "เส้นใหญ่", price: 0 },
+            { label: "เส้นหมี่ขาว", price: 0 },
+            { label: "เส้นมาม่า", price: 0 },
+            { label: "เพิ่มวุ้นเส้น", price: 0 }
+          ]
+        },
+        {
+          title: "พิเศษ",
+          type: "radio",
+          options: [
+            { label: "ธรรมดา", price: 0 },
+            { label: "พิเศษ", price: 10 }
+          ]
+        }
+      ];
+
       const DEFAULT_MENU = [
         {
           id: "noodle-pork-waterfall",
@@ -460,28 +572,7 @@
           price: 40,
           image: "",
           description: "น้ำตกเข้มข้น หอมเครื่องเทศ เลือกเส้นและระดับความพิเศษได้",
-          optionGroups: [
-            {
-              title: "เลือกเส้น",
-              type: "radio",
-              options: [
-                { label: "บะหมี่", price: 0 },
-                { label: "เส้นเล็ก", price: 0 },
-                { label: "เส้นใหญ่", price: 0 },
-                { label: "เส้นหมี่ขาว", price: 0 },
-                { label: "เส้นมาม่า", price: 0 },
-                { label: "เพิ่มวุ้นเส้น", price: 0 }
-              ]
-            },
-            {
-              title: "พิเศษ",
-              type: "radio",
-              options: [
-                { label: "ธรรมดา", price: 0 },
-                { label: "พิเศษ", price: 10 }
-              ]
-            }
-          ]
+          optionGroups: JSON.parse(JSON.stringify(NOODLE_PRESET_GROUPS))
         },
         {
           id: "meatball-stew",
@@ -576,13 +667,51 @@
         items.forEach((item) => {
           const card = document.createElement("div");
           card.className = "menu-card";
-          card.innerHTML = `
-            <img src="${item.image || ""}" alt="${item.name}" />
-            <div class="menu-card-body">
-              <div class="menu-name">${item.name}</div>
-              <div class="menu-price">${formatBath(item.price)}</div>
-            </div>
+
+          const img = document.createElement("img");
+          img.src = item.image || "";
+          img.alt = item.name;
+          img.style.visibility = item.image ? "visible" : "hidden";
+
+          const body = document.createElement("div");
+          body.className = "menu-card-body";
+          const grpCount = (item.optionGroups || []).length;
+          body.innerHTML = `
+            <div class="menu-name">${item.name}</div>
+            <div class="menu-price">${formatBath(item.price)}</div>
+            <div class="menu-opt-hint">${grpCount ? `${grpCount} กลุ่มตัวเลือก` : "ไม่มีตัวเลือก"}</div>
           `;
+
+          const actions = document.createElement("div");
+          actions.className = "menu-card-actions";
+
+          const editBtn = document.createElement("button");
+          editBtn.type = "button";
+          editBtn.className = "btn";
+          editBtn.textContent = "แก้เมนู";
+          editBtn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            openMenuMgr(item);
+          });
+
+          const delBtn = document.createElement("button");
+          delBtn.type = "button";
+          delBtn.className = "btn";
+          delBtn.textContent = "ลบ";
+          delBtn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            if (!confirm(`ลบเมนู "${item.name}" ออกจากเครื่องไหมครับ?`)) return;
+            state.menu = state.menu.filter((m) => m.id !== item.id);
+            saveState();
+            renderAll();
+          });
+
+          actions.appendChild(editBtn);
+          actions.appendChild(delBtn);
+
+          card.appendChild(img);
+          card.appendChild(body);
+          card.appendChild(actions);
           card.addEventListener("click", () => openItemOptionModal(item));
           grid.appendChild(card);
         });
@@ -633,6 +762,176 @@
         document.getElementById("billTotal").textContent = formatBath(total);
       }
 
+      /* ===== Menu Manager + WebP Compression + Options ===== */
+      const menuMgrModal = document.getElementById("menuMgrModal");
+      const mFileInput = document.getElementById("mFile");
+      const mPreview = document.getElementById("mPreview");
+      const mGroupsContainer = document.getElementById("mOptionGroups");
+      let pendingImageDataUrl = "";
+      let editingMenuId = null;
+
+      function compressImageToWebp(file, maxWidth = 560, quality = 0.72) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => {
+            const img = new Image();
+            img.onload = () => {
+              const scale = Math.min(1, maxWidth / img.width);
+              const canvas = document.createElement("canvas");
+              canvas.width = Math.round(img.width * scale);
+              canvas.height = Math.round(img.height * scale);
+              const ctx = canvas.getContext("2d");
+              ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+              resolve(canvas.toDataURL("image/webp", quality));
+            };
+            img.onerror = reject;
+            img.src = reader.result;
+          };
+          reader.onerror = reject;
+          reader.readAsDataURL(file);
+        });
+      }
+
+      function createOptionRowEl(opt = { label: "", price: 0 }) {
+        const row = document.createElement("div");
+        row.className = "m-opt-row";
+        row.innerHTML = `
+          <input type="text" class="m-opt-label" placeholder="ชื่อตัวเลือก เช่น เส้นเล็ก, พิเศษ" value="${opt.label || ""}" style="padding:7px 10px; border:1px solid var(--border); border-radius:8px;" />
+          <input type="number" class="m-opt-price" placeholder="ราคา+" value="${Number(opt.price || 0)}" style="padding:7px 8px; border:1px solid var(--border); border-radius:8px;" />
+          <button type="button" class="btn m-del-opt" title="ลบตัวเลือก">✕</button>
+        `;
+        row.querySelector(".m-del-opt").addEventListener("click", () => row.remove());
+        return row;
+      }
+
+      function addOptionGroupEl(group = { title: "", type: "radio", options: [{ label: "", price: 0 }] }) {
+        const box = document.createElement("div");
+        box.className = "m-opt-group";
+        box.innerHTML = `
+          <div class="m-opt-group-head">
+            <input type="text" class="m-grp-title" placeholder="ชื่อกลุ่ม เช่น เลือกเส้น / พิเศษ" value="${group.title || ""}" style="padding:7px 10px; border:1px solid var(--border); border-radius:8px; background:#fff;" />
+            <select class="m-grp-type" style="padding:7px 8px; border:1px solid var(--border); border-radius:8px; background:#fff;">
+              <option value="radio" ${group.type !== "checkbox" ? "selected" : ""}>เลือก 1 อย่าง</option>
+              <option value="checkbox" ${group.type === "checkbox" ? "selected" : ""}>เลือกได้หลายอย่าง</option>
+            </select>
+            <button type="button" class="btn m-del-grp">ลบกลุ่ม</button>
+          </div>
+          <div class="m-opt-rows"></div>
+          <div>
+            <button type="button" class="btn m-add-opt">+ เพิ่มตัวเลือกย่อย</button>
+          </div>
+        `;
+
+        const rowsWrap = box.querySelector(".m-opt-rows");
+        (group.options && group.options.length ? group.options : [{ label: "", price: 0 }]).forEach((opt) => {
+          rowsWrap.appendChild(createOptionRowEl(opt));
+        });
+
+        box.querySelector(".m-add-opt").addEventListener("click", () => rowsWrap.appendChild(createOptionRowEl()));
+        box.querySelector(".m-del-grp").addEventListener("click", () => box.remove());
+        mGroupsContainer.appendChild(box);
+      }
+
+      function collectOptionGroupsFromForm() {
+        const groups = [];
+        mGroupsContainer.querySelectorAll(".m-opt-group").forEach((box) => {
+          const title = box.querySelector(".m-grp-title").value.trim();
+          const type = box.querySelector(".m-grp-type").value;
+          const options = [];
+          box.querySelectorAll(".m-opt-row").forEach((row) => {
+            const label = row.querySelector(".m-opt-label").value.trim();
+            const price = Number(row.querySelector(".m-opt-price").value || 0);
+            if (label) options.push({ label, price });
+          });
+          if (title && options.length) groups.push({ title, type, options });
+        });
+        return groups;
+      }
+
+      function openMenuMgr(item = null) {
+        editingMenuId = item ? item.id : null;
+        document.getElementById("menuMgrTitle").textContent = item ? `แก้ไขเมนู: ${item.name}` : "เพิ่มเมนูใหม่";
+        document.getElementById("mName").value = item ? item.name : "";
+        document.getElementById("mCat").value = item ? item.category : "ก๋วยเตี๋ยว";
+        document.getElementById("mPrice").value = item ? item.price : 40;
+        document.getElementById("mDesc").value = item ? (item.description || "") : "";
+        pendingImageDataUrl = item ? (item.image || "") : "";
+        mFileInput.value = "";
+
+        if (pendingImageDataUrl) {
+          mPreview.src = pendingImageDataUrl;
+          mPreview.style.display = "block";
+        } else {
+          mPreview.style.display = "none";
+        }
+
+        mGroupsContainer.innerHTML = "";
+        const sourceGroups = item && Array.isArray(item.optionGroups) && item.optionGroups.length
+          ? item.optionGroups
+          : NOODLE_PRESET_GROUPS;
+        sourceGroups.forEach((g) => addOptionGroupEl(g));
+
+        menuMgrModal.classList.add("is-open");
+      }
+
+      function closeMenuMgr() {
+        menuMgrModal.classList.remove("is-open");
+      }
+
+      document.getElementById("btnOpenMenuMgr").addEventListener("click", () => openMenuMgr(null));
+      document.getElementById("btnCloseMenuMgr").addEventListener("click", closeMenuMgr);
+      document.getElementById("btnCancelMenuMgr").addEventListener("click", closeMenuMgr);
+      document.getElementById("btnAddOptGroup").addEventListener("click", () => addOptionGroupEl());
+      document.getElementById("btnPresetNoodle").addEventListener("click", () => {
+        mGroupsContainer.innerHTML = "";
+        NOODLE_PRESET_GROUPS.forEach((g) => addOptionGroupEl(g));
+      });
+      document.getElementById("btnClearMenuImg").addEventListener("click", () => {
+        pendingImageDataUrl = "";
+        mFileInput.value = "";
+        mPreview.style.display = "none";
+      });
+
+      mFileInput.addEventListener("change", async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        pendingImageDataUrl = await compressImageToWebp(file);
+        mPreview.src = pendingImageDataUrl;
+        mPreview.style.display = "block";
+      });
+
+      document.getElementById("btnSaveMenuItem").addEventListener("click", () => {
+        const name = document.getElementById("mName").value.trim();
+        const category = document.getElementById("mCat").value.trim() || "ทั่วไป";
+        const price = Number(document.getElementById("mPrice").value || 0);
+        const description = document.getElementById("mDesc").value.trim();
+        if (!name) return alert("กรอกชื่อเมนูก่อนครับ");
+
+        const optionGroups = collectOptionGroupsFromForm();
+
+        if (editingMenuId) {
+          state.menu = state.menu.map((m) =>
+            m.id === editingMenuId
+              ? { ...m, name, category, price, description, image: pendingImageDataUrl, optionGroups }
+              : m
+          );
+        } else {
+          state.menu.push({
+            id: `menu_${Date.now()}`,
+            name,
+            category,
+            price,
+            description,
+            image: pendingImageDataUrl,
+            optionGroups
+          });
+        }
+
+        saveState();
+        renderAll();
+        closeMenuMgr();
+      });
+
       /* ===== Option Modal Logic ===== */
       const optModal = document.getElementById("posOptionModal");
       const optBody = document.getElementById("posOptBody");
@@ -673,6 +972,7 @@
         optBadge.textContent = `ราคาฐาน ${formatBath(item.price)}`;
         optDesc.textContent = item.description || "เลือกเส้นและตัวเลือกเพิ่มเติมก่อนกดเพิ่มลงโต๊ะ";
         optImg.src = item.image || "";
+        optImg.style.visibility = item.image ? "visible" : "hidden";
         optBody.innerHTML = "";
 
         (item.optionGroups || []).forEach((group, gIdx) => {

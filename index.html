@@ -380,6 +380,7 @@
       <button class="btn" id="btnOpenReport">ยอดรายวัน/รายเดือน</button>
       <button class="btn" id="btnExportCsv">ส่งออก CSV ยอดขาย</button>
       <button class="btn" id="btnOpenSettings">ตั้งค่า &amp; ซิงค์</button>
+      <button class="btn" id="btnToggleVoice">🔇 เสียงแจ้งเตือน: ปิด</button>
     </div>
   </header>
 
@@ -1121,12 +1122,75 @@
         }
       };
 
+      /* Voice Alert Queue for Incoming Orders */
+      let voiceEnabled = localStorage.getItem("noodle_pos_voice_enabled") === "1";
+      const announcedOrderIds = new Set();
+      let isFirstOrderPull = true;
+      const speechQueue = [];
+      let isSpeaking = false;
+
+      function updateVoiceBtn() {
+        const btn = document.getElementById("btnToggleVoice");
+        if (!btn) return;
+        btn.textContent = voiceEnabled ? "🔊 เสียงแจ้งเตือน: เปิด" : "🔇 เสียงแจ้งเตือน: ปิด";
+        btn.classList.toggle("btn-primary", voiceEnabled);
+      }
+
+      function enqueueVoice(text) {
+        if (!voiceEnabled || !("speechSynthesis" in window)) return;
+        speechQueue.push(text);
+        processSpeechQueue();
+      }
+
+      function processSpeechQueue() {
+        if (isSpeaking || !speechQueue.length || !("speechSynthesis" in window)) return;
+        const text = speechQueue.shift();
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = "th-TH";
+        utter.rate = 0.95;
+        utter.pitch = 1.0;
+
+        const voices = window.speechSynthesis.getVoices() || [];
+        const thVoice = voices.find((v) => v.lang && v.lang.toLowerCase().includes("th"));
+        if (thVoice) utter.voice = thVoice;
+
+        isSpeaking = true;
+        utter.onend = () => { isSpeaking = false; setTimeout(processSpeechQueue, 350); };
+        utter.onerror = () => { isSpeaking = false; setTimeout(processSpeechQueue, 350); };
+        window.speechSynthesis.speak(utter);
+      }
+
+      const btnVoice = document.getElementById("btnToggleVoice");
+      if (btnVoice) {
+        updateVoiceBtn();
+        btnVoice.onclick = () => {
+          voiceEnabled = !voiceEnabled;
+          localStorage.setItem("noodle_pos_voice_enabled", voiceEnabled ? "1" : "0");
+          updateVoiceBtn();
+          if (voiceEnabled && "speechSynthesis" in window) {
+            window.speechSynthesis.cancel();
+            enqueueVoice("เปิดเสียงแจ้งเตือนออเดอร์แล้วค่ะ");
+          }
+        };
+      }
+
       async function pullIncomingOrders() {
         if (!state.dbUrl || isCustomerOrder) return;
         const res = await fetch(`${normalizeDbUrl(state.dbUrl)}/incomingOrders.json`);
         if (!res.ok) return;
         const data = await res.json();
         const pending = data ? Object.values(data).filter((o) => o && o.status === "pending") : [];
+
+        pending.forEach((ord) => {
+          if (!announcedOrderIds.has(ord.id)) {
+            announcedOrderIds.add(ord.id);
+            if (!isFirstOrderPull) {
+              enqueueVoice(`รับออเดอร์ ${ord.table} ด้วยค่ะ`);
+            }
+          }
+        });
+        isFirstOrderPull = false;
+
         const wrap = document.getElementById("incomingOrdersList");
         wrap.innerHTML = pending.length ? "" : `<div class="bill-sub">ไม่มีคิวรอรับ</div>`;
         pending.forEach((ord) => {

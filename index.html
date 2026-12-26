@@ -1270,7 +1270,7 @@
         closeItemOptionModal();
       });
 
-      /* ===== Bluetooth Thermal Printer (Keep helper) & Thai-Safe Print ===== */
+      /* ===== Bluetooth Thermal Printer (1-bit Raster GS v 0) & Fallback ===== */
       let btCharacteristic = null;
 
       async function connectBluetoothPrinter() {
@@ -1290,8 +1290,8 @@
             const writable = chars.find((c) => c.properties.write || c.properties.writeWithoutResponse);
             if (writable) {
               btCharacteristic = writable;
-              setBadge("BT เชื่อมต่อแล้ว (ใช้พิมพ์ระบบกันไทยเพี้ยน)");
-              alert(`เชื่อมต่อ ${device.name || "Bluetooth"} แล้ว — ใบภาษาไทยจะพิมพ์ผ่านระบบเพื่อไม่ให้อักขระเพี้ยน`);
+              setBadge(`BT พร้อมพิมพ์ (${device.name || "Printer"})`);
+              alert(`เชื่อมต่อ ${device.name || "Bluetooth"} แล้ว — กดพิมพ์ใบออเดอร์หรือใบเสร็จได้เลย`);
               return;
             }
           }
@@ -1313,6 +1313,125 @@
           }
         }
         return true;
+      }
+
+      function wrapCanvasText(ctx, text, x, y, maxWidth, lineHeight) {
+        const words = String(text || "").split(" ");
+        let line = "";
+        let curY = y;
+        for (let i = 0; i < words.length; i++) {
+          const testLine = line ? `${line} ${words[i]}` : words[i];
+          if (ctx.measureText(testLine).width > maxWidth && line) {
+            ctx.fillText(line, x, curY);
+            line = words[i];
+            curY += lineHeight;
+          } else {
+            line = testLine;
+          }
+        }
+        if (line) {
+          ctx.fillText(line, x, curY);
+          curY += lineHeight;
+        }
+        return curY;
+      }
+
+      async function renderTicketRasterBytes(title, tableName, items, total, note) {
+        const width = 384; // 58mm thermal printer
+        const pad = 12;
+        const maxW = width - pad * 2;
+
+        // ประเมินความสูงคร่าวๆ แล้ววาดลง canvas ชั่วคราว
+        const measureCanvas = document.createElement("canvas");
+        measureCanvas.width = width;
+        measureCanvas.height = 2400;
+        const ctx = measureCanvas.getContext("2d");
+        ctx.fillStyle = "#fff";
+        ctx.fillRect(0, 0, width, measureCanvas.height);
+        ctx.fillStyle = "#000";
+        ctx.textBaseline = "top";
+
+        let y = 12;
+        ctx.font = "bold 24px system-ui, -apple-system, 'Noto Sans Thai', sans-serif";
+        ctx.textAlign = "center";
+        y = wrapCanvasText(ctx, state.shopName, width / 2, y, maxW, 30);
+
+        ctx.font = "bold 20px system-ui, -apple-system, 'Noto Sans Thai', sans-serif";
+        ctx.fillText(title, width / 2, y);
+        y += 28;
+
+        ctx.font = "18px system-ui, -apple-system, 'Noto Sans Thai', sans-serif";
+        const timeStr = new Date().toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" });
+        ctx.fillText(`${tableName} · ${timeStr}`, width / 2, y);
+        y += 28;
+
+        ctx.textAlign = "left";
+        ctx.fillText("-".repeat(36), pad, y);
+        y += 22;
+
+        items.forEach((x) => {
+          ctx.font = "bold 20px system-ui, -apple-system, 'Noto Sans Thai', sans-serif";
+          const priceStr = formatBath(x.totalPrice);
+          const priceW = ctx.measureText(priceStr).width;
+          y = wrapCanvasText(ctx, `${x.qty}x ${x.name}`, pad, y, maxW - priceW - 10, 25);
+          ctx.textAlign = "right";
+          ctx.fillText(priceStr, width - pad, y - 25);
+          ctx.textAlign = "left";
+
+          const opts = (x.options || []).map((o) => o.label).join(", ");
+          const sub = [opts, x.note].filter(Boolean).join(" · ");
+          if (sub) {
+            ctx.font = "16px system-ui, -apple-system, 'Noto Sans Thai', sans-serif";
+            y = wrapCanvasText(ctx, `  ${sub}`, pad, y, maxW, 22);
+          }
+          y += 6;
+        });
+
+        ctx.font = "18px system-ui, -apple-system, 'Noto Sans Thai', sans-serif";
+        ctx.fillText("-".repeat(36), pad, y);
+        y += 24;
+
+        ctx.font = "bold 22px system-ui, -apple-system, 'Noto Sans Thai', sans-serif";
+        ctx.fillText("รวมทั้งสิ้น", pad, y);
+        ctx.textAlign = "right";
+        ctx.fillText(formatBath(total), width - pad, y);
+        ctx.textAlign = "left";
+        y += 34;
+
+        ctx.font = "18px system-ui, -apple-system, 'Noto Sans Thai', sans-serif";
+        ctx.textAlign = "center";
+        y = wrapCanvasText(ctx, note, width / 2, y, maxW, 24);
+        y += 36;
+
+        const finalHeight = Math.max(120, Math.min(2400, y));
+        const imgData = ctx.getImageData(0, 0, width, finalHeight).data;
+        const bytesPerRow = Math.ceil(width / 8);
+        const raster = new Uint8Array(bytesPerRow * finalHeight);
+
+        for (let row = 0; row < finalHeight; row++) {
+          for (let col = 0; col < width; col++) {
+            const idx = (row * width + col) * 4;
+            const lum = 0.299 * imgData[idx] + 0.587 * imgData[idx + 1] + 0.114 * imgData[idx + 2];
+            if (lum < 170) {
+              raster[row * bytesPerRow + (col >> 3)] |= (0x80 >> (col & 7));
+            }
+          }
+        }
+
+        const initCmd = new Uint8Array([0x1b, 0x40]);
+        const gsHeader = new Uint8Array([
+          0x1d, 0x76, 0x30, 0x00,
+          bytesPerRow & 0xff, (bytesPerRow >> 8) & 0xff,
+          finalHeight & 0xff, (finalHeight >> 8) & 0xff
+        ]);
+        const feedCut = new Uint8Array([0x0a, 0x0a, 0x0a, 0x1d, 0x56, 0x41, 0x03]);
+
+        const out = new Uint8Array(initCmd.length + gsHeader.length + raster.length + feedCut.length);
+        out.set(initCmd, 0);
+        out.set(gsHeader, initCmd.length);
+        out.set(raster, initCmd.length + gsHeader.length);
+        out.set(feedCut, initCmd.length + gsHeader.length + raster.length);
+        return out;
       }
 
       function buildTicketHtml(title, tableName, items, total, note) {
@@ -1373,7 +1492,6 @@
           return;
         }
 
-        // Fallback เมื่อมือถือบล็อกป๊อปอัป
         const iframe = document.createElement("iframe");
         iframe.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;";
         document.body.appendChild(iframe);
@@ -1396,7 +1514,15 @@
         const title = isKitchen ? "ใบรับออเดอร์ (ครัว)" : "ใบเสร็จรับเงิน";
         const footer = isKitchen ? "ทำตามคิว" : "ขอบคุณที่ใช้บริการครับ";
 
-        // ใช้โหมดพิมพ์ HTML/ระบบเป็นหลัก เพื่อกันภาษาไทยเพี้ยนจาก ESC/POS UTF-8
+        if (btCharacteristic) {
+          try {
+            const rasterBytes = await renderTicketRasterBytes(title, state.activeTable, items, total, footer);
+            const sent = await writeBtBytes(rasterBytes);
+            if (sent) return;
+          } catch (err) {
+            alert("พิมพ์ผ่าน BT ไม่สำเร็จ จะเปิดหน้าพิมพ์สำรองแทน: " + (err && err.message ? err.message : err));
+          }
+        }
         printFallbackHtml(title, state.activeTable, items, total, footer);
       }
 

@@ -1083,7 +1083,7 @@
 
       async function writeBtBytes(bytes) {
         if (!btCharacteristic) return false;
-        const chunkSize = 120;
+        const chunkSize = 96;
         for (let i = 0; i < bytes.length; i += chunkSize) {
           const slice = bytes.slice(i, i + chunkSize);
           if (btCharacteristic.properties.writeWithoutResponse) {
@@ -1091,7 +1091,7 @@
           } else {
             await btCharacteristic.writeValue(slice);
           }
-          await sleep(16);
+          await sleep(24);
         }
         return true;
       }
@@ -1198,11 +1198,12 @@
           y += 20;
 
           await writeBtBytes(canvasToRasterBand(c, y, true, false));
-          await sleep(140);
+          await sleep(160);
         }
 
         // 2) Item bands (1 item per band so buffer never overflows)
-        for (const x of items) {
+        for (let i = 0; i < items.length; i++) {
+          const x = items[i];
           const qty = Number(x.qty || 1);
           const priceStr = formatBath(x.totalPrice);
           const { c, ctx } = makeTicketCanvas(320);
@@ -1241,10 +1242,10 @@
 
           y += 14;
           await writeBtBytes(canvasToRasterBand(c, y, false, false));
-          await sleep(140);
+          await sleep(i === items.length - 1 ? 320 : 160);
         }
 
-        // 3) Total + Footer + Cut band
+        // 3) Total + Footer + Cut band (re-init before GS v 0 to prevent garbage bytes)
         {
           const { c, ctx } = makeTicketCanvas(240);
           let y = 4;
@@ -1263,8 +1264,8 @@
           ctx.fillText(footerNote, width / 2, y);
           y += 52;
 
-          await writeBtBytes(canvasToRasterBand(c, y, false, true));
-          await sleep(220);
+          await writeBtBytes(canvasToRasterBand(c, y, true, true));
+          await sleep(240);
         }
       }
 

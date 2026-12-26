@@ -1270,7 +1270,7 @@
         closeItemOptionModal();
       });
 
-      /* ===== Bluetooth Thermal Printer & Tickets ===== */
+      /* ===== Bluetooth Thermal Printer (Keep helper) & Thai-Safe Print ===== */
       let btCharacteristic = null;
 
       async function connectBluetoothPrinter() {
@@ -1290,8 +1290,8 @@
             const writable = chars.find((c) => c.properties.write || c.properties.writeWithoutResponse);
             if (writable) {
               btCharacteristic = writable;
-              setBadge("BT พร้อมพิมพ์");
-              alert(`เชื่อมต่อเครื่องพิมพ์ ${device.name || "Bluetooth"} แล้ว`);
+              setBadge("BT เชื่อมต่อแล้ว (ใช้พิมพ์ระบบกันไทยเพี้ยน)");
+              alert(`เชื่อมต่อ ${device.name || "Bluetooth"} แล้ว — ใบภาษาไทยจะพิมพ์ผ่านระบบเพื่อไม่ให้อักขระเพี้ยน`);
               return;
             }
           }
@@ -1315,48 +1315,77 @@
         return true;
       }
 
-      function buildEscPosTicket(title, tableName, items, total, footerText) {
-        const encoder = new TextEncoder();
-        const lines = [
-          state.shopName,
-          title,
-          `โต๊ะ: ${tableName}`,
-          "--------------------------------",
-          ...items.map((x) => {
-            const opts = (x.options || []).map((o) => o.label).join(", ");
-            return `${x.qty}x ${x.name}  ${x.totalPrice}B` + (opts ? `\n   (${opts})` : "") + (x.note ? `\n   *${x.note}` : "");
-          }),
-          "--------------------------------",
-          `รวมทั้งสิ้น: ${total} บาท`,
-          footerText,
-          "\n\n\n"
-        ];
-        const initCmd = new Uint8Array([0x1b, 0x40]);
-        const bodyCmd = encoder.encode(lines.join("\n"));
-        const cutCmd = new Uint8Array([0x1d, 0x56, 0x41, 0x03]);
-        const out = new Uint8Array(initCmd.length + bodyCmd.length + cutCmd.length);
-        out.set(initCmd, 0);
-        out.set(bodyCmd, initCmd.length);
-        out.set(cutCmd, initCmd.length + bodyCmd.length);
-        return out;
+      function buildTicketHtml(title, tableName, items, total, note) {
+        const rows = items.map((x) => {
+          const opts = (x.options || []).map((o) => o.label).join(", ");
+          const sub = [opts, x.note].filter(Boolean).join(" · ");
+          return `
+            <div style="margin-bottom:8px;">
+              <div style="display:flex;justify-content:space-between;gap:8px;font-weight:700;">
+                <span>${x.qty}x ${x.name}</span>
+                <span>${formatBath(x.totalPrice)}</span>
+              </div>
+              ${sub ? `<div style="font-size:11.5px;color:#333;margin-top:2px;">${sub}</div>` : ""}
+            </div>
+          `;
+        }).join("");
+
+        return `<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <style>
+    @page { size: 58mm auto; margin: 3mm; }
+    body { font-family: system-ui, -apple-system, "Noto Sans Thai", sans-serif; width: 52mm; margin: 0 auto; color: #000; font-size: 12.5px; }
+    hr { border: 0; border-top: 1px dashed #000; margin: 7px 0; }
+  </style>
+</head>
+<body>
+  <div style="text-align:center;">
+    <div style="font-size:14px;font-weight:800;">${state.shopName}</div>
+    <div style="font-weight:700;margin-top:2px;">${title}</div>
+    <div style="margin-top:2px;">${tableName} · ${new Date().toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" })}</div>
+  </div>
+  <hr />
+  ${rows}
+  <hr />
+  <div style="display:flex;justify-content:space-between;font-size:14px;font-weight:800;">
+    <span>รวมทั้งสิ้น</span>
+    <span>${formatBath(total)}</span>
+  </div>
+  <div style="text-align:center;font-size:11.5px;margin-top:8px;">${note}</div>
+</body>
+</html>`;
       }
 
       function printFallbackHtml(title, tableName, items, total, note) {
+        const html = buildTicketHtml(title, tableName, items, total, note);
         const w = window.open("", "_blank", "width=360,height=600");
-        if (!w) return alert("กรุณาอนุญาตป๊อปอัปเพื่อพิมพ์ใบเสร็จ");
-        const rows = items.map((x) => {
-          const opts = (x.options || []).map((o) => o.label).join(", ");
-          return `<div style="margin-bottom:6px;"><b>${x.qty}x ${x.name}</b> — ${formatBath(x.totalPrice)}<br><small>${[opts, x.note].filter(Boolean).join(" · ")}</small></div>`;
-        }).join("");
-        w.document.write(`
-          <style>body{font-family:sans-serif;width:58mm;margin:0 auto;padding:8px;font-size:13px;}hr{border:0;border-top:1px dashed #000;}</style>
-          <div style="text-align:center;"><b>${state.shopName}</b><br>${title}<br>โต๊ะ: ${tableName}</div>
-          <hr>${rows}<hr>
-          <div style="display:flex;justify-content:space-between;font-weight:700;"><span>รวม</span><span>${formatBath(total)}</span></div>
-          <p style="text-align:center;font-size:12px;">${note}</p>
-          <script>window.print();setTimeout(()=>window.close(),400);<\/script>
-        `);
-        w.document.close();
+        if (w) {
+          w.document.open();
+          w.document.write(html);
+          w.document.close();
+          w.focus();
+          setTimeout(() => {
+            w.print();
+            setTimeout(() => w.close(), 500);
+          }, 250);
+          return;
+        }
+
+        // Fallback เมื่อมือถือบล็อกป๊อปอัป
+        const iframe = document.createElement("iframe");
+        iframe.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;";
+        document.body.appendChild(iframe);
+        const doc = iframe.contentWindow.document;
+        doc.open();
+        doc.write(html);
+        doc.close();
+        setTimeout(() => {
+          iframe.contentWindow.focus();
+          iframe.contentWindow.print();
+          setTimeout(() => iframe.remove(), 1000);
+        }, 250);
       }
 
       async function printTicket(mode) {
@@ -1367,9 +1396,8 @@
         const title = isKitchen ? "ใบรับออเดอร์ (ครัว)" : "ใบเสร็จรับเงิน";
         const footer = isKitchen ? "ทำตามคิว" : "ขอบคุณที่ใช้บริการครับ";
 
-        const bytes = buildEscPosTicket(title, state.activeTable, items, total, footer);
-        const sentBt = await writeBtBytes(bytes);
-        if (!sentBt) printFallbackHtml(title, state.activeTable, items, total, footer);
+        // ใช้โหมดพิมพ์ HTML/ระบบเป็นหลัก เพื่อกันภาษาไทยเพี้ยนจาก ESC/POS UTF-8
+        printFallbackHtml(title, state.activeTable, items, total, footer);
       }
 
       document.getElementById("btnConnectBt").addEventListener("click", connectBluetoothPrinter);

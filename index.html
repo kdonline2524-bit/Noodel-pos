@@ -225,7 +225,19 @@
       padding: 10px;
       background: var(--surface-soft);
     }
-    .bill-top { display: flex; justify-content: space-between; gap: 8px; font-weight: 700; font-size: 13.5px; }
+    .bill-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-weight: 700; font-size: 13.5px; }
+    .bill-top-right { display: flex; align-items: center; gap: 6px; }
+    .btn-mini-del {
+      padding: 2px 7px;
+      border-radius: 7px;
+      border: 1px solid #fecaca;
+      background: #fef2f2;
+      color: #b91c1c;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-mini-del:hover { background: #fee2e2; }
     .bill-sub { font-size: 12px; color: var(--muted); margin-top: 3px; overflow-wrap: anywhere; }
     .bill-total {
       display: flex;
@@ -371,6 +383,7 @@
       <button class="btn" id="btnOpenQr15">QR ลูกค้า 15 โต๊ะ</button>
       <button class="btn" id="btnPullCloud">ดึงเมนูจาก Cloud</button>
       <button class="btn btn-primary" id="btnPushCloud">บันทึก &amp; ซิงค์เมนู</button>
+      <button class="btn" id="btnOpenReport">ยอดรายวัน/รายเดือน</button>
       <button class="btn" id="btnExportCsv">ส่งออก CSV ยอดขาย</button>
       <button class="btn" id="btnOpenSettings">ตั้งค่า &amp; ซิงค์</button>
     </div>
@@ -419,6 +432,25 @@
       </div>
     </aside>
   </main>
+
+  <!-- Daily / Monthly Report Modal -->
+  <div class="backdrop" id="reportModal">
+    <div class="settings-card" style="max-width:720px;">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h3 style="margin:0;">สรุปยอดขายรายวัน / รายเดือน</h3>
+        <button class="btn" id="btnCloseReport">✕</button>
+      </div>
+      <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+        <button class="btn btn-primary" id="repTabDay">รายวัน</button>
+        <button class="btn" id="repTabMonth">รายเดือน</button>
+        <input id="repDatePicker" type="date" style="padding:8px 10px; border:1px solid var(--border); border-radius:10px;" />
+        <input id="repMonthPicker" type="month" style="display:none; padding:8px 10px; border:1px solid var(--border); border-radius:10px;" />
+        <button class="btn" id="btnPullSalesCloud">ดึงบิลจาก Cloud</button>
+      </div>
+      <div id="repSummary" style="display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:10px;"></div>
+      <div id="repList" style="display:flex; flex-direction:column; gap:8px; max-height:46vh; overflow-y:auto;"></div>
+    </div>
+  </div>
 
   <!-- QR 15 Tables Modal -->
   <div class="backdrop" id="qr15Modal">
@@ -757,6 +789,15 @@
         });
       }
 
+      function removeBillItemAt(idx) {
+        const items = state.openBills[state.activeTable] || [];
+        if (idx < 0 || idx >= items.length) return;
+        items.splice(idx, 1);
+        if (!isCustomerOrder) saveState();
+        renderBill();
+        renderMenu();
+      }
+
       function renderBill() {
         const list = document.getElementById("billList");
         const items = state.openBills[state.activeTable] || [];
@@ -765,12 +806,22 @@
         if (!items.length) {
           list.innerHTML = `<div class="bill-sub">ยังไม่มีรายการใน ${state.activeTable}</div>`;
         } else {
-          items.forEach((x) => {
+          items.forEach((x, idx) => {
             total += Number(x.totalPrice || 0);
             const opts = (x.options || []).map((o) => o.label).join(", ");
             const div = document.createElement("div");
             div.className = "bill-item";
-            div.innerHTML = `<div class="bill-top"><span>${x.qty}x ${x.name}</span><span>${formatBath(x.totalPrice)}</span></div><div class="bill-sub">${[opts, x.note].filter(Boolean).join(" · ") || "ปกติ"}</div>`;
+            div.innerHTML = `
+              <div class="bill-top">
+                <span>${x.qty}x ${x.name}</span>
+                <span class="bill-top-right">
+                  <span>${formatBath(x.totalPrice)}</span>
+                  <button type="button" class="btn-mini-del staff-only" title="ลบรายการนี้">✕</button>
+                </span>
+              </div>
+              <div class="bill-sub">${[opts, x.note].filter(Boolean).join(" · ") || "ปกติ"}</div>
+            `;
+            div.querySelector(".btn-mini-del")?.addEventListener("click", () => removeBillItemAt(idx));
             list.appendChild(div);
           });
         }
@@ -1055,8 +1106,13 @@
           const card = document.createElement("div");
           card.className = "incoming-card";
           card.innerHTML = `<strong>${ord.table}</strong> · ${formatBath(ord.total)}<div class="bill-sub">${ord.items.map((i) => `${i.qty}x ${i.name}`).join(", ")}</div>`;
+          const btnRow = document.createElement("div");
+          btnRow.style.display = "flex";
+          btnRow.style.gap = "6px";
+          btnRow.style.marginTop = "6px";
+
           const btn = document.createElement("button");
-          btn.className = "btn btn-primary"; btn.style.marginTop = "6px"; btn.textContent = "รับเข้าบิลโต๊ะ";
+          btn.className = "btn btn-primary"; btn.textContent = "รับเข้าบิลโต๊ะ";
           btn.onclick = async () => {
             if (!state.openBills[ord.table]) state.openBills[ord.table] = [];
             state.openBills[ord.table].push(...ord.items);
@@ -1064,9 +1120,119 @@
             await fetch(`${state.dbUrl}/incomingOrders/${ord.id}/status.json`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify("accepted") });
             state.activeTable = ord.table; renderTables(); renderBill(); renderMenu(); pullIncomingOrders();
           };
-          card.appendChild(btn); wrap.appendChild(card);
+
+          const delBtn = document.createElement("button");
+          delBtn.className = "btn"; delBtn.textContent = "ลบคิว";
+          delBtn.onclick = async () => {
+            if (!confirm(`ลบคิวของ ${ord.table} ใช่ไหมครับ?`)) return;
+            await fetch(`${state.dbUrl}/incomingOrders/${encodeURIComponent(ord.id)}.json`, { method: "DELETE" });
+            pullIncomingOrders();
+          };
+
+          btnRow.appendChild(btn);
+          btnRow.appendChild(delBtn);
+          card.appendChild(btnRow);
+          wrap.appendChild(card);
         });
       }
+
+      /* Daily / Monthly Report + Delete Wrong Sale */
+      let reportMode = "day";
+      const reportModal = document.getElementById("reportModal");
+      const repDatePicker = document.getElementById("repDatePicker");
+      const repMonthPicker = document.getElementById("repMonthPicker");
+
+      function toLocalDateKey(isoOrTs) {
+        const d = new Date(isoOrTs);
+        if (Number.isNaN(d.getTime())) return "";
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, "0");
+        const day = String(d.getDate()).padStart(2, "0");
+        return `${y}-${m}-${day}`;
+      }
+
+      async function pullSalesHistory() {
+        if (!state.dbUrl) return;
+        const res = await fetch(`${state.dbUrl}/salesHistory.json`);
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!data) { state.salesHistory = []; saveState(); return; }
+        state.salesHistory = Object.values(data)
+          .filter(Boolean)
+          .sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
+        saveState();
+      }
+
+      async function deleteSaleRecord(saleId) {
+        if (!confirm("ยืนยันลบบิลยอดขายนี้ใช่ไหมครับ?")) return;
+        state.salesHistory = state.salesHistory.filter((s) => s.id !== saleId);
+        saveState();
+        if (state.dbUrl) {
+          await fetch(`${state.dbUrl}/salesHistory/${encodeURIComponent(saleId)}.json`, { method: "DELETE" });
+        }
+        renderReport();
+      }
+
+      function renderReport() {
+        const target = reportMode === "day" ? repDatePicker.value : repMonthPicker.value;
+        const rows = (state.salesHistory || []).filter((s) => {
+          const key = toLocalDateKey(s.createdAt);
+          return reportMode === "day" ? key === target : key.startsWith(target);
+        });
+        const sumTotal = rows.reduce((acc, r) => acc + Number(r.total || 0), 0);
+
+        document.getElementById("repSummary").innerHTML = `
+          <div class="bill-item"><div class="bill-sub">ยอดรวม (${reportMode === "day" ? "รายวัน" : "รายเดือน"})</div><div style="font-size:20px; font-weight:800; color:var(--accent-dark);">${formatBath(sumTotal)}</div></div>
+          <div class="bill-item"><div class="bill-sub">จำนวนบิล</div><div style="font-size:20px; font-weight:800;">${rows.length} บิล</div></div>
+        `;
+
+        const list = document.getElementById("repList");
+        list.innerHTML = rows.length ? "" : `<div class="bill-sub">ไม่พบบิลในช่วงที่เลือก</div>`;
+        rows.forEach((r) => {
+          const div = document.createElement("div");
+          div.className = "bill-item";
+          const timeTxt = new Date(r.createdAt).toLocaleString("th-TH");
+          const itemsTxt = Array.isArray(r.items) && r.items.length
+            ? r.items.map((i) => `${i.qty}x ${i.name}`).join(", ")
+            : "";
+          div.innerHTML = `
+            <div class="bill-top">
+              <span>${r.table} · ${formatBath(r.total)}</span>
+              <button type="button" class="btn" data-del-sale="${r.id}">ลบ</button>
+            </div>
+            <div class="bill-sub">${timeTxt}${itemsTxt ? ` · ${itemsTxt}` : ""}</div>
+          `;
+          div.querySelector("[data-del-sale]").onclick = () => deleteSaleRecord(r.id);
+          list.appendChild(div);
+        });
+      }
+
+      document.getElementById("btnOpenReport").onclick = async () => {
+        const now = new Date();
+        if (!repDatePicker.value) repDatePicker.value = toLocalDateKey(now);
+        if (!repMonthPicker.value) repMonthPicker.value = toLocalDateKey(now).slice(0, 7);
+        await pullSalesHistory();
+        renderReport();
+        reportModal.classList.add("is-open");
+      };
+      document.getElementById("btnCloseReport").onclick = () => reportModal.classList.remove("is-open");
+      document.getElementById("repTabDay").onclick = () => {
+        reportMode = "day";
+        document.getElementById("repTabDay").classList.add("btn-primary");
+        document.getElementById("repTabMonth").classList.remove("btn-primary");
+        repDatePicker.style.display = ""; repMonthPicker.style.display = "none";
+        renderReport();
+      };
+      document.getElementById("repTabMonth").onclick = () => {
+        reportMode = "month";
+        document.getElementById("repTabMonth").classList.add("btn-primary");
+        document.getElementById("repTabDay").classList.remove("btn-primary");
+        repDatePicker.style.display = "none"; repMonthPicker.style.display = "";
+        renderReport();
+      };
+      repDatePicker.onchange = renderReport;
+      repMonthPicker.onchange = renderReport;
+      document.getElementById("btnPullSalesCloud").onclick = async () => { await pullSalesHistory(); renderReport(); };
 
       /* Bluetooth 1-bit Raster Band Print */
       async function connectBluetoothPrinter() {
@@ -1325,8 +1491,9 @@
         if (!items.length) return;
         const total = items.reduce((s, x) => s + Number(x.totalPrice || 0), 0);
         const id = `sale_${Date.now()}`;
-        await fetch(`${state.dbUrl}/salesHistory/${id}.json`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, table: state.activeTable, total, items, createdAt: new Date().toISOString() }) });
-        state.salesHistory.push({ id, table: state.activeTable, total, createdAt: new Date().toISOString() });
+        const record = { id, table: state.activeTable, total, items, createdAt: new Date().toISOString() };
+        await fetch(`${state.dbUrl}/salesHistory/${id}.json`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(record) });
+        state.salesHistory.unshift(record);
         state.openBills[state.activeTable] = []; saveState(); renderBill(); renderMenu();
         alert(`บันทึกบิล ${state.activeTable} ยอด ${formatBath(total)} แล้ว`);
       };
@@ -1362,7 +1529,7 @@
       }
 
       renderAll(); pullMenuCatalog();
-      if (!isCustomerOrder) { pullIncomingOrders(); setInterval(pullIncomingOrders, 8000); }
+      if (!isCustomerOrder) { pullIncomingOrders(); pullSalesHistory(); setInterval(pullIncomingOrders, 8000); }
     })();
   </script>
 </body>

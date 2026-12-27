@@ -998,13 +998,25 @@
           const isMulti = g.type === "checkbox";
           const wrap = document.createElement("div");
           wrap.className = "pos-opt-group";
-          wrap.innerHTML = `<div class="pos-opt-group-title">${g.title} <span class="pos-opt-group-sub">(${isMulti ? "เลือกได้หลายอย่าง" : "เลือกได้ 1 อย่าง"})</span></div><div class="pos-opt-grid"></div>`;
+          wrap.innerHTML = `<div class="pos-opt-group-title">${g.title} <span class="pos-opt-group-sub">(${isMulti ? "เลือกได้หลายอย่าง" : "เลือกได้ 1 อย่าง · กดซ้ำเพื่อยกเลิก"})</span></div><div class="pos-opt-grid"></div>`;
           const grid = wrap.querySelector(".pos-opt-grid");
-          (g.options || []).forEach((o, oi) => {
+          (g.options || []).forEach((o) => {
             const lbl = document.createElement("label");
             lbl.className = "pos-opt-choice";
-            lbl.innerHTML = `<span class="pos-opt-choice-left"><input type="${isMulti ? "checkbox" : "radio"}" name="g_${gi}" value="${o.label}" data-price="${Number(o.price || 0)}" ${!isMulti && oi === 0 ? "checked" : ""} /><span>${o.label}</span></span><span class="pos-opt-choice-price">${Number(o.price || 0) > 0 ? `+${o.price} ฿` : "0 ฿"}</span>`;
-            lbl.querySelector("input").onchange = () => { document.getElementById("posOptSubmit").textContent = `เพิ่มลงบิล · ${formatBath(calcOptTotal())}`; };
+            lbl.innerHTML = `<span class="pos-opt-choice-left"><input type="${isMulti ? "checkbox" : "radio"}" name="g_${gi}" value="${o.label}" data-price="${Number(o.price || 0)}" /><span>${o.label}</span></span><span class="pos-opt-choice-price">${Number(o.price || 0) > 0 ? `+${o.price} ฿` : "0 ฿"}</span>`;
+            const inp = lbl.querySelector("input");
+            inp.onchange = () => {
+              document.getElementById("posOptSubmit").textContent = `เพิ่มลงบิล · ${formatBath(calcOptTotal())}`;
+            };
+            if (!isMulti) {
+              lbl.addEventListener("click", (e) => {
+                if (inp.checked && e.target !== inp) {
+                  e.preventDefault();
+                  inp.checked = false;
+                  inp.dispatchEvent(new Event("change"));
+                }
+              });
+            }
             grid.appendChild(lbl);
           });
           body.appendChild(wrap);

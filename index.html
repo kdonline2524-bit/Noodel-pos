@@ -603,6 +603,8 @@
       const LEGACY_KEY = "noodle_pos_state_v4";
       const KEY_CONFIG = "noodle_pos_config_v1";
       const KEY_MENU = "noodle_pos_menu_v1";
+      const KEY_MENU_UPDATED_AT = "noodle_pos_menu_updated_at";
+      const KEY_MENU_DRAFT = "noodle_pos_menu_draft_v1";
       const KEY_BILLS = "noodle_pos_bills_v1";
       const KEY_SALES = "noodle_pos_sales_v1";
 
@@ -690,7 +692,7 @@
 
         if (!isCustomerOrder) {
           saveConfig(loaded);
-          saveMenu(loaded);
+          saveMenu(loaded, false);
           saveBills(loaded);
           saveSales(loaded);
         }
@@ -704,11 +706,14 @@
           dbUrl: s.dbUrl
         }));
       }
-      function saveMenu(s = state) {
+      function saveMenu(s = state, touchTimestamp = true) {
         localStorage.setItem(KEY_MENU, JSON.stringify({
           categories: sanitizeCategories(s.categories, s.menu),
           menu: s.menu
         }));
+        if (touchTimestamp) {
+          localStorage.setItem(KEY_MENU_UPDATED_AT, String(Date.now()));
+        }
       }
       function saveBills(s = state) {
         localStorage.setItem(KEY_BILLS, JSON.stringify({
@@ -984,6 +989,26 @@
         if (selectedCat && cats.includes(selectedCat)) mCatSelect.value = selectedCat;
       }
 
+      function saveMenuDraft() {
+        if (isCustomerOrder || !menuMgrModal.classList.contains("is-open")) return;
+        const draft = {
+          editingMenuId,
+          name: document.getElementById("mName").value,
+          category: mCatSelect.value,
+          price: document.getElementById("mPrice").value,
+          description: document.getElementById("mDesc").value,
+          image: pendingImageDataUrl,
+          optionGroups: collectOptionGroupsFromForm()
+        };
+        try {
+          localStorage.setItem(KEY_MENU_DRAFT, JSON.stringify(draft));
+        } catch {}
+      }
+
+      function clearMenuDraft() {
+        localStorage.removeItem(KEY_MENU_DRAFT);
+      }
+
       function compressImageToWebp(file, maxWidth = 560, quality = 0.72) {
         return new Promise((resolve, reject) => {
           const reader = new FileReader();
@@ -1007,7 +1032,7 @@
         const row = document.createElement("div");
         row.className = "m-opt-row";
         row.innerHTML = `<input type="text" class="m-opt-label" placeholder="ชื่อตัวเลือก" value="${opt.label || ""}" style="padding:7px 10px; border:1px solid var(--border); border-radius:8px;" /><input type="number" class="m-opt-price" placeholder="ราคา+" value="${Number(opt.price || 0)}" style="padding:7px 8px; border:1px solid var(--border); border-radius:8px;" /><button type="button" class="btn m-del-opt">✕</button>`;
-        row.querySelector(".m-del-opt").onclick = () => row.remove();
+        row.querySelector(".m-del-opt").onclick = () => { row.remove(); saveMenuDraft(); };
         return row;
       }
 
@@ -1017,8 +1042,8 @@
         box.innerHTML = `<div class="m-opt-group-head"><input type="text" class="m-grp-title" placeholder="ชื่อกลุ่ม" value="${group.title || ""}" style="padding:7px 10px; border:1px solid var(--border); border-radius:8px; background:#fff;" /><select class="m-grp-type" style="padding:7px 8px; border:1px solid var(--border); border-radius:8px; background:#fff;"><option value="radio" ${group.type !== "checkbox" ? "selected" : ""}>เลือก 1 อย่าง</option><option value="checkbox" ${group.type === "checkbox" ? "selected" : ""}>เลือกได้หลายอย่าง</option></select><button type="button" class="btn m-del-grp">ลบกลุ่ม</button></div><div class="m-opt-rows"></div><div><button type="button" class="btn m-add-opt">+ เพิ่มตัวเลือกย่อย</button></div>`;
         const rowsWrap = box.querySelector(".m-opt-rows");
         (group.options && group.options.length ? group.options : [{ label: "", price: 0 }]).forEach((o) => rowsWrap.appendChild(createOptionRowEl(o)));
-        box.querySelector(".m-add-opt").onclick = () => rowsWrap.appendChild(createOptionRowEl());
-        box.querySelector(".m-del-grp").onclick = () => box.remove();
+        box.querySelector(".m-add-opt").onclick = () => { rowsWrap.appendChild(createOptionRowEl()); saveMenuDraft(); };
+        box.querySelector(".m-del-grp").onclick = () => { box.remove(); saveMenuDraft(); };
         mGroupsContainer.appendChild(box);
       }
 
@@ -1055,24 +1080,25 @@
       }
 
       document.getElementById("btnOpenMenuMgr").onclick = () => openMenuMgr(null);
-      document.getElementById("btnCloseMenuMgr").onclick = () => menuMgrModal.classList.remove("is-open");
-      document.getElementById("btnCancelMenuMgr").onclick = () => menuMgrModal.classList.remove("is-open");
-      document.getElementById("btnAddOptGroup").onclick = () => addOptionGroupEl();
-      document.getElementById("btnPresetNoodle").onclick = () => { mGroupsContainer.innerHTML = ""; NOODLE_PRESET_GROUPS.forEach((g) => addOptionGroupEl(g)); };
-      document.getElementById("btnPresetRice").onclick = () => { mGroupsContainer.innerHTML = ""; RICE_PRESET_GROUPS.forEach((g) => addOptionGroupEl(g)); };
-      document.getElementById("btnClearMenuImg").onclick = () => { pendingImageDataUrl = ""; mFileInput.value = ""; mPreview.style.display = "none"; };
+      document.getElementById("btnCloseMenuMgr").onclick = () => { clearMenuDraft(); menuMgrModal.classList.remove("is-open"); };
+      document.getElementById("btnCancelMenuMgr").onclick = () => { clearMenuDraft(); menuMgrModal.classList.remove("is-open"); };
+      document.getElementById("btnAddOptGroup").onclick = () => { addOptionGroupEl(); saveMenuDraft(); };
+      document.getElementById("btnPresetNoodle").onclick = () => { mGroupsContainer.innerHTML = ""; NOODLE_PRESET_GROUPS.forEach((g) => addOptionGroupEl(g)); saveMenuDraft(); };
+      document.getElementById("btnPresetRice").onclick = () => { mGroupsContainer.innerHTML = ""; RICE_PRESET_GROUPS.forEach((g) => addOptionGroupEl(g)); saveMenuDraft(); };
+      document.getElementById("btnClearMenuImg").onclick = () => { pendingImageDataUrl = ""; mFileInput.value = ""; mPreview.style.display = "none"; saveMenuDraft(); };
       document.getElementById("btnQuickNewCat").onclick = () => {
         const name = prompt("ชื่อหมวดหมู่ใหม่:");
         if (!name || !name.trim() || name.trim() === "ทั้งหมด") return;
         const clean = name.trim();
         state.categories = sanitizeCategories([...state.categories, clean], state.menu);
-        saveMenu(); populateMenuCatSelect(clean); renderCategories();
+        saveMenu(); populateMenuCatSelect(clean); renderCategories(); saveMenuDraft();
       };
       mFileInput.onchange = async (e) => {
         const f = e.target.files && e.target.files[0];
         if (!f) return;
         pendingImageDataUrl = await compressImageToWebp(f);
         mPreview.src = pendingImageDataUrl; mPreview.style.display = "block";
+        saveMenuDraft();
       };
       document.getElementById("btnSaveMenuItem").onclick = () => {
         const name = document.getElementById("mName").value.trim();
@@ -1087,8 +1113,27 @@
         } else {
           state.menu.push({ id: `menu_${Date.now()}`, name, category, price, description, image: pendingImageDataUrl, optionGroups });
         }
-        saveMenu(); renderAll(); menuMgrModal.classList.remove("is-open");
+        saveMenu(); clearMenuDraft(); renderAll(); menuMgrModal.classList.remove("is-open");
       };
+
+      ["mName", "mCat", "mPrice", "mDesc"].forEach((id) => {
+        document.getElementById(id)?.addEventListener("input", saveMenuDraft);
+        document.getElementById(id)?.addEventListener("change", saveMenuDraft);
+      });
+      mGroupsContainer.addEventListener("input", saveMenuDraft);
+      mGroupsContainer.addEventListener("change", saveMenuDraft);
+
+      window.addEventListener("beforeunload", (e) => {
+        if (isCustomerOrder) return;
+        const hasDraft = menuMgrModal.classList.contains("is-open") && document.getElementById("mName").value.trim();
+        const hasOpenBill = Object.values(state.openBills || {}).some((arr) => Array.isArray(arr) && arr.length > 0);
+        if (hasDraft || hasOpenBill) {
+          saveMenuDraft();
+          saveBills();
+          e.preventDefault();
+          e.returnValue = "";
+        }
+      });
 
       const optModal = document.getElementById("posOptionModal");
       let currentItem = null, currentQty = 1;
@@ -1637,28 +1682,53 @@
         } finally { isPrintingTicket = false; }
       }
 
-      async function pullMenuCatalog() {
+      async function pullMenuCatalog(forceOverwrite = false) {
         const res = await fetch(`${normalizeDbUrl(state.dbUrl)}/menuCatalog.json`);
         if (!res.ok) return;
         const data = await res.json();
         if (data && Array.isArray(data.menu) && data.menu.length) {
+          const localUpdated = Number(localStorage.getItem(KEY_MENU_UPDATED_AT) || 0);
+          const cloudUpdated = Number(data.updatedAt || 0);
+          if (!forceOverwrite && !isCustomerOrder && localUpdated > cloudUpdated && state.menu.length) {
+            setBadge("มีข้อมูลใหม่ในเครื่อง (กดซิงค์)");
+            return;
+          }
           state.menu = data.menu;
           state.categories = sanitizeCategories(data.categories, data.menu);
           if (data.shopName) state.shopName = data.shopName;
           if (isCustomerOrder && !state.categories.includes(state.activeCategory)) {
             state.activeCategory = state.categories[0] || "ทั้งหมด";
           }
-          if (!isCustomerOrder) { saveConfig(); saveMenu(); }
-          renderAll(); setBadge(isCustomerOrder ? state.activeTable : "Cloud พร้อมซิงค์");
+          if (!isCustomerOrder) {
+            saveConfig();
+            saveMenu(state, false);
+            if (cloudUpdated) localStorage.setItem(KEY_MENU_UPDATED_AT, String(cloudUpdated));
+          }
+          renderAll();
+          setBadge(isCustomerOrder ? state.activeTable : "Cloud พร้อมซิงค์");
         }
       }
+
       async function pushMenuCatalog() {
-        const res = await fetch(`${normalizeDbUrl(state.dbUrl)}/menuCatalog.json`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ shopName: state.shopName, categories: sanitizeCategories(state.categories, state.menu), menu: state.menu, updatedAt: Date.now() }) });
+        const nowTs = Date.now();
+        const res = await fetch(`${normalizeDbUrl(state.dbUrl)}/menuCatalog.json`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            shopName: state.shopName,
+            categories: sanitizeCategories(state.categories, state.menu),
+            menu: state.menu,
+            updatedAt: nowTs
+          })
+        });
+        if (res.ok) {
+          localStorage.setItem(KEY_MENU_UPDATED_AT, String(nowTs));
+        }
         setBadge(res.ok ? "Cloud พร้อมซิงค์" : "ซิงค์ไม่สำเร็จ");
         alert(res.ok ? "ซิงค์ menuCatalog ขึ้น Firebase แล้ว" : "ซิงค์ไม่สำเร็จ");
       }
 
-      document.getElementById("btnPullCloud").onclick = pullMenuCatalog;
+      document.getElementById("btnPullCloud").onclick = () => pullMenuCatalog(true);
       document.getElementById("btnPushCloud").onclick = pushMenuCatalog;
       document.getElementById("btnConnectBt").onclick = connectBluetoothPrinter;
       document.getElementById("btnPrintKitchen").onclick = () => printTicket("kitchen");
@@ -1700,12 +1770,36 @@
       document.getElementById("btnSaveConfig").onclick = applySettings;
       document.getElementById("btnSaveAndSync").onclick = async () => { applySettings(); await pushMenuCatalog(); };
 
+      function restoreMenuDraftIfAny() {
+        if (isCustomerOrder) return;
+        const raw = localStorage.getItem(KEY_MENU_DRAFT);
+        if (!raw) return;
+        try {
+          const d = JSON.parse(raw);
+          if (!d || (!d.name && !d.image)) return;
+          openMenuMgr(null);
+          editingMenuId = d.editingMenuId || null;
+          document.getElementById("menuMgrTitle").textContent = editingMenuId ? `แก้ไขเมนู (กู้คืนร่าง): ${d.name}` : "เพิ่มเมนูใหม่ (กู้คืนร่าง)";
+          document.getElementById("mName").value = d.name || "";
+          populateMenuCatSelect(d.category);
+          document.getElementById("mPrice").value = d.price || 40;
+          document.getElementById("mDesc").value = d.description || "";
+          pendingImageDataUrl = d.image || "";
+          mPreview.src = pendingImageDataUrl || "";
+          mPreview.style.display = pendingImageDataUrl ? "block" : "none";
+          mGroupsContainer.innerHTML = "";
+          (d.optionGroups || []).forEach((g) => addOptionGroupEl(g));
+        } catch {}
+      }
+
       function renderAll() {
         document.getElementById("shopTitle").textContent = state.shopName;
         renderCategories(); renderMenu(); renderTables(); renderBill();
       }
 
-      renderAll(); pullMenuCatalog();
+      renderAll();
+      restoreMenuDraftIfAny();
+      pullMenuCatalog(false);
       if (!isCustomerOrder) { pullIncomingOrders(); pullSalesHistory(); setInterval(pullIncomingOrders, 8000); }
     })();
   </script>

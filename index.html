@@ -680,6 +680,8 @@
       const KEY_BILLS = "noodle_pos_bills_v1";
       const KEY_SALES = "noodle_pos_sales_v1";
       const KEY_LOGO = "noodle_pos_logo_v1";
+      const KEY_QUEUE = "noodle_pos_queue_v1";
+      const KEY_TABLE_QUEUES = "noodle_pos_table_queues_v1";
 
       const TABLES = [
         "โต๊ะ 1", "โต๊ะ 2", "โต๊ะ 3", "โต๊ะ 4", "โต๊ะ 5",
@@ -790,6 +792,7 @@
 
       let state = loadState();
       let shopLogoDataUrl = localStorage.getItem(KEY_LOGO) || "";
+      let tableQueues = safeReadJson(KEY_TABLE_QUEUES, {});
       let searchQuery = "";
       let btCharacteristic = null;
       let isPrintingTicket = false;
@@ -807,6 +810,53 @@
       function setBadge(t) { document.getElementById("syncBadge").textContent = t; }
       function formatBath(n) { return `${Number(n || 0).toLocaleString("th-TH")} ฿`; }
       const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+      /* Daily & Per-Bill Queue Lock */
+      function getTodayQueueKey() {
+        const now = new Date();
+        return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+      }
+      function getNextQueueNumber(peekOnly = false) {
+        const today = getTodayQueueKey();
+        const saved = safeReadJson(KEY_QUEUE, { date: today, seq: 0 });
+        const currentSeq = saved.date === today ? Number(saved.seq || 0) : 0;
+        if (peekOnly) return currentSeq + 1;
+        const nextSeq = currentSeq + 1;
+        localStorage.setItem(KEY_QUEUE, JSON.stringify({ date: today, seq: nextSeq }));
+        return nextSeq;
+      }
+      function saveTableQueues() {
+        localStorage.setItem(KEY_TABLE_QUEUES, JSON.stringify(tableQueues || {}));
+      }
+      function getBillSignature(items) {
+        const normalized = (Array.isArray(items) ? items : []).map((x) => ({
+          menuId: x.menuId || "",
+          name: x.name || "",
+          qty: Number(x.qty || 1),
+          totalPrice: Number(x.totalPrice || 0),
+          options: (x.options || []).map((o) => `${o.label}:${Number(o.price || 0)}`).sort(),
+          note: String(x.note || "").trim()
+        }));
+        return JSON.stringify(normalized);
+      }
+      function getOrAssignTableQueueNumber(tableName, items) {
+        const today = getTodayQueueKey();
+        const sig = getBillSignature(items);
+        const current = tableQueues[tableName];
+        if (current && current.date === today && current.signature === sig && Number(current.seq) > 0) {
+          return Number(current.seq);
+        }
+        const nextSeq = getNextQueueNumber(false);
+        tableQueues[tableName] = { date: today, seq: nextSeq, signature: sig };
+        saveTableQueues();
+        return nextSeq;
+      }
+      function clearTableQueueNumber(tableName) {
+        if (tableQueues && Object.prototype.hasOwnProperty.call(tableQueues, tableName)) {
+          delete tableQueues[tableName];
+          saveTableQueues();
+        }
+      }
 
       function compressImageToWebp(file, maxWidth = 560, quality = 0.72) {
         return new Promise((resolve, reject) => {
@@ -829,7 +879,7 @@
         });
       }
 
-      /* Bluetooth Printer (BLE + Raster Band + ESC/POS Fallback) */
+      /* Bluetooth Printer (BLE + Raster Band) */
       async function connectBluetoothPrinter() {
         if (!navigator.bluetooth) return alert("เบราว์เซอร์นี้ไม่รองรับ Web Bluetooth");
         const knownServices = [
@@ -972,8 +1022,9 @@
         isPrintingTicket = true;
         try {
           const total = items.reduce((s, x) => s + Number(x.totalPrice || 0), 0);
+          const queueNo = mode === "kitchen" ? getOrAssignTableQueueNumber(state.activeTable, items) : null;
           const title = mode === "kitchen" ? "ใบรับออเดอร์ (ครัว)" : "ใบเสร็จรับเงิน";
-          const footer = mode === "kitchen" ? "ทำตามคิว" : "ก๋วยเตี๋ยวเรือแม่สายบัว ขอบคุณค่ะ";
+          const footer = mode === "kitchen" ? `คิวที่ ${queueNo}` : "ก๋วยเตี๋ยวเรือแม่สายบัว ขอบคุณค่ะ";
           if (btCharacteristic) {
             await printTicketByBands(title, state.activeTable, items, total, footer);
             return;
@@ -1396,6 +1447,7 @@
           btn.onclick = async () => {
             if (!state.openBills[ord.table]) state.openBills[ord.table] = [];
             state.openBills[ord.table].push(...(ord.items || [])); saveBills();
+            getOrAssignTableQueueNumber(ord.table, state.openBills[ord.table]);
             await fetch(`${normalizeDbUrl(state.dbUrl)}/incomingOrders/${encodeURIComponent(ord.id)}/status.json`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify("accepted") });
             state.activeTable = ord.table; renderTables(); renderBill(); renderMenu(); pullIncomingOrders();
           };
@@ -1422,7 +1474,7 @@
       repDatePicker.onchange = renderReport; repMonthPicker.onchange = renderReport; document.getElementById("btnPullSalesCloud").onclick = async () => { await pullSalesHistory(); renderReport(); };
 
       document.getElementById("btnExportBackup").onclick = () => {
-        const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), shopName: state.shopName, promptPayId: state.promptPayId, dbUrl: state.dbUrl, categories: state.categories, menu: state.menu, openBills: state.openBills, salesHistory: state.salesHistory, shopLogoDataUrl }, null, 2)], { type: "application/json" });
+        const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), shopName: state.shopName, promptPayId: state.promptPayId, dbUrl: state.dbUrl, categories: state.categories, menu: state.menu, openBills: state.openBills, salesHistory: state.salesHistory, shopLogoDataUrl, tableQueues }, null, 2)], { type: "application/json" });
         const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `noodle-pos-backup-${new Date().toISOString().slice(0, 10)}.json`; a.click();
       };
       const importInput = document.getElementById("importBackupFile");
@@ -1441,6 +1493,7 @@
             if (d.promptPayId) state.promptPayId = d.promptPayId;
             if (d.dbUrl) state.dbUrl = normalizeDbUrl(d.dbUrl);
             if (d.shopLogoDataUrl) { shopLogoDataUrl = d.shopLogoDataUrl; localStorage.setItem(KEY_LOGO, shopLogoDataUrl); }
+            if (d.tableQueues && typeof d.tableQueues === "object") { tableQueues = d.tableQueues; saveTableQueues(); }
             saveConfig(); saveMenu(); saveBills(); saveSales(); renderAll(); alert("กู้คืนข้อมูลเรียบร้อย");
           } catch { alert("ไฟล์สำรองไม่ถูกต้อง"); }
         };
@@ -1451,13 +1504,19 @@
       document.getElementById("btnPrintKitchen").onclick = () => printTicket("kitchen");
       document.getElementById("btnPrintReceipt").onclick = () => printTicket("receipt");
       document.getElementById("btnPullOrders").onclick = pullIncomingOrders;
-      document.getElementById("btnClearTable").onclick = () => { state.openBills[state.activeTable] = []; saveBills(); renderBill(); renderMenu(); };
+      document.getElementById("btnClearTable").onclick = () => {
+        state.openBills[state.activeTable] = [];
+        clearTableQueueNumber(state.activeTable);
+        saveBills(); renderBill(); renderMenu();
+      };
       document.getElementById("btnCheckout").onclick = async () => {
         const items = state.openBills[state.activeTable] || []; if (!items.length) return;
         const total = items.reduce((s, x) => s + Number(x.totalPrice || 0), 0);
         const record = { id: `sale_${Date.now()}`, table: state.activeTable, total, items, createdAt: new Date().toISOString() };
         await fetch(`${normalizeDbUrl(state.dbUrl)}/salesHistory/${record.id}.json`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(record) });
-        state.salesHistory.unshift(record); state.openBills[state.activeTable] = []; saveBills(); saveSales(); renderBill(); renderMenu();
+        state.salesHistory.unshift(record); state.openBills[state.activeTable] = [];
+        clearTableQueueNumber(state.activeTable);
+        saveBills(); saveSales(); renderBill(); renderMenu();
         alert(`บันทึกบิล ${state.activeTable} ยอด ${formatBath(total)} แล้ว`);
       };
       document.getElementById("btnExportCsv").onclick = () => {

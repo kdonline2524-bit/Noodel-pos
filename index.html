@@ -297,6 +297,15 @@
       padding: 9px 12px; border: 1px solid var(--border);
       border-radius: 10px; font-size: 14px; background: #fff;
     }
+    .backup-box {
+      border: 1px dashed var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      background: var(--surface-soft);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
     .cat-list-item {
       display: flex; align-items: center; justify-content: space-between;
       gap: 8px; padding: 8px 12px; border: 1px solid var(--border);
@@ -524,6 +533,17 @@
       <div class="field"><label>ชื่อร้าน</label><input id="cfgShopName" type="text" /></div>
       <div class="field"><label>PromptPay ID</label><input id="cfgPromptPay" type="text" /></div>
       <div class="field"><label>Firebase DB URL</label><input id="cfgDbUrl" type="text" /></div>
+
+      <div class="backup-box">
+        <div style="font-weight:700; font-size:13.5px;">สำรอง / กู้คืนข้อมูล (ป้องกันข้อมูลหายตอนแก้โค้ด)</div>
+        <div style="font-size:12px; color:var(--muted);">เก็บเมนู หมวดหมู่ ยอดขาย และการตั้งค่าเป็นไฟล์ JSON ไว้ในเครื่อง</div>
+        <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+          <button type="button" class="btn" id="btnExportBackup">💾 สำรองข้อมูล (JSON)</button>
+          <button type="button" class="btn" id="btnImportBackup">📂 กู้คืนจากไฟล์ JSON</button>
+          <input type="file" id="importBackupFile" accept=".json,application/json" style="display:none;" />
+        </div>
+      </div>
+
       <div style="display:flex; gap:8px; justify-content:flex-end;">
         <button class="btn" id="btnSaveConfig">บันทึกการตั้งค่า</button>
         <button class="btn btn-primary" id="btnSaveAndSync">บันทึก &amp; ซิงค์เมนู</button>
@@ -573,7 +593,14 @@
     (function () {
       const DEFAULT_DB_URL = "https://noodle-pos-bae13-default-rtdb.asia-southeast1.firebasedatabase.app";
       const DEFAULT_PROMPTPAY = "3340400491593";
-      const STORAGE_KEY = "noodle_pos_state_v4";
+
+      /* Separate persistent storage keys so code updates never wipe data */
+      const LEGACY_KEY = "noodle_pos_state_v4";
+      const KEY_CONFIG = "noodle_pos_config_v1";
+      const KEY_MENU = "noodle_pos_menu_v1";
+      const KEY_BILLS = "noodle_pos_bills_v1";
+      const KEY_SALES = "noodle_pos_sales_v1";
+
       const TABLES = [
         "โต๊ะ 1", "โต๊ะ 2", "โต๊ะ 3", "โต๊ะ 4", "โต๊ะ 5",
         "โต๊ะ 6", "โต๊ะ 7", "โต๊ะ 8", "โต๊ะ 9", "โต๊ะ 10",
@@ -611,26 +638,88 @@
         return [...new Set(raw.map((c) => String(c || "").trim()).filter((c) => c && c !== "ทั้งหมด"))];
       }
 
-      function loadState() {
+      function safeReadJson(key, fallback) {
         try {
-          const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
-          const menu = Array.isArray(raw.menu) && raw.menu.length ? raw.menu : DEFAULT_MENU;
-          const categories = sanitizeCategories(raw.categories && raw.categories.length ? raw.categories : DEFAULT_CATEGORIES, menu);
-          const defaultCustCat = categories.includes("ก๋วยเตี๋ยว") ? "ก๋วยเตี๋ยว" : (categories[0] || "ทั้งหมด");
-          return {
-            shopName: raw.shopName || "ก๋วยเตี๋ยวเรือแม่สายบัว สาขา1",
-            promptPayId: raw.promptPayId || DEFAULT_PROMPTPAY,
-            dbUrl: normalizeDbUrl(params.get("db") || raw.dbUrl || DEFAULT_DB_URL),
-            activeCategory: isCustomerOrder ? defaultCustCat : "ทั้งหมด",
-            activeTable: TABLES.includes(paramTable) ? paramTable : (TABLES.includes(raw.activeTable) ? raw.activeTable : TABLES[0]),
-            categories,
-            menu,
-            openBills: raw.openBills || {},
-            salesHistory: Array.isArray(raw.salesHistory) ? raw.salesHistory : []
-          };
+          const txt = localStorage.getItem(key);
+          return txt ? JSON.parse(txt) : fallback;
         } catch {
-          return { shopName: "ก๋วยเตี๋ยวเรือแม่สายบัว สาขา1", promptPayId: DEFAULT_PROMPTPAY, dbUrl: DEFAULT_DB_URL, activeCategory: isCustomerOrder ? "ก๋วยเตี๋ยว" : "ทั้งหมด", activeTable: TABLES[0], categories: DEFAULT_CATEGORIES, menu: DEFAULT_MENU, openBills: {}, salesHistory: [] };
+          return fallback;
         }
+      }
+
+      function loadState() {
+        const legacy = safeReadJson(LEGACY_KEY, {});
+        const cfg = safeReadJson(KEY_CONFIG, null) || {};
+        const menuStore = safeReadJson(KEY_MENU, null) || {};
+        const billStore = safeReadJson(KEY_BILLS, null) || {};
+        const salesStore = safeReadJson(KEY_SALES, null);
+
+        const menu = Array.isArray(menuStore.menu) && menuStore.menu.length
+          ? menuStore.menu
+          : (Array.isArray(legacy.menu) && legacy.menu.length ? legacy.menu : DEFAULT_MENU);
+
+        const rawCats = Array.isArray(menuStore.categories) && menuStore.categories.length
+          ? menuStore.categories
+          : (Array.isArray(legacy.categories) && legacy.categories.length ? legacy.categories : DEFAULT_CATEGORIES);
+
+        const categories = sanitizeCategories(rawCats, menu);
+        const defaultCustCat = categories.includes("ก๋วยเตี๋ยว") ? "ก๋วยเตี๋ยว" : (categories[0] || "ทั้งหมด");
+
+        const loaded = {
+          shopName: cfg.shopName || legacy.shopName || "ก๋วยเตี๋ยวเรือแม่สายบัว สาขา1",
+          promptPayId: cfg.promptPayId || legacy.promptPayId || DEFAULT_PROMPTPAY,
+          dbUrl: normalizeDbUrl(params.get("db") || cfg.dbUrl || legacy.dbUrl || DEFAULT_DB_URL),
+          activeCategory: isCustomerOrder ? defaultCustCat : "ทั้งหมด",
+          activeTable: TABLES.includes(paramTable)
+            ? paramTable
+            : (TABLES.includes(billStore.activeTable)
+              ? billStore.activeTable
+              : (TABLES.includes(legacy.activeTable) ? legacy.activeTable : TABLES[0])),
+          categories,
+          menu,
+          openBills: billStore.openBills || legacy.openBills || {},
+          salesHistory: Array.isArray(salesStore)
+            ? salesStore
+            : (Array.isArray(legacy.salesHistory) ? legacy.salesHistory : [])
+        };
+
+        // Ensure migrated data is stored in separate keys immediately
+        if (!isCustomerOrder) {
+          saveConfig(loaded);
+          saveMenu(loaded);
+          saveBills(loaded);
+          saveSales(loaded);
+        }
+        return loaded;
+      }
+
+      function saveConfig(s = state) {
+        localStorage.setItem(KEY_CONFIG, JSON.stringify({
+          shopName: s.shopName,
+          promptPayId: s.promptPayId,
+          dbUrl: s.dbUrl
+        }));
+      }
+      function saveMenu(s = state) {
+        localStorage.setItem(KEY_MENU, JSON.stringify({
+          categories: sanitizeCategories(s.categories, s.menu),
+          menu: s.menu
+        }));
+      }
+      function saveBills(s = state) {
+        localStorage.setItem(KEY_BILLS, JSON.stringify({
+          activeTable: s.activeTable,
+          openBills: s.openBills
+        }));
+      }
+      function saveSales(s = state) {
+        localStorage.setItem(KEY_SALES, JSON.stringify(s.salesHistory || []));
+      }
+      function saveState() {
+        saveConfig();
+        saveMenu();
+        saveBills();
+        saveSales();
       }
 
       let state = loadState();
@@ -648,7 +737,6 @@
         document.getElementById("syncBadge").textContent = state.activeTable;
       }
 
-      function saveState() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
       function setBadge(t) { document.getElementById("syncBadge").textContent = t; }
       function formatBath(n) { return `${Number(n || 0).toLocaleString("th-TH")} ฿`; }
 
@@ -721,7 +809,7 @@
             } else {
               items.splice(idx, 1);
             }
-            if (!isCustomerOrder) saveState();
+            if (!isCustomerOrder) saveBills();
             renderBill(); renderMenu();
           };
 
@@ -739,7 +827,7 @@
             } else {
               state.openBills[state.activeTable].push({ menuId: item.id, name: item.name, qty: 1, totalPrice: Number(item.price || 0), options: [], note: "" });
             }
-            if (!isCustomerOrder) saveState();
+            if (!isCustomerOrder) saveBills();
             renderBill(); renderMenu();
           };
 
@@ -754,7 +842,7 @@
             e.stopPropagation();
             if (!confirm(`ลบเมนู "${item.name}" ออกจากเครื่องไหมครับ?`)) return;
             state.menu = state.menu.filter((m) => m.id !== item.id);
-            saveState(); renderAll();
+            saveMenu(); renderAll();
           };
           actions.appendChild(editBtn); actions.appendChild(delBtn);
 
@@ -777,7 +865,7 @@
           const btn = document.createElement("button");
           btn.className = `cat-btn ${state.activeTable === t ? "active" : ""}`;
           btn.textContent = t;
-          btn.onclick = () => { state.activeTable = t; saveState(); renderTables(); renderBill(); renderMenu(); };
+          btn.onclick = () => { state.activeTable = t; saveBills(); renderTables(); renderBill(); renderMenu(); };
           tabs.appendChild(btn);
         });
       }
@@ -786,7 +874,7 @@
         const items = state.openBills[state.activeTable] || [];
         if (idx < 0 || idx >= items.length) return;
         items.splice(idx, 1);
-        if (!isCustomerOrder) saveState();
+        if (!isCustomerOrder) saveBills();
         renderBill();
         renderMenu();
       }
@@ -837,13 +925,13 @@
             state.categories[idx] = clean;
             state.categories = sanitizeCategories(state.categories, state.menu);
             if (state.activeCategory === cat) state.activeCategory = clean;
-            saveState(); renderCatMgrList(); renderAll();
+            saveMenu(); renderCatMgrList(); renderAll();
           };
           row.querySelector("[data-del]").onclick = () => {
             if (state.menu.some((m) => m.category === cat)) return alert(`ยังมีเมนูอยู่ในหมวด "${cat}"`);
             state.categories.splice(idx, 1);
             if (state.activeCategory === cat) state.activeCategory = "ทั้งหมด";
-            saveState(); renderCatMgrList(); renderAll();
+            saveMenu(); renderCatMgrList(); renderAll();
           };
           list.appendChild(row);
         });
@@ -855,7 +943,7 @@
         const name = inp.value.trim();
         if (!name || name === "ทั้งหมด") return;
         state.categories = sanitizeCategories([...state.categories, name], state.menu);
-        inp.value = ""; saveState(); renderCatMgrList(); renderAll();
+        inp.value = ""; saveMenu(); renderCatMgrList(); renderAll();
       };
 
       const menuMgrModal = document.getElementById("menuMgrModal");
@@ -952,7 +1040,7 @@
         if (!name || !name.trim() || name.trim() === "ทั้งหมด") return;
         const clean = name.trim();
         state.categories = sanitizeCategories([...state.categories, clean], state.menu);
-        saveState(); populateMenuCatSelect(clean); renderCategories();
+        saveMenu(); populateMenuCatSelect(clean); renderCategories();
       };
       mFileInput.onchange = async (e) => {
         const f = e.target.files && e.target.files[0];
@@ -973,7 +1061,7 @@
         } else {
           state.menu.push({ id: `menu_${Date.now()}`, name, category, price, description, image: pendingImageDataUrl, optionGroups });
         }
-        saveState(); renderAll(); menuMgrModal.classList.remove("is-open");
+        saveMenu(); renderAll(); menuMgrModal.classList.remove("is-open");
       };
 
       const optModal = document.getElementById("posOptionModal");
@@ -1035,7 +1123,7 @@
         const note = (document.getElementById("posOptNote")?.value || "").trim();
         if (!state.openBills[state.activeTable]) state.openBills[state.activeTable] = [];
         state.openBills[state.activeTable].push({ menuId: currentItem.id, name: currentItem.name, qty: currentQty, totalPrice: calcOptTotal(), options: selected, note });
-        if (!isCustomerOrder) saveState();
+        if (!isCustomerOrder) saveBills();
         renderBill(); renderMenu(); optModal.classList.remove("is-open");
       };
 
@@ -1219,7 +1307,7 @@
           btn.onclick = async () => {
             if (!state.openBills[ord.table]) state.openBills[ord.table] = [];
             state.openBills[ord.table].push(...(ord.items || []));
-            saveState();
+            saveBills();
             await fetch(`${normalizeDbUrl(state.dbUrl)}/incomingOrders/${encodeURIComponent(ord.id)}/status.json`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify("accepted") });
             state.activeTable = ord.table; renderTables(); renderBill(); renderMenu(); pullIncomingOrders();
           };
@@ -1258,17 +1346,17 @@
         const res = await fetch(`${normalizeDbUrl(state.dbUrl)}/salesHistory.json`);
         if (!res.ok) return;
         const data = await res.json();
-        if (!data) { state.salesHistory = []; saveState(); return; }
+        if (!data) { state.salesHistory = []; saveSales(); return; }
         state.salesHistory = Object.values(data)
           .filter(Boolean)
           .sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
-        saveState();
+        saveSales();
       }
 
       async function deleteSaleRecord(saleId) {
         if (!confirm("ยืนยันลบบิลยอดขายนี้ใช่ไหมครับ?")) return;
         state.salesHistory = state.salesHistory.filter((s) => s.id !== saleId);
-        saveState();
+        saveSales();
         if (state.dbUrl) {
           await fetch(`${normalizeDbUrl(state.dbUrl)}/salesHistory/${encodeURIComponent(saleId)}.json`, { method: "DELETE" });
         }
@@ -1336,6 +1424,60 @@
       repMonthPicker.onchange = renderReport;
       document.getElementById("btnPullSalesCloud").onclick = async () => { await pullSalesHistory(); renderReport(); };
 
+      /* Backup / Restore JSON */
+      function exportPosBackup() {
+        const payload = {
+          exportedAt: new Date().toISOString(),
+          shopName: state.shopName,
+          promptPayId: state.promptPayId,
+          dbUrl: state.dbUrl,
+          categories: state.categories,
+          menu: state.menu,
+          openBills: state.openBills,
+          salesHistory: state.salesHistory
+        };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = `noodle-pos-backup-${new Date().toISOString().slice(0, 10)}.json`;
+        a.click();
+      }
+
+      function importPosBackupFile(file) {
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const data = JSON.parse(String(reader.result || "{}"));
+            if (Array.isArray(data.menu) && data.menu.length) state.menu = data.menu;
+            if (Array.isArray(data.categories) && data.categories.length) state.categories = sanitizeCategories(data.categories, state.menu);
+            if (data.openBills && typeof data.openBills === "object") state.openBills = data.openBills;
+            if (Array.isArray(data.salesHistory)) state.salesHistory = data.salesHistory;
+            if (data.shopName) state.shopName = data.shopName;
+            if (data.promptPayId) state.promptPayId = data.promptPayId;
+            if (data.dbUrl) state.dbUrl = normalizeDbUrl(data.dbUrl);
+            saveState();
+            renderAll();
+            document.getElementById("cfgShopName").value = state.shopName;
+            document.getElementById("cfgPromptPay").value = state.promptPayId;
+            document.getElementById("cfgDbUrl").value = state.dbUrl;
+            alert("กู้คืนข้อมูลจากไฟล์สำรองเรียบร้อยแล้ว");
+          } catch {
+            alert("ไฟล์สำรองไม่ถูกต้อง");
+          }
+        };
+        reader.readAsText(file);
+      }
+
+      document.getElementById("btnExportBackup").onclick = exportPosBackup;
+      const importInput = document.getElementById("importBackupFile");
+      document.getElementById("btnImportBackup").onclick = () => importInput.click();
+      importInput.onchange = (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (file) importPosBackupFile(file);
+        importInput.value = "";
+      };
+
+      /* Bluetooth Printer */
       async function connectBluetoothPrinter() {
         if (!navigator.bluetooth) return alert("เบราว์เซอร์ไม่รองรับ Web Bluetooth");
         const device = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: ["000018f0-0000-1000-8000-00805f9b34fb"] });
@@ -1480,7 +1622,7 @@
           if (isCustomerOrder && !state.categories.includes(state.activeCategory)) {
             state.activeCategory = state.categories[0] || "ทั้งหมด";
           }
-          if (!isCustomerOrder) saveState();
+          if (!isCustomerOrder) { saveConfig(); saveMenu(); }
           renderAll(); setBadge(isCustomerOrder ? state.activeTable : "Cloud พร้อมซิงค์");
         }
       }
@@ -1496,7 +1638,7 @@
       document.getElementById("btnPrintKitchen").onclick = () => printTicket("kitchen");
       document.getElementById("btnPrintReceipt").onclick = () => printTicket("receipt");
       document.getElementById("btnPullOrders").onclick = pullIncomingOrders;
-      document.getElementById("btnClearTable").onclick = () => { state.openBills[state.activeTable] = []; saveState(); renderBill(); renderMenu(); };
+      document.getElementById("btnClearTable").onclick = () => { state.openBills[state.activeTable] = []; saveBills(); renderBill(); renderMenu(); };
       document.getElementById("btnCheckout").onclick = async () => {
         const items = state.openBills[state.activeTable] || [];
         if (!items.length) return;
@@ -1505,7 +1647,7 @@
         const record = { id, table: state.activeTable, total, items, createdAt: new Date().toISOString() };
         await fetch(`${normalizeDbUrl(state.dbUrl)}/salesHistory/${id}.json`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(record) });
         state.salesHistory.unshift(record);
-        state.openBills[state.activeTable] = []; saveState(); renderBill(); renderMenu();
+        state.openBills[state.activeTable] = []; saveBills(); saveSales(); renderBill(); renderMenu();
         alert(`บันทึกบิล ${state.activeTable} ยอด ${formatBath(total)} แล้ว`);
       };
       document.getElementById("btnExportCsv").onclick = () => {
@@ -1527,7 +1669,7 @@
         state.shopName = document.getElementById("cfgShopName").value.trim() || state.shopName;
         state.promptPayId = document.getElementById("cfgPromptPay").value.trim() || DEFAULT_PROMPTPAY;
         state.dbUrl = normalizeDbUrl(document.getElementById("cfgDbUrl").value.trim() || DEFAULT_DB_URL);
-        saveState(); renderAll(); settingsModal.classList.remove("is-open");
+        saveConfig(); renderAll(); settingsModal.classList.remove("is-open");
       };
       document.getElementById("btnSaveConfig").onclick = applySettings;
       document.getElementById("btnSaveAndSync").onclick = async () => { applySettings(); await pushMenuCatalog(); };

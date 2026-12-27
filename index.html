@@ -514,7 +514,11 @@
       <div class="field">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
           <label>กลุ่มตัวเลือก</label>
-          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+            <select id="mCopyOptSource" style="padding:6px 10px; border:1px solid var(--border); border-radius:10px; font-size:12.5px; background:#fff; max-width:210px;">
+              <option value="">ดึงตัวเลือกจากเมนูเดิม...</option>
+            </select>
+            <button type="button" class="btn" id="btnCopyOptFromMenu">ดึงมาใช้</button>
             <button type="button" class="btn" id="btnPresetNoodle">+ ชุดก๋วยเตี๋ยว</button>
             <button type="button" class="btn" id="btnPresetRice">+ ชุดข้าวกะเพรา</button>
             <button type="button" class="btn" id="btnAddOptGroup">+ เพิ่มกลุ่ม</button>
@@ -989,6 +993,15 @@
         if (selectedCat && cats.includes(selectedCat)) mCatSelect.value = selectedCat;
       }
 
+      function populateCopyOptSelect(excludeId = null) {
+        const sel = document.getElementById("mCopyOptSource");
+        if (!sel) return;
+        const sources = (state.menu || []).filter((m) => m.id !== excludeId && Array.isArray(m.optionGroups) && m.optionGroups.length);
+        sel.innerHTML = `<option value="">ดึงตัวเลือกจากเมนูเดิม...</option>` + sources
+          .map((m) => `<option value="${m.id}">${m.name} (${m.optionGroups.length} กลุ่ม)</option>`)
+          .join("");
+      }
+
       function saveMenuDraft() {
         if (isCustomerOrder || !menuMgrModal.classList.contains("is-open")) return;
         const draft = {
@@ -1068,6 +1081,7 @@
         document.getElementById("menuMgrTitle").textContent = item ? `แก้ไขเมนู: ${item.name}` : "เพิ่มเมนูใหม่";
         document.getElementById("mName").value = item ? item.name : "";
         populateMenuCatSelect(item ? item.category : (state.categories[0] || "ก๋วยเตี๋ยว"));
+        populateCopyOptSelect(item ? item.id : null);
         document.getElementById("mPrice").value = item ? item.price : 40;
         document.getElementById("mDesc").value = item ? (item.description || "") : "";
         pendingImageDataUrl = item ? (item.image || "") : "";
@@ -1078,6 +1092,16 @@
         (item && Array.isArray(item.optionGroups) && item.optionGroups.length ? item.optionGroups : NOODLE_PRESET_GROUPS).forEach((g) => addOptionGroupEl(g));
         menuMgrModal.classList.add("is-open");
       }
+
+      document.getElementById("btnCopyOptFromMenu").onclick = () => {
+        const srcId = document.getElementById("mCopyOptSource").value;
+        if (!srcId) return alert("เลือกเมนูต้นแบบก่อนครับ");
+        const src = state.menu.find((m) => m.id === srcId);
+        if (!src || !Array.isArray(src.optionGroups) || !src.optionGroups.length) return;
+        const cloned = JSON.parse(JSON.stringify(src.optionGroups));
+        cloned.forEach((g) => addOptionGroupEl(g));
+        saveMenuDraft();
+      };
 
       document.getElementById("btnOpenMenuMgr").onclick = () => openMenuMgr(null);
       document.getElementById("btnCloseMenuMgr").onclick = () => { clearMenuDraft(); menuMgrModal.classList.remove("is-open"); };
@@ -1779,6 +1803,7 @@
           if (!d || (!d.name && !d.image)) return;
           openMenuMgr(null);
           editingMenuId = d.editingMenuId || null;
+          populateCopyOptSelect(editingMenuId);
           document.getElementById("menuMgrTitle").textContent = editingMenuId ? `แก้ไขเมนู (กู้คืนร่าง): ${d.name}` : "เพิ่มเมนูใหม่ (กู้คืนร่าง)";
           document.getElementById("mName").value = d.name || "";
           populateMenuCatSelect(d.category);

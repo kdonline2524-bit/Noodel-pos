@@ -649,6 +649,29 @@
         return [...new Set(raw.map((c) => String(c || "").trim()).filter((c) => c && c !== "ทั้งหมด"))];
       }
 
+      function normalizeOptionGroups(groups) {
+        if (!Array.isArray(groups)) return [];
+        return groups
+          .map((g) => {
+            if (!g || typeof g !== "object") return null;
+            const title = String(g.title || "").trim();
+            const type = g.type === "checkbox" ? "checkbox" : "radio";
+            const options = (Array.isArray(g.options) ? g.options : [])
+              .map((o) => ({
+                label: String(o && o.label ? o.label : "").trim(),
+                price: Number(o && o.price ? o.price : 0)
+              }))
+              .filter((o) => o.label);
+            if (!title && !options.length) return null;
+            return {
+              title: title || "กลุ่มตัวเลือก",
+              type,
+              options: options.length ? options : [{ label: "", price: 0 }]
+            };
+          })
+          .filter(Boolean);
+      }
+
       function safeReadJson(key, fallback) {
         try {
           const txt = localStorage.getItem(key);
@@ -996,10 +1019,18 @@
       function populateCopyOptSelect(excludeId = null) {
         const sel = document.getElementById("mCopyOptSource");
         if (!sel) return;
-        const sources = (state.menu || []).filter((m) => m.id !== excludeId && Array.isArray(m.optionGroups) && m.optionGroups.length);
-        sel.innerHTML = `<option value="">ดึงตัวเลือกจากเมนูเดิม...</option>` + sources
-          .map((m) => `<option value="${m.id}">${m.name} (${m.optionGroups.length} กลุ่ม)</option>`)
-          .join("");
+        const sources = (state.menu || []).filter((m) => {
+          if (!m || m.id === excludeId) return false;
+          return normalizeOptionGroups(m.optionGroups).some((g) => g.options.some((o) => o.label));
+        });
+        sel.innerHTML =
+          `<option value="">ดึงตัวเลือกจากเมนูเดิม...</option>` +
+          sources
+            .map((m) => {
+              const count = normalizeOptionGroups(m.optionGroups).length;
+              return `<option value="${String(m.id)}">${m.name} (${count} กลุ่ม)</option>`;
+            })
+            .join("");
       }
 
       function saveMenuDraft() {
@@ -1094,13 +1125,23 @@
       }
 
       document.getElementById("btnCopyOptFromMenu").onclick = () => {
-        const srcId = document.getElementById("mCopyOptSource").value;
-        if (!srcId) return alert("เลือกเมนูต้นแบบก่อนครับ");
-        const src = state.menu.find((m) => m.id === srcId);
-        if (!src || !Array.isArray(src.optionGroups) || !src.optionGroups.length) return;
-        const cloned = JSON.parse(JSON.stringify(src.optionGroups));
-        cloned.forEach((g) => addOptionGroupEl(g));
+        const sel = document.getElementById("mCopyOptSource");
+        const srcId = sel ? sel.value : "";
+        if (!srcId) return alert("เลือกเมนูต้นแบบจากรายการก่อนครับ");
+
+        const src = (state.menu || []).find((m) => String(m.id) === String(srcId));
+        const groups = normalizeOptionGroups(src && src.optionGroups);
+        if (!groups.length) return alert("เมนูที่เลือกยังไม่มีกลุ่มตัวเลือกครับ");
+
+        const currentGroups = collectOptionGroupsFromForm();
+        if (!currentGroups.length) {
+          mGroupsContainer.innerHTML = "";
+        }
+
+        groups.forEach((g) => addOptionGroupEl(g));
         saveMenuDraft();
+        mGroupsContainer.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        alert(`ดึงตัวเลือกจาก "${src.name}" มาแล้ว ${groups.length} กลุ่ม`);
       };
 
       document.getElementById("btnOpenMenuMgr").onclick = () => openMenuMgr(null);

@@ -59,8 +59,8 @@
       top: 0;
       z-index: 40;
     }
-    .brand { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
-    .brand h1 { margin: 0; font-size: 17px; white-space: nowrap; }
+    .brand { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; flex: 1 1 260px; }
+    .brand h1 { margin: 0; font-size: 17px; overflow-wrap: anywhere; }
     .badge {
       padding: 4px 10px;
       border-radius: 999px;
@@ -71,7 +71,15 @@
       border: 1px solid #bbf7d0;
       white-space: nowrap;
     }
-    .toolbar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; max-width: 100%; }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+      min-width: 0;
+      flex: 1 1 420px;
+      justify-content: flex-end;
+    }
     .btn {
       padding: 7px 11px;
       border-radius: 10px;
@@ -94,7 +102,7 @@
 
     .pos-layout {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) minmax(310px, 380px);
+      grid-template-columns: minmax(0, 1fr) minmax(290px, 360px);
       gap: 12px;
       padding: 12px;
       max-width: 1520px;
@@ -102,6 +110,7 @@
     }
     @media (max-width: 980px) {
       .pos-layout { grid-template-columns: 1fr; }
+      .toolbar { justify-content: flex-start; }
     }
 
     .panel {
@@ -159,7 +168,7 @@
 
     .menu-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(165px, 1fr));
       gap: 11px;
     }
     .menu-card {
@@ -382,7 +391,6 @@
       .pos-opt-grid { grid-template-columns: 1fr; }
     }
 
-    /* A4 QR Print Sheet */
     #qrPrintSheet { display: none; }
     @media print {
       body.printing-qr-a4 > *:not(#qrPrintSheet) { display: none !important; }
@@ -798,6 +806,7 @@
 
       function setBadge(t) { document.getElementById("syncBadge").textContent = t; }
       function formatBath(n) { return `${Number(n || 0).toLocaleString("th-TH")} ฿`; }
+      const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
       function compressImageToWebp(file, maxWidth = 560, quality = 0.72) {
         return new Promise((resolve, reject) => {
@@ -820,6 +829,164 @@
         });
       }
 
+      /* Bluetooth Printer (BLE + Raster Band + ESC/POS Fallback) */
+      async function connectBluetoothPrinter() {
+        if (!navigator.bluetooth) return alert("เบราว์เซอร์นี้ไม่รองรับ Web Bluetooth");
+        const knownServices = [
+          "000018f0-0000-1000-8000-00805f9b34fb",
+          "e7810a71-73ae-499d-8c15-faa9aef0c3f2",
+          "49535343-fe7d-4ae5-8fa9-9fafd205e455"
+        ];
+        const device = await navigator.bluetooth.requestDevice({
+          acceptAllDevices: true,
+          optionalServices: knownServices
+        });
+        const server = await device.gatt.connect();
+        for (const svc of await server.getPrimaryServices()) {
+          const chars = await svc.getCharacteristics();
+          const writer = chars.find((c) => c.properties.write || c.properties.writeWithoutResponse);
+          if (writer) {
+            btCharacteristic = writer;
+            setBadge(`BT พร้อมพิมพ์ (${device.name || "Printer"})`);
+            return;
+          }
+        }
+        alert("เชื่อมต่อบลูทูธได้ แต่ไม่พบช่องส่งข้อมูลพิมพ์ (อาจเป็นรุ่น Classic SPP)");
+      }
+
+      async function writeBtBytes(bytes) {
+        if (!btCharacteristic) return false;
+        const chunkSize = 120;
+        for (let i = 0; i < bytes.length; i += chunkSize) {
+          const slice = bytes.slice(i, i + chunkSize);
+          if (btCharacteristic.properties.writeWithoutResponse && typeof btCharacteristic.writeValueWithoutResponse === "function") {
+            await btCharacteristic.writeValueWithoutResponse(slice);
+          } else {
+            await btCharacteristic.writeValue(slice);
+          }
+          await sleep(26);
+        }
+        return true;
+      }
+
+      function wrapCanvasText(ctx, text, maxWidth) {
+        const clean = String(text || "").trim();
+        if (!clean) return [];
+        const lines = [];
+        let current = "";
+        for (const ch of clean) {
+          const next = current + ch;
+          if (ctx.measureText(next).width > maxWidth && current) { lines.push(current); current = ch; }
+          else current = next;
+        }
+        if (current) lines.push(current);
+        return lines;
+      }
+
+      function canvasToRasterBand(canvas, height, withInit = false, withFeedCut = false) {
+        const width = canvas.width;
+        const h = Math.max(2, Math.min(canvas.height, Math.ceil(height)));
+        const imgData = canvas.getContext("2d").getImageData(0, 0, width, h).data;
+        const bpr = width / 8;
+        const raster = new Uint8Array(bpr * h);
+        for (let r = 0; r < h; r++) {
+          for (let col = 0; col < width; col++) {
+            const idx = (r * width + col) * 4;
+            if (0.299 * imgData[idx] + 0.587 * imgData[idx + 1] + 0.114 * imgData[idx + 2] < 170) {
+              raster[r * bpr + (col >> 3)] |= (0x80 >> (col & 7));
+            }
+          }
+        }
+        const init = withInit ? new Uint8Array([0x1b, 0x40]) : new Uint8Array(0);
+        const hdr = new Uint8Array([0x1d, 0x76, 0x30, 0x00, bpr & 255, (bpr >> 8) & 255, h & 255, (h >> 8) & 255]);
+        const cut = withFeedCut ? new Uint8Array([0x0a, 0x0a, 0x0a, 0x0a, 0x1d, 0x56, 0x41, 0x03]) : new Uint8Array(0);
+        const out = new Uint8Array(init.length + hdr.length + raster.length + cut.length);
+        let pos = 0;
+        out.set(init, pos); pos += init.length; out.set(hdr, pos); pos += hdr.length; out.set(raster, pos); pos += raster.length; out.set(cut, pos);
+        return out;
+      }
+
+      function makeTicketCanvas(height = 260) {
+        const c = document.createElement("canvas");
+        c.width = 384; c.height = height;
+        const ctx = c.getContext("2d");
+        ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);
+        ctx.fillStyle = "#000"; ctx.textBaseline = "top";
+        return { c, ctx };
+      }
+
+      function drawDashedLineOnBand(ctx, width, pad, y) {
+        ctx.save(); ctx.setLineDash([7, 4]); ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(pad, y + 5); ctx.lineTo(width - pad, y + 5); ctx.stroke(); ctx.restore();
+      }
+
+      async function printTicketByBands(title, tableName, items, total, footerNote) {
+        const width = 384, pad = 10, innerW = width - pad * 2;
+        {
+          const { c, ctx } = makeTicketCanvas(220);
+          let y = 10;
+          ctx.font = "bold 28px sans-serif"; ctx.textAlign = "center";
+          wrapCanvasText(ctx, state.shopName, innerW).forEach((line) => { ctx.fillText(line, width / 2, y); y += 36; });
+          ctx.font = "bold 24px sans-serif"; ctx.fillText(`${title} · ${tableName}`, width / 2, y); y += 32;
+          const timeStr = new Date().toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" });
+          ctx.font = "bold 20px sans-serif"; ctx.fillText(`เวลา ${timeStr} น.`, width / 2, y); y += 30;
+          drawDashedLineOnBand(ctx, width, pad, y); y += 20;
+          await writeBtBytes(canvasToRasterBand(c, y, true, false)); await sleep(160);
+        }
+        for (let i = 0; i < items.length; i++) {
+          const x = items[i], qty = Number(x.qty || 1), priceStr = formatBath(x.totalPrice);
+          const { c, ctx } = makeTicketCanvas(320);
+          let y = 4;
+          ctx.font = "bold 25px sans-serif";
+          const priceW = ctx.measureText(priceStr).width + 12;
+          const nameLines = wrapCanvasText(ctx, `${qty}x ${x.name}`, Math.max(120, innerW - priceW));
+          ctx.textAlign = "left";
+          nameLines.forEach((line, idx) => {
+            ctx.fillText(line, pad, y);
+            if (idx === 0) { ctx.textAlign = "right"; ctx.fillText(priceStr, width - pad, y); ctx.textAlign = "left"; }
+            y += 34;
+          });
+          const opts = (x.options || []).map((o) => o.label).filter(Boolean).join(", ");
+          if (opts) { ctx.font = "bold 24px sans-serif"; wrapCanvasText(ctx, opts, innerW - 32).forEach((line, idx) => { ctx.fillText(`${idx === 0 ? "└ " : "  "}${line}`, pad + 8, y); y += 32; }); }
+          if (x.note) { ctx.font = "bold 22px sans-serif"; wrapCanvasText(ctx, `หมายเหตุ: ${x.note}`, innerW - 32).forEach((line) => { ctx.fillText(`  * ${line}`, pad + 8, y); y += 30; }); }
+          y += 14;
+          await writeBtBytes(canvasToRasterBand(c, y, false, false)); await sleep(i === items.length - 1 ? 320 : 160);
+        }
+        {
+          const { c, ctx } = makeTicketCanvas(300);
+          let y = 4;
+          drawDashedLineOnBand(ctx, width, pad, y); y += 22;
+          ctx.font = "bold 28px sans-serif"; ctx.textAlign = "left"; ctx.fillText("รวมทั้งสิ้น", pad, y);
+          ctx.textAlign = "right"; ctx.fillText(formatBath(total), width - pad, y); y += 46;
+          ctx.textAlign = "center"; ctx.font = "bold 23px sans-serif";
+          wrapCanvasText(ctx, footerNote, innerW - 12).forEach((line) => { ctx.fillText(line, width / 2, y); y += 34; });
+          y += 32;
+          await writeBtBytes(canvasToRasterBand(c, y, true, true)); await sleep(240);
+        }
+      }
+
+      async function printTicket(mode) {
+        if (isPrintingTicket) return;
+        const items = state.openBills[state.activeTable] || [];
+        if (!items.length) return alert("ยังไม่มีรายการในโต๊ะนี้");
+        isPrintingTicket = true;
+        try {
+          const total = items.reduce((s, x) => s + Number(x.totalPrice || 0), 0);
+          const title = mode === "kitchen" ? "ใบรับออเดอร์ (ครัว)" : "ใบเสร็จรับเงิน";
+          const footer = mode === "kitchen" ? "ทำตามคิว" : "ก๋วยเตี๋ยวเรือแม่สายบัว ขอบคุณค่ะ";
+          if (btCharacteristic) {
+            await printTicketByBands(title, state.activeTable, items, total, footer);
+            return;
+          }
+          window.print();
+        } catch (err) {
+          alert(`ส่งพิมพ์ BT ไม่สำเร็จ: ${err && err.message ? err.message : err}`);
+        } finally {
+          isPrintingTicket = false;
+        }
+      }
+
+      /* QR Poster & A4 Print */
       function renderLogoPreview() {
         const img = document.getElementById("qrLogoPreview");
         if (!img) return;
@@ -847,46 +1014,36 @@
         try {
           const qrImg = await loadImageForCanvas(qrUrl);
           const canvas = document.createElement("canvas");
-          canvas.width = 600;
-          canvas.height = 760;
+          canvas.width = 600; canvas.height = 760;
           const ctx = canvas.getContext("2d");
 
-          ctx.fillStyle = "#ffffff";
-          ctx.fillRect(0, 0, canvas.width, canvas.height);
-          ctx.strokeStyle = "#e2e8f0";
-          ctx.lineWidth = 8;
+          ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.strokeStyle = "#e2e8f0"; ctx.lineWidth = 8;
           ctx.strokeRect(20, 20, canvas.width - 40, canvas.height - 40);
 
-          ctx.fillStyle = "#ea580c";
-          ctx.fillRect(24, 24, canvas.width - 48, 118);
+          ctx.fillStyle = "#ea580c"; ctx.fillRect(24, 24, canvas.width - 48, 118);
 
           let titleX = canvas.width / 2;
           if (shopLogoDataUrl) {
             try {
               const logoImg = await loadImageForCanvas(shopLogoDataUrl);
-              ctx.fillStyle = "#ffffff";
-              ctx.fillRect(44, 42, 76, 76);
+              ctx.fillStyle = "#ffffff"; ctx.fillRect(44, 42, 76, 76);
               ctx.drawImage(logoImg, 48, 46, 68, 68);
               titleX = 345;
             } catch {}
           }
 
-          ctx.fillStyle = "#ffffff";
-          ctx.font = "bold 30px system-ui, sans-serif";
-          ctx.textAlign = "center";
+          ctx.fillStyle = "#ffffff"; ctx.font = "bold 30px system-ui, sans-serif"; ctx.textAlign = "center";
           ctx.fillText(state.shopName || "ก๋วยเตี๋ยวเรือแม่สายบัว สาขา1", titleX, 74);
           ctx.font = "600 22px system-ui, sans-serif";
           ctx.fillText("สแกน QR เพื่อสั่งอาหาร", titleX, 114);
 
-          ctx.fillStyle = "#0f172a";
-          ctx.font = "bold 56px system-ui, sans-serif";
-          ctx.textAlign = "center";
+          ctx.fillStyle = "#0f172a"; ctx.font = "bold 56px system-ui, sans-serif"; ctx.textAlign = "center";
           ctx.fillText(tableLabel, canvas.width / 2, 212);
 
           ctx.drawImage(qrImg, 110, 250, 380, 380);
 
-          ctx.fillStyle = "#475569";
-          ctx.font = "600 24px system-ui, sans-serif";
+          ctx.fillStyle = "#475569"; ctx.font = "600 24px system-ui, sans-serif";
           ctx.fillText("เลือกเมนูและส่งออเดอร์เข้าครัวได้ทันที", canvas.width / 2, 675);
           ctx.font = "500 20px system-ui, sans-serif";
           ctx.fillText("ไม่ต้องกรอกรหัสโต๊ะ", canvas.width / 2, 712);
@@ -894,9 +1051,7 @@
           const a = document.createElement("a");
           a.href = canvas.toDataURL("image/png");
           a.download = safeName;
-          document.body.appendChild(a);
-          a.click();
-          a.remove();
+          document.body.appendChild(a); a.click(); a.remove();
         } catch {
           window.open(qrUrl, "_blank", "noopener,noreferrer");
         }
@@ -927,18 +1082,13 @@
         renderLogoPreview();
       };
       document.getElementById("btnClearQrLogo").onclick = () => {
-        shopLogoDataUrl = "";
-        localStorage.removeItem(KEY_LOGO);
-        document.getElementById("qrLogoFile").value = "";
-        renderLogoPreview();
+        shopLogoDataUrl = ""; localStorage.removeItem(KEY_LOGO);
+        document.getElementById("qrLogoFile").value = ""; renderLogoPreview();
       };
       document.getElementById("btnPrintQrA4").onclick = () => {
         renderQrPrintSheet();
         document.body.classList.add("printing-qr-a4");
-        const cleanup = () => {
-          document.body.classList.remove("printing-qr-a4");
-          window.removeEventListener("afterprint", cleanup);
-        };
+        const cleanup = () => { document.body.classList.remove("printing-qr-a4"); window.removeEventListener("afterprint", cleanup); };
         window.addEventListener("afterprint", cleanup);
         setTimeout(() => window.print(), 200);
       };
@@ -991,12 +1141,9 @@
         const list = state.menu.filter((m) => (state.activeCategory === "ทั้งหมด" || (m.category || "ทั่วไป") === state.activeCategory) && (!q || String(m.name || "").toLowerCase().includes(q)));
         grid.innerHTML = "";
         list.forEach((item) => {
-          const card = document.createElement("div");
-          card.className = "menu-card";
-          const img = document.createElement("img");
-          img.src = item.image || ""; img.alt = item.name; img.style.visibility = item.image ? "visible" : "hidden";
-          const body = document.createElement("div");
-          body.className = "menu-card-body";
+          const card = document.createElement("div"); card.className = "menu-card";
+          const img = document.createElement("img"); img.src = item.image || ""; img.alt = item.name; img.style.visibility = item.image ? "visible" : "hidden";
+          const body = document.createElement("div"); body.className = "menu-card-body";
           const grpCount = Array.isArray(item.optionGroups) ? item.optionGroups.length : 0;
           const qty = getMenuQtyInTable(item.id);
           body.innerHTML = `
@@ -1025,8 +1172,7 @@
             if (!isCustomerOrder) saveBills();
             renderBill(); renderMenu();
           };
-          const actions = document.createElement("div");
-          actions.className = "menu-card-actions staff-only";
+          const actions = document.createElement("div"); actions.className = "menu-card-actions staff-only";
           const editBtn = document.createElement("button"); editBtn.type = "button"; editBtn.className = "btn"; editBtn.textContent = "แก้เมนู";
           editBtn.onclick = (e) => { e.stopPropagation(); openMenuMgr(item); };
           const delBtn = document.createElement("button"); delBtn.type = "button"; delBtn.className = "btn"; delBtn.textContent = "ลบ";
@@ -1061,7 +1207,7 @@
         document.getElementById("billTotal").textContent = formatBath(total);
       }
 
-      /* Categories & Menu Manager with Draft + Copy Options */
+      /* Categories & Menu Manager */
       const catMgrModal = document.getElementById("catMgrModal");
       function renderCatMgrList() {
         const list = document.getElementById("catMgrList"); list.innerHTML = "";
@@ -1134,6 +1280,7 @@
         if (!collectOptionGroupsFromForm().length) mGroupsContainer.innerHTML = "";
         groups.forEach((g) => addOptionGroupEl(g));
         saveMenuDraft();
+        mGroupsContainer.scrollIntoView({ behavior: "smooth", block: "nearest" });
         alert(`ดึงตัวเลือกจาก "${src.name}" มาแล้ว ${groups.length} กลุ่ม`);
       };
       document.getElementById("btnOpenMenuMgr").onclick = () => openMenuMgr(null);
@@ -1300,18 +1447,9 @@
         reader.readAsText(file); importInput.value = "";
       };
 
-      async function connectBluetoothPrinter() {
-        if (!navigator.bluetooth) return alert("เบราว์เซอร์ไม่รองรับ Web Bluetooth");
-        const device = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: ["000018f0-0000-1000-8000-00805f9b34fb"] });
-        const server = await device.gatt.connect();
-        for (const svc of await server.getPrimaryServices()) {
-          const w = (await svc.getCharacteristics()).find((c) => c.properties.write || c.properties.writeWithoutResponse);
-          if (w) { btCharacteristic = w; setBadge(`BT พร้อมพิมพ์ (${device.name || "Printer"})`); return; }
-        }
-      }
       document.getElementById("btnConnectBt").onclick = connectBluetoothPrinter;
-      document.getElementById("btnPrintKitchen").onclick = () => window.print();
-      document.getElementById("btnPrintReceipt").onclick = () => window.print();
+      document.getElementById("btnPrintKitchen").onclick = () => printTicket("kitchen");
+      document.getElementById("btnPrintReceipt").onclick = () => printTicket("receipt");
       document.getElementById("btnPullOrders").onclick = pullIncomingOrders;
       document.getElementById("btnClearTable").onclick = () => { state.openBills[state.activeTable] = []; saveBills(); renderBill(); renderMenu(); };
       document.getElementById("btnCheckout").onclick = async () => {

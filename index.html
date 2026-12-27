@@ -467,7 +467,7 @@
   </div>
 
   <div class="backdrop" id="catMgrModal">
-    <div class="settings-card" style="max-width:520px;">
+    <div class="settings-card" style="max-width:560px;">
       <div style="display:flex; justify-content:space-between; align-items:center;">
         <h3 style="margin:0;">จัดการหัวข้อ / หมวดหมู่</h3>
         <button class="btn" id="btnCloseCats">✕</button>
@@ -476,6 +476,7 @@
         <input id="newCatInput" type="text" placeholder="เช่น เย็นตาโฟ, ข้าวกะเพรา, เครื่องดื่ม" style="flex:1; padding:9px 12px; border:1px solid var(--border); border-radius:10px;" />
         <button class="btn btn-primary" id="btnAddCat">เพิ่มหัวข้อ</button>
       </div>
+      <div style="font-size:12px; color:var(--muted);">กด ↑ / ↓ เพื่อจัดลำดับหัวข้อ แล้วกด "บันทึก &amp; ซิงค์เมนู" บนแถบด้านบนเพื่อส่งลำดับไปที่หน้า QR ลูกค้า</div>
       <div id="catMgrList" style="display:flex; flex-direction:column; gap:8px;"></div>
     </div>
   </div>
@@ -683,7 +684,6 @@
             : (Array.isArray(legacy.salesHistory) ? legacy.salesHistory : [])
         };
 
-        // Ensure migrated data is stored in separate keys immediately
         if (!isCustomerOrder) {
           saveConfig(loaded);
           saveMenu(loaded);
@@ -910,13 +910,34 @@
       }
 
       const catMgrModal = document.getElementById("catMgrModal");
+      function moveCategory(idx, delta) {
+        const target = idx + delta;
+        if (target < 0 || target >= state.categories.length) return;
+        const arr = [...state.categories];
+        const [picked] = arr.splice(idx, 1);
+        arr.splice(target, 0, picked);
+        state.categories = sanitizeCategories(arr, state.menu);
+        saveMenu();
+        renderCatMgrList();
+        renderAll();
+      }
       function renderCatMgrList() {
         const list = document.getElementById("catMgrList");
         list.innerHTML = "";
         state.categories.forEach((cat, idx) => {
           const row = document.createElement("div");
           row.className = "cat-list-item";
-          row.innerHTML = `<span style="font-weight:700;">${cat}</span><div style="display:flex; gap:6px;"><button type="button" class="btn" data-rename="${idx}">เปลี่ยนชื่อ</button><button type="button" class="btn" data-del="${idx}">ลบ</button></div>`;
+          row.innerHTML = `
+            <span style="font-weight:700;">${idx + 1}. ${cat}</span>
+            <div style="display:flex; gap:6px; align-items:center;">
+              <button type="button" class="btn" data-up="${idx}" ${idx === 0 ? "disabled" : ""} title="เลื่อนขึ้น">↑</button>
+              <button type="button" class="btn" data-down="${idx}" ${idx === state.categories.length - 1 ? "disabled" : ""} title="เลื่อนลง">↓</button>
+              <button type="button" class="btn" data-rename="${idx}">เปลี่ยนชื่อ</button>
+              <button type="button" class="btn" data-del="${idx}">ลบ</button>
+            </div>
+          `;
+          row.querySelector("[data-up]").onclick = () => moveCategory(idx, -1);
+          row.querySelector("[data-down]").onclick = () => moveCategory(idx, 1);
           row.querySelector("[data-rename]").onclick = () => {
             const nextName = prompt("ชื่อหัวข้อใหม่:", cat);
             if (!nextName || !nextName.trim() || nextName.trim() === "ทั้งหมด") return;

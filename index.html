@@ -1043,10 +1043,10 @@
         }
         for (let i = 0; i < items.length; i++) {
           const x = items[i], qty = Number(x.qty || 1), priceStr = formatBath(x.totalPrice);
-          const { c, ctx } = makeTicketCanvas(320);
+          const { c, ctx } = makeTicketCanvas(340);
           let y = 4;
-          ctx.font = "bold 25px sans-serif";
-          const priceW = ctx.measureText(priceStr).width + 12;
+          ctx.font = "bold 24px sans-serif";
+          const priceW = ctx.measureText(priceStr).width + 18;
           const nameLines = wrapCanvasText(ctx, `${qty}x ${x.name}`, Math.max(120, innerW - priceW));
           ctx.textAlign = "left";
           nameLines.forEach((line, idx) => {
@@ -1055,8 +1055,8 @@
             y += 34;
           });
           const opts = (x.options || []).map((o) => o.label).filter(Boolean).join(", ");
-          if (opts) { ctx.font = "bold 24px sans-serif"; wrapCanvasText(ctx, opts, innerW - 32).forEach((line, idx) => { ctx.fillText(`${idx === 0 ? "└ " : "  "}${line}`, pad + 8, y); y += 32; }); }
-          if (x.note) { ctx.font = "bold 22px sans-serif"; wrapCanvasText(ctx, `หมายเหตุ: ${x.note}`, innerW - 32).forEach((line) => { ctx.fillText(`  * ${line}`, pad + 8, y); y += 30; }); }
+          if (opts) { ctx.font = "bold 22px sans-serif"; wrapCanvasText(ctx, opts, innerW - 32).forEach((line, idx) => { ctx.fillText(`${idx === 0 ? "└ " : "  "}${line}`, pad + 8, y); y += 32; }); }
+          if (x.note) { ctx.font = "bold 21px sans-serif"; wrapCanvasText(ctx, `หมายเหตุ: ${x.note}`, innerW - 32).forEach((line) => { ctx.fillText(`  * ${line}`, pad + 8, y); y += 30; }); }
           y += 14;
           await writeBtBytes(canvasToRasterBand(c, y, false, false)); await sleep(i === items.length - 1 ? 320 : 160);
         }
@@ -1081,12 +1081,12 @@
         const rowsHtml = items.map((x) => {
           const opts = (x.options || []).map((o) => o.label).filter(Boolean).join(", ");
           return `
-            <div style="display:flex;justify-content:space-between;font-weight:700;margin-top:6px;">
-              <span>${Number(x.qty || 1)}x ${x.name}</span>
-              <span>${formatBath(x.totalPrice)}</span>
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;font-weight:700;margin-top:6px;">
+              <span style="flex:1;min-width:0;overflow-wrap:anywhere;">${Number(x.qty || 1)}x ${x.name}</span>
+              <span style="white-space:nowrap;flex-shrink:0;">${formatBath(x.totalPrice)}</span>
             </div>
-            ${opts ? `<div style="padding-left:10px;font-size:12px;">└ ${opts}</div>` : ""}
-            ${x.note ? `<div style="padding-left:10px;font-size:12px;">* หมายเหตุ: ${x.note}</div>` : ""}
+            ${opts ? `<div style="padding-left:10px;font-size:12px;overflow-wrap:anywhere;">└ ${opts}</div>` : ""}
+            ${x.note ? `<div style="padding-left:10px;font-size:12px;overflow-wrap:anywhere;">* หมายเหตุ: ${x.note}</div>` : ""}
           `;
         }).join("");
         sheet.innerHTML = `
@@ -1096,9 +1096,9 @@
           <hr style="border:none;border-top:1px dashed #000;" />
           ${rowsHtml}
           <hr style="border:none;border-top:1px dashed #000;margin:8px 0;" />
-          <div style="display:flex;justify-content:space-between;font-weight:800;font-size:15px;">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;font-weight:800;font-size:15px;">
             <span>รวมทั้งสิ้น</span>
-            <span>${formatBath(total)}</span>
+            <span style="white-space:nowrap;flex-shrink:0;">${formatBath(total)}</span>
           </div>
           <div style="text-align:center;font-weight:700;margin-top:10px;">${footerNote}</div>
         `;
@@ -1684,25 +1684,101 @@
         }
       }
 
+      function sumSalesRows(rows) {
+        const count = rows.length;
+        const total = rows.reduce((a, r) => a + Number(r.total || 0), 0);
+        const qty = rows.reduce((sum, r) => {
+          const items = Array.isArray(r.items) ? r.items : [];
+          return sum + items.reduce((q, x) => q + Number(x.qty || 1), 0);
+        }, 0);
+        return { count, total, qty };
+      }
+
+      function copyReportSummary(payload) {
+        const text = [
+          `${state.shopName} (${payload.label})`,
+          `ยอดรายวัน (${payload.dayKey || "-"}): ${formatBath(payload.dayTotal)} (${payload.dayCount} บิล · ${payload.dayQty} ชิ้น)`,
+          `ยอดรายเดือน (${payload.monthKey || "-"}): ${formatBath(payload.monthTotal)} (${payload.monthCount} บิล · ${payload.monthQty} ชิ้น)`,
+          `เฉลี่ย/บิล (${payload.isDay ? "รายวัน" : "รายเดือน"}): ${formatBath(payload.avgTotal)}`
+        ].join("\n");
+
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text)
+            .then(() => alert("คัดลอกตัวเลขสรุปแล้ว"))
+            .catch(() => prompt("คัดลอกข้อความสรุป:", text));
+        } else {
+          prompt("คัดลอกข้อความสรุป:", text);
+        }
+      }
+
       function renderReport() {
-        const target = reportMode === "day" ? repDatePicker.value : repMonthPicker.value;
-        const rows = (state.salesHistory || []).filter((s) => {
-          const k = toLocalDateKey(s.createdAt);
-          return reportMode === "day" ? k === target : k.startsWith(target);
-        });
-        const sumTotal = rows.reduce((a, r) => a + Number(r.total || 0), 0);
-        document.getElementById("repSummary").innerHTML = `
-          <div class="bill-item"><div class="bill-sub">ยอดรวม</div><div style="font-size:20px; font-weight:800; color:var(--accent-dark);">${formatBath(sumTotal)}</div></div>
-          <div class="bill-item"><div class="bill-sub">จำนวนบิล</div><div style="font-size:20px; font-weight:800;">${rows.length} บิล</div></div>
+        const isDay = reportMode === "day";
+        const pickedDate = repDatePicker.value || toLocalDateKey(new Date());
+        const dayKey = pickedDate;
+        const monthKey = isDay ? pickedDate.slice(0, 7) : (repMonthPicker.value || pickedDate.slice(0, 7));
+
+        const allSales = state.salesHistory || [];
+        const dayRows = allSales.filter((s) => toLocalDateKey(s.createdAt) === dayKey);
+        const monthRows = allSales.filter((s) => toLocalDateKey(s.createdAt).startsWith(monthKey));
+        const activeRows = isDay ? dayRows : monthRows;
+
+        const dayStat = sumSalesRows(dayRows);
+        const monthStat = sumSalesRows(monthRows);
+        const activeStat = isDay ? dayStat : monthStat;
+        const avgTotal = activeStat.count ? Math.round(activeStat.total / activeStat.count) : 0;
+
+        const summaryEl = document.getElementById("repSummary");
+        summaryEl.style.gridTemplateColumns = "repeat(2, minmax(0, 1fr))";
+        summaryEl.innerHTML = `
+          <div class="bill-item">
+            <div class="bill-sub">ยอดรายวัน (${dayKey || "-"})</div>
+            <div style="font-size:21px; font-weight:800; color:var(--accent-dark);">${formatBath(dayStat.total)}</div>
+            <div class="bill-sub">${dayStat.count} บิล · ${dayStat.qty} ชิ้น</div>
+          </div>
+          <div class="bill-item">
+            <div class="bill-sub">ยอดรายเดือน (${monthKey || "-"})</div>
+            <div style="font-size:21px; font-weight:800; color:#0f172a;">${formatBath(monthStat.total)}</div>
+            <div class="bill-sub">${monthStat.count} บิล · ${monthStat.qty} ชิ้น</div>
+          </div>
+          <div class="bill-item">
+            <div class="bill-sub">เฉลี่ยต่อบิล (${isDay ? "รายวัน" : "รายเดือน"})</div>
+            <div style="font-size:17px; font-weight:700;">${formatBath(avgTotal)}</div>
+          </div>
+          <div class="bill-item" style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+            <div>
+              <div class="bill-sub">กำลังดูรายการ</div>
+              <div style="font-size:14px; font-weight:700;">${isDay ? `รายวัน ${dayKey}` : `รายเดือน ${monthKey}`}</div>
+            </div>
+            <button type="button" class="btn" id="btnCopyReportSummary">คัดลอกสรุป</button>
+          </div>
         `;
+
+        document.getElementById("btnCopyReportSummary").onclick = () =>
+          copyReportSummary({
+            label: isDay ? `รายวัน ${dayKey}` : `รายเดือน ${monthKey}`,
+            isDay,
+            dayKey,
+            monthKey,
+            dayTotal: dayStat.total,
+            dayCount: dayStat.count,
+            dayQty: dayStat.qty,
+            monthTotal: monthStat.total,
+            monthCount: monthStat.count,
+            monthQty: monthStat.qty,
+            avgTotal
+          });
+
         const list = document.getElementById("repList");
-        list.innerHTML = rows.length ? "" : `<div class="bill-sub">ไม่พบบิลในช่วงที่เลือก</div>`;
-        rows.forEach((r) => {
+        list.innerHTML = activeRows.length ? "" : `<div class="bill-sub">ไม่พบบิลในช่วงที่เลือก</div>`;
+
+        activeRows.forEach((r) => {
+          const items = Array.isArray(r.items) ? r.items : [];
+          const qtyInBill = items.reduce((q, x) => q + Number(x.qty || 1), 0);
           const div = document.createElement("div");
           div.className = "bill-item";
           div.innerHTML = `
             <div class="bill-top">
-              <span>${r.table} · ${formatBath(r.total)}</span>
+              <span>${r.table} · ${formatBath(r.total)} <span style="font-size:12px; font-weight:600; color:var(--muted);">(${qtyInBill} ชิ้น)</span></span>
               <span class="bill-top-right">
                 <span style="font-size:12px; color:var(--muted);">${new Date(r.createdAt).toLocaleString("th-TH")}</span>
                 <button type="button" class="btn-mini-del">ลบ</button>

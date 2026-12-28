@@ -28,7 +28,11 @@
       color: var(--text);
     }
     body.customer-mode { background: #ffffff; }
-    body.customer-mode .staff-only { display: none !important; }
+    body.customer-mode .staff-only,
+    body.customer-mode .menu-card-actions,
+    body.customer-mode .table-tabs,
+    body.customer-mode .bill-actions-grid,
+    body.customer-mode .incoming-box { display: none !important; }
     body.customer-mode #custTablePin { display: none !important; }
     body.customer-mode .pos-layout {
       grid-template-columns: 1fr;
@@ -688,6 +692,7 @@
       <div id="qrAmountLabel" style="font-size:22px; font-weight:800; color:var(--accent-dark);"></div>
       <img id="qrImg" alt="QR Code" style="width:230px; height:230px; margin:0 auto; object-fit:contain; border:1px solid var(--border); border-radius:12px; background:#fff;" />
       <div id="qrPromptPayHint" style="font-size:12px; color:var(--muted); overflow-wrap:anywhere;"></div>
+      <button class="btn btn-primary" id="btnConfirmPaid" style="display:none; width:100%; padding:11px; margin-top:8px;">ยืนยันรับเงินแล้ว / บันทึกบิล</button>
     </div>
   </div>
 
@@ -1477,7 +1482,7 @@
         if (hasDraft || hasOpenBill) { saveMenuDraft(); saveBills(); e.preventDefault(); e.returnValue = ""; }
       });
 
-      /* Option Modal, Customer History, Cloud Sync, Backup, Orders & Report */
+      /* Option Modal, Customer History, Payment QR, Cloud Sync, Backup & Report */
       const optModal = document.getElementById("posOptionModal"); let currentItem = null, currentQty = 1;
       function calcOptTotal() { if (!currentItem) return 0; let extra = 0; document.querySelectorAll("#posOptBody input:checked").forEach((i) => { extra += Number(i.dataset.price || 0); }); return (Number(currentItem.price || 0) + extra) * currentQty; }
       function openItemOptionModal(item) {
@@ -1554,18 +1559,59 @@
         }
       };
 
+      async function finalizeCheckout() {
+        const items = state.openBills[state.activeTable] || [];
+        if (!items.length) return;
+        const total = items.reduce((s, x) => s + Number(x.totalPrice || 0), 0);
+        const record = {
+          id: `sale_${Date.now()}`,
+          table: state.activeTable,
+          total,
+          items,
+          createdAt: new Date().toISOString()
+        };
+        await fetch(`${normalizeDbUrl(state.dbUrl)}/salesHistory/${record.id}.json`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(record)
+        });
+        state.salesHistory.unshift(record);
+        state.openBills[state.activeTable] = [];
+        clearTableQueueNumber(state.activeTable);
+        saveBills();
+        saveSales();
+        renderBill();
+        renderMenu();
+        document.getElementById("qrModal").classList.remove("is-open");
+        alert(`บันทึกบิล ${record.table} ยอด ${formatBath(total)} แล้ว`);
+      }
+
+      function openPaymentQrModal(showConfirmBtn = false) {
+        const items = state.openBills[state.activeTable] || [];
+        if (!items.length) return alert("ยังไม่มีรายการในโต๊ะนี้");
+        const total = items.reduce((s, x) => s + Number(x.totalPrice || 0), 0);
+        document.getElementById("qrModalTitle").textContent = "สแกนรับเงิน QR";
+        document.getElementById("qrTableLabel").textContent = state.activeTable;
+        document.getElementById("qrAmountLabel").textContent = formatBath(total);
+        document.getElementById("qrImg").src = `https://promptpay.io/${encodeURIComponent(state.promptPayId)}/${total}.png`;
+        document.getElementById("qrPromptPayHint").textContent = `PromptPay: ${state.promptPayId}`;
+        document.getElementById("btnConfirmPaid").style.display = showConfirmBtn ? "block" : "none";
+        document.getElementById("qrModal").classList.add("is-open");
+      }
+
       document.getElementById("btnOpenTableQr").onclick = () => {
         const url = buildCustomerOrderUrl(state.activeTable);
-        document.getElementById("qrModalTitle").textContent = "QR สั่งอาหารฝั่งลูกค้า"; document.getElementById("qrTableLabel").textContent = `${state.activeTable} · สแกนสั่งได้เลย`;
-        document.getElementById("qrAmountLabel").textContent = "สแกนเพื่อสั่งอาหาร"; document.getElementById("qrImg").src = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(url)}`;
-        document.getElementById("qrPromptPayHint").textContent = url; document.getElementById("qrModal").classList.add("is-open");
+        document.getElementById("qrModalTitle").textContent = "QR สั่งอาหารฝั่งลูกค้า";
+        document.getElementById("qrTableLabel").textContent = `${state.activeTable} · สแกนสั่งได้เลย`;
+        document.getElementById("qrAmountLabel").textContent = "สแกนเพื่อสั่งอาหาร";
+        document.getElementById("qrImg").src = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(url)}`;
+        document.getElementById("qrPromptPayHint").textContent = url;
+        document.getElementById("btnConfirmPaid").style.display = "none";
+        document.getElementById("qrModal").classList.add("is-open");
       };
-      document.getElementById("btnShowQr").onclick = () => {
-        const total = (state.openBills[state.activeTable] || []).reduce((s, x) => s + Number(x.totalPrice || 0), 0);
-        document.getElementById("qrModalTitle").textContent = "สแกนรับเงิน QR"; document.getElementById("qrTableLabel").textContent = state.activeTable;
-        document.getElementById("qrAmountLabel").textContent = formatBath(total); document.getElementById("qrImg").src = `https://promptpay.io/${encodeURIComponent(state.promptPayId)}/${total}.png`;
-        document.getElementById("qrPromptPayHint").textContent = `PromptPay: ${state.promptPayId}`; document.getElementById("qrModal").classList.add("is-open");
-      };
+      document.getElementById("btnShowQr").onclick = () => openPaymentQrModal(false);
+      document.getElementById("btnCheckout").onclick = () => openPaymentQrModal(true);
+      document.getElementById("btnConfirmPaid").onclick = finalizeCheckout;
       document.getElementById("btnCloseQr").onclick = () => document.getElementById("qrModal").classList.remove("is-open");
 
       const sendBtn = document.getElementById("btnCustomerSendOrder");
@@ -1617,14 +1663,57 @@
       let reportMode = "day";
       function toLocalDateKey(iso) { const d = new Date(iso); return Number.isNaN(d.getTime()) ? "" : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
       async function pullSalesHistory() { if (!state.dbUrl) return; const res = await fetch(`${normalizeDbUrl(state.dbUrl)}/salesHistory.json`); if (!res.ok) return; const data = await res.json(); state.salesHistory = data ? Object.values(data).filter(Boolean).sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || ""))) : []; saveSales(); }
+
+      async function deleteSaleRecord(saleId, tableName, total) {
+        if (!saleId) return;
+        const ok = confirm(`ลบบิล ${tableName} ยอด ${formatBath(total)} ออกจากยอดขายใช่หรือไม่?\n(ลบแล้วจะกู้คืนไม่ได้)`);
+        if (!ok) return;
+        try {
+          if (state.dbUrl) {
+            const res = await fetch(
+              `${normalizeDbUrl(state.dbUrl)}/salesHistory/${encodeURIComponent(saleId)}.json`,
+              { method: "DELETE" }
+            );
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          }
+          state.salesHistory = (state.salesHistory || []).filter((s) => String(s.id) !== String(saleId));
+          saveSales();
+          renderReport();
+        } catch (err) {
+          alert(`ลบบิลไม่สำเร็จ: ${err && err.message ? err.message : err}`);
+        }
+      }
+
       function renderReport() {
         const target = reportMode === "day" ? repDatePicker.value : repMonthPicker.value;
-        const rows = (state.salesHistory || []).filter((s) => { const k = toLocalDateKey(s.createdAt); return reportMode === "day" ? k === target : k.startsWith(target); });
+        const rows = (state.salesHistory || []).filter((s) => {
+          const k = toLocalDateKey(s.createdAt);
+          return reportMode === "day" ? k === target : k.startsWith(target);
+        });
         const sumTotal = rows.reduce((a, r) => a + Number(r.total || 0), 0);
-        document.getElementById("repSummary").innerHTML = `<div class="bill-item"><div class="bill-sub">ยอดรวม</div><div style="font-size:20px; font-weight:800; color:var(--accent-dark);">${formatBath(sumTotal)}</div></div><div class="bill-item"><div class="bill-sub">จำนวนบิล</div><div style="font-size:20px; font-weight:800;">${rows.length} บิล</div></div>`;
-        const list = document.getElementById("repList"); list.innerHTML = rows.length ? "" : `<div class="bill-sub">ไม่พบบิลในช่วงที่เลือก</div>`;
-        rows.forEach((r) => { const div = document.createElement("div"); div.className = "bill-item"; div.innerHTML = `<div class="bill-top"><span>${r.table} · ${formatBath(r.total)}</span><span>${new Date(r.createdAt).toLocaleString("th-TH")}</span></div>`; list.appendChild(div); });
+        document.getElementById("repSummary").innerHTML = `
+          <div class="bill-item"><div class="bill-sub">ยอดรวม</div><div style="font-size:20px; font-weight:800; color:var(--accent-dark);">${formatBath(sumTotal)}</div></div>
+          <div class="bill-item"><div class="bill-sub">จำนวนบิล</div><div style="font-size:20px; font-weight:800;">${rows.length} บิล</div></div>
+        `;
+        const list = document.getElementById("repList");
+        list.innerHTML = rows.length ? "" : `<div class="bill-sub">ไม่พบบิลในช่วงที่เลือก</div>`;
+        rows.forEach((r) => {
+          const div = document.createElement("div");
+          div.className = "bill-item";
+          div.innerHTML = `
+            <div class="bill-top">
+              <span>${r.table} · ${formatBath(r.total)}</span>
+              <span class="bill-top-right">
+                <span style="font-size:12px; color:var(--muted);">${new Date(r.createdAt).toLocaleString("th-TH")}</span>
+                <button type="button" class="btn-mini-del">ลบ</button>
+              </span>
+            </div>
+          `;
+          div.querySelector(".btn-mini-del").onclick = () => deleteSaleRecord(r.id, r.table, r.total);
+          list.appendChild(div);
+        });
       }
+
       document.getElementById("btnOpenReport").onclick = async () => { const now = new Date(); if (!repDatePicker.value) repDatePicker.value = toLocalDateKey(now); if (!repMonthPicker.value) repMonthPicker.value = toLocalDateKey(now).slice(0, 7); await pullSalesHistory(); renderReport(); reportModal.classList.add("is-open"); };
       document.getElementById("btnCloseReport").onclick = () => reportModal.classList.remove("is-open");
       document.getElementById("repTabDay").onclick = () => { reportMode = "day"; repDatePicker.style.display = ""; repMonthPicker.style.display = "none"; renderReport(); };
@@ -1667,16 +1756,6 @@
         state.openBills[state.activeTable] = [];
         clearTableQueueNumber(state.activeTable);
         saveBills(); renderBill(); renderMenu();
-      };
-      document.getElementById("btnCheckout").onclick = async () => {
-        const items = state.openBills[state.activeTable] || []; if (!items.length) return;
-        const total = items.reduce((s, x) => s + Number(x.totalPrice || 0), 0);
-        const record = { id: `sale_${Date.now()}`, table: state.activeTable, total, items, createdAt: new Date().toISOString() };
-        await fetch(`${normalizeDbUrl(state.dbUrl)}/salesHistory/${record.id}.json`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(record) });
-        state.salesHistory.unshift(record); state.openBills[state.activeTable] = [];
-        clearTableQueueNumber(state.activeTable);
-        saveBills(); saveSales(); renderBill(); renderMenu();
-        alert(`บันทึกบิล ${state.activeTable} ยอด ${formatBath(total)} แล้ว`);
       };
       document.getElementById("btnExportCsv").onclick = () => {
         const csv = [["id", "table", "total", "createdAt"], ...state.salesHistory.map((s) => [s.id, s.table, s.total, s.createdAt])].map((r) => r.join(",")).join("\n");

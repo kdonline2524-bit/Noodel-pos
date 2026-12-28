@@ -770,6 +770,40 @@
         return `https://${clean}`;
       }
 
+      function tableSessionKey(tableName) {
+        return encodeURIComponent(String(tableName || "").trim());
+      }
+
+      async function closeCustomerTableSession(tableName) {
+        const closedAt = Date.now();
+        const base = normalizeDbUrl(state.dbUrl);
+        const key = tableSessionKey(tableName);
+
+        await fetch(`${base}/tableSessions/${key}.json`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ table: tableName, closedAt })
+        });
+
+        try {
+          const res = await fetch(`${base}/incomingOrders.json`);
+          if (!res.ok) return;
+          const data = await res.json();
+          if (!data || typeof data !== "object") return;
+
+          const updates = Object.entries(data)
+            .filter(([, o]) => o && o.table === tableName && o.status !== "closed")
+            .map(([id]) =>
+              fetch(`${base}/incomingOrders/${encodeURIComponent(id)}/status.json`, {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify("closed")
+              })
+            );
+          if (updates.length) await Promise.allSettled(updates);
+        } catch {}
+      }
+
       function sanitizeCategories(list, menu) {
         const raw = [...(Array.isArray(list) ? list : []), ...(Array.isArray(menu) ? menu.map((m) => m.category || "ทั่วไป") : [])];
         return [...new Set(raw.map((c) => String(c || "").trim()).filter((c) => c && c !== "ทั้งหมด"))];
@@ -1526,17 +1560,30 @@
         listEl.innerHTML = `<div class="bill-sub">กำลังโหลดรายการ...</div>`;
         custHistoryModal.classList.add("is-open");
         try {
-          const res = await fetch(`${normalizeDbUrl(state.dbUrl)}/incomingOrders.json`);
-          if (!res.ok) throw new Error("โหลดข้อมูลไม่สำเร็จ");
-          const data = await res.json();
+          const base = normalizeDbUrl(state.dbUrl);
+          const [ordersRes, sessRes] = await Promise.all([
+            fetch(`${base}/incomingOrders.json`),
+            fetch(`${base}/tableSessions/${tableSessionKey(state.activeTable)}.json`)
+          ]);
+          if (!ordersRes.ok) throw new Error("โหลดข้อมูลไม่สำเร็จ");
+          const data = await ordersRes.json();
+          const sess = sessRes.ok ? await sessRes.json() : null;
+          const closedAt = Number(sess && sess.closedAt ? sess.closedAt : 0);
           const todayStr = new Date().toDateString();
+
           const myOrders = data
             ? Object.values(data)
-                .filter((o) => o && o.table === state.activeTable && new Date(o.createdAt).toDateString() === todayStr)
+                .filter((o) =>
+                  o &&
+                  o.table === state.activeTable &&
+                  o.status !== "closed" &&
+                  Number(o.createdAt || 0) > closedAt &&
+                  new Date(o.createdAt).toDateString() === todayStr
+                )
                 .sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0))
             : [];
           if (!myOrders.length) {
-            listEl.innerHTML = `<div class="bill-sub">ยังไม่มีรายการที่สั่งในวันนี้</div>`;
+            listEl.innerHTML = `<div class="bill-sub">ยังไม่มีรายการที่สั่งในรอบนี้</div>`;
             return;
           }
           listEl.innerHTML = myOrders.map((ord) => {
@@ -1575,6 +1622,7 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(record)
         });
+        await closeCustomerTableSession(state.activeTable);
         state.salesHistory.unshift(record);
         state.openBills[state.activeTable] = [];
         clearTableQueueNumber(state.activeTable);
@@ -1582,6 +1630,7 @@
         saveSales();
         renderBill();
         renderMenu();
+        pullIncomingOrders();
         document.getElementById("qrModal").classList.remove("is-open");
         alert(`บันทึกบิล ${record.table} ยอด ${formatBath(total)} แล้ว`);
       }
@@ -1828,10 +1877,11 @@
       document.getElementById("btnPrintKitchen").onclick = () => printTicket("kitchen");
       document.getElementById("btnPrintReceipt").onclick = () => printTicket("receipt");
       document.getElementById("btnPullOrders").onclick = pullIncomingOrders;
-      document.getElementById("btnClearTable").onclick = () => {
+      document.getElementById("btnClearTable").onclick = async () => {
+        await closeCustomerTableSession(state.activeTable);
         state.openBills[state.activeTable] = [];
         clearTableQueueNumber(state.activeTable);
-        saveBills(); renderBill(); renderMenu();
+        saveBills(); renderBill(); renderMenu(); pullIncomingOrders();
       };
       document.getElementById("btnExportCsv").onclick = () => {
         const csv = [["id", "table", "total", "createdAt"], ...state.salesHistory.map((s) => [s.id, s.table, s.total, s.createdAt])].map((r) => r.join(",")).join("\n");

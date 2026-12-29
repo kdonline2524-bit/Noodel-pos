@@ -869,8 +869,7 @@
         return encodeURIComponent(String(tableName || "").trim());
       }
 
-      async function closeCustomerTableSession(tableName) {
-        const closedAt = Date.now();
+      async function closeCustomerTableSession(tableName, closedAt = Date.now()) {
         const base = normalizeDbUrl(state.dbUrl);
         const key = tableSessionKey(tableName);
 
@@ -1011,14 +1010,14 @@
         return JSON.stringify(normalized);
       }
 
-      async function pushTableBillToCloud(tableName) {
+      async function pushTableBillToCloud(tableName, updatedAt = Date.now()) {
         if (!state.dbUrl || isCustomerOrder) return;
         const key = encodeURIComponent(String(tableName || "").trim());
         const items = Array.isArray(state.openBills[tableName]) ? state.openBills[tableName] : [];
         const res = await fetch(`${normalizeDbUrl(state.dbUrl)}/openBills/${key}.json`, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ items, updatedAt: Date.now() })
+          body: JSON.stringify({ items, updatedAt })
         });
         if (!res.ok) throw new Error(`ซิงค์บิล ${tableName} ไม่สำเร็จ (HTTP ${res.status})`);
       }
@@ -1027,18 +1026,38 @@
         if (!state.dbUrl || isCustomerOrder) return;
         if (!force && Date.now() - lastBillMutationAt < 1200) return;
         try {
-          const res = await fetch(`${normalizeDbUrl(state.dbUrl)}/openBills.json`);
-          if (!res.ok) return;
-          const data = await res.json();
+          const base = normalizeDbUrl(state.dbUrl);
+          const [billsRes, sessRes] = await Promise.all([
+            fetch(`${base}/openBills.json`),
+            fetch(`${base}/tableSessions.json`)
+          ]);
+          if (!billsRes.ok) return;
+          const data = await billsRes.json();
           if (!data || typeof data !== "object") return;
+          const sessions = sessRes.ok ? await sessRes.json() : null;
 
           let changed = false;
           TABLES.forEach((t) => {
             const remoteEntry = data[t] || data[encodeURIComponent(t)];
             if (!remoteEntry || !Array.isArray(remoteEntry.items)) return;
+
+            const sessEntry = sessions && (sessions[t] || sessions[encodeURIComponent(t)]);
+            const remoteClosedAt = Number(sessEntry && sessEntry.closedAt ? sessEntry.closedAt : 0);
             const localClearedAt = Number(tableClearedAt[t] || 0);
             const remoteUpdatedAt = Number(remoteEntry.updatedAt || 0);
+
+            if (remoteClosedAt && remoteUpdatedAt && remoteClosedAt > remoteUpdatedAt) {
+              if ((state.openBills[t] || []).length > 0) {
+                state.openBills[t] = [];
+                clearTableQueueNumber(t);
+                changed = true;
+              }
+              return;
+            }
+
             if (!force && localClearedAt && remoteUpdatedAt && remoteUpdatedAt < localClearedAt) return;
+            if (remoteUpdatedAt >= localClearedAt) delete tableClearedAt[t];
+
             const localSig = getBillSignature(state.openBills[t] || []);
             const remoteSig = getBillSignature(remoteEntry.items);
             if (localSig !== remoteSig) {
@@ -1948,15 +1967,16 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(record)
         });
-        await closeCustomerTableSession(state.activeTable);
-        tableClearedAt[state.activeTable] = Date.now();
+        const clearedAt = Date.now();
+        await closeCustomerTableSession(state.activeTable, clearedAt);
+        tableClearedAt[state.activeTable] = clearedAt;
         state.salesHistory.unshift(record);
         state.openBills[state.activeTable] = [];
         clearTableQueueNumber(state.activeTable);
         markBillMutated();
         saveBills();
         saveSales();
-        await pushTableBillToCloud(state.activeTable);
+        await pushTableBillToCloud(state.activeTable, clearedAt);
         renderBill();
         renderMenu();
         pullIncomingOrders();
@@ -2352,14 +2372,15 @@
         const tableName = state.activeTable;
         const btn = document.getElementById("btnClearTable");
         if (btn) btn.disabled = true;
+        const clearedAt = Date.now();
         try {
-          await closeCustomerTableSession(tableName);
-          tableClearedAt[tableName] = Date.now();
+          await closeCustomerTableSession(tableName, clearedAt);
+          tableClearedAt[tableName] = clearedAt;
           state.openBills[tableName] = [];
           clearTableQueueNumber(tableName);
           markBillMutated();
           saveBills();
-          await pushTableBillToCloud(tableName);
+          await pushTableBillToCloud(tableName, clearedAt);
           renderBill();
           renderMenu();
           await pullIncomingOrders();

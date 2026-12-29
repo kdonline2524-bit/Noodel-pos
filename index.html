@@ -460,7 +460,8 @@
       margin-bottom: 3px;
     }
     #ticketPrintSheet .ticket-meta { text-align: center; font-weight: 700; margin-bottom: 2px; }
-    #ticketPrintSheet .ticket-time { text-align: center; opacity: 0.85; margin-bottom: 8px; }
+    #ticketPrintSheet .ticket-time { text-align: center; opacity: 0.85; margin-bottom: 2px; }
+    #ticketPrintSheet .ticket-phone { text-align: center; font-weight: 700; margin-bottom: 8px; }
     #ticketPrintSheet hr { border: 0; border-top: 1px dashed #000; margin: 8px 0; }
     #ticketPrintSheet .ticket-row { margin: 7px 0; }
     #ticketPrintSheet .ticket-row-top { display: flex; justify-content: space-between; align-items: baseline; gap: 18px; width: 100%; font-weight: 700; }
@@ -709,6 +710,7 @@
         <button class="btn" id="btnCloseSettings">✕</button>
       </div>
       <div class="field"><label>ชื่อร้าน</label><input id="cfgShopName" type="text" /></div>
+      <div class="field"><label>เบอร์โทรร้าน (แสดงใต้เวลาบนใบเสร็จ)</label><input id="cfgPhone" type="tel" placeholder="เช่น 081-234-5678" /></div>
       <div class="field"><label>PromptPay ID</label><input id="cfgPromptPay" type="text" /></div>
       <div class="field"><label>Firebase DB URL</label><input id="cfgDbUrl" type="text" /></div>
       <div style="display:grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap:8px;">
@@ -952,6 +954,7 @@
 
         const loaded = {
           shopName: cfg.shopName || legacy.shopName || "ก๋วยเตี๋ยวเรือแม่สายบัว สาขา1",
+          phone: String(cfg.phone ?? legacy.phone ?? "").trim(),
           promptPayId: cfg.promptPayId || legacy.promptPayId || DEFAULT_PROMPTPAY,
           dbUrl: normalizeDbUrl(params.get("db") || cfg.dbUrl || legacy.dbUrl || DEFAULT_DB_URL),
           activeCategory: isCustomerOrder ? defaultCustCat : "ทั้งหมด",
@@ -971,7 +974,7 @@
         return loaded;
       }
 
-      function saveConfig(s = state) { localStorage.setItem(KEY_CONFIG, JSON.stringify({ shopName: s.shopName, promptPayId: s.promptPayId, dbUrl: s.dbUrl })); }
+      function saveConfig(s = state) { localStorage.setItem(KEY_CONFIG, JSON.stringify({ shopName: s.shopName, phone: s.phone || "", promptPayId: s.promptPayId, dbUrl: s.dbUrl })); }
       function saveMenu(s = state, touchTimestamp = true) {
         localStorage.setItem(KEY_MENU, JSON.stringify({ categories: sanitizeCategories(s.categories, s.menu), menu: s.menu }));
         if (touchTimestamp) localStorage.setItem(KEY_MENU_UPDATED_AT, String(Date.now()));
@@ -1345,13 +1348,15 @@
       async function printTicketByBands(title, tableName, items, total, footerNote) {
         const width = 576, pad = 12, innerW = width - pad * 2;
         {
-          const { c, ctx } = makeTicketCanvas(240);
+          const phone = String(state.phone || "").trim();
+          const { c, ctx } = makeTicketCanvas(phone ? 280 : 240);
           let y = 12;
           ctx.font = "bold 36px sans-serif"; ctx.textAlign = "center";
           wrapCanvasText(ctx, state.shopName, innerW).forEach((line) => { ctx.fillText(line, width / 2, y); y += 44; });
           ctx.font = "bold 30px sans-serif"; ctx.fillText(`${title} · ${tableName}`, width / 2, y); y += 38;
           const timeStr = new Date().toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" });
-          ctx.font = "bold 24px sans-serif"; ctx.fillText(`เวลา ${timeStr} น.`, width / 2, y); y += 34;
+          ctx.font = "bold 24px sans-serif"; ctx.fillText(`เวลา ${timeStr} น.`, width / 2, y); y += 32;
+          if (phone) { ctx.font = "bold 24px sans-serif"; ctx.fillText(`โทร. ${phone}`, width / 2, y); y += 34; }
           drawDashedLineOnBand(ctx, width, pad, y); y += 22;
           await writeBtBytes(canvasToRasterBand(c, y, true, false)); await sleep(160);
         }
@@ -1391,6 +1396,7 @@
         const sheet = document.getElementById("ticketPrintSheet");
         if (!sheet) return;
         sheet.removeAttribute("style");
+        const phone = String(state.phone || "").trim();
         const timeStr = new Date().toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" });
         const rowsHtml = items.map((x) => {
           const opts = (x.options || []).map((o) => o.label).filter(Boolean).join(", ");
@@ -1411,6 +1417,7 @@
           <div class="ticket-shop">${state.shopName}</div>
           <div class="ticket-meta">${title} · ${tableName}</div>
           <div class="ticket-time">เวลา ${timeStr} น.</div>
+          ${phone ? `<div class="ticket-phone">โทร. ${phone}</div>` : ""}
           <hr />
           ${rowsHtml}
           <hr />
@@ -2303,7 +2310,7 @@
       document.getElementById("btnPrintShiftSummary").onclick = printShiftSummaryTicket;
 
       document.getElementById("btnExportBackup").onclick = () => {
-        const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), shopName: state.shopName, promptPayId: state.promptPayId, dbUrl: state.dbUrl, categories: state.categories, menu: state.menu, openBills: state.openBills, salesHistory: state.salesHistory, shopLogoDataUrl, tableQueues, printCfg }, null, 2)], { type: "application/json" });
+        const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), shopName: state.shopName, phone: state.phone || "", promptPayId: state.promptPayId, dbUrl: state.dbUrl, categories: state.categories, menu: state.menu, openBills: state.openBills, salesHistory: state.salesHistory, shopLogoDataUrl, tableQueues, printCfg }, null, 2)], { type: "application/json" });
         const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `noodle-pos-backup-${new Date().toISOString().slice(0, 10)}.json`; a.click();
       };
       const importInput = document.getElementById("importBackupFile");
@@ -2319,6 +2326,7 @@
             if (d.openBills) state.openBills = d.openBills;
             if (Array.isArray(d.salesHistory)) state.salesHistory = d.salesHistory;
             if (d.shopName) state.shopName = d.shopName;
+            if (typeof d.phone === "string") state.phone = d.phone.trim();
             if (d.promptPayId) state.promptPayId = d.promptPayId;
             if (d.dbUrl) state.dbUrl = normalizeDbUrl(d.dbUrl);
             if (d.shopLogoDataUrl) { shopLogoDataUrl = d.shopLogoDataUrl; localStorage.setItem(KEY_LOGO, shopLogoDataUrl); }
@@ -2445,6 +2453,7 @@
       const settingsModal = document.getElementById("settingsModal");
       document.getElementById("btnOpenSettings").onclick = () => {
         document.getElementById("cfgShopName").value = state.shopName;
+        document.getElementById("cfgPhone").value = state.phone || "";
         document.getElementById("cfgPromptPay").value = state.promptPayId;
         document.getElementById("cfgDbUrl").value = state.dbUrl;
         document.getElementById("cfgKitchenPrint").value = printCfg.kitchen || "auto";
@@ -2454,6 +2463,7 @@
       document.getElementById("btnCloseSettings").onclick = () => settingsModal.classList.remove("is-open");
       const applySettings = () => {
         state.shopName = document.getElementById("cfgShopName").value.trim() || state.shopName;
+        state.phone = document.getElementById("cfgPhone").value.trim();
         state.promptPayId = document.getElementById("cfgPromptPay").value.trim() || DEFAULT_PROMPTPAY;
         state.dbUrl = normalizeDbUrl(document.getElementById("cfgDbUrl").value.trim() || DEFAULT_DB_URL);
         printCfg = {

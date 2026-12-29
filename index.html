@@ -517,7 +517,14 @@
       text-align: center;
       line-height: 1.5;
       margin-top: 10px;
-      padding-bottom: 22mm;
+      padding-bottom: 10mm;
+    }
+    #ticketPrintSheet .ticket-feed-spacer {
+      height: 36mm;
+      color: #fff;
+      font-size: 1px;
+      line-height: 1px;
+      user-select: none;
     }
 
     #qrPrintSheet, #ticketPrintSheet { display: none; }
@@ -576,7 +583,7 @@
         display: block;
         width: 100%;
         max-width: 100%;
-        padding-right: 2.5mm;
+        padding-right: 4mm;
         break-inside: avoid;
         page-break-inside: avoid;
       }
@@ -1373,6 +1380,7 @@
             <span>${formatBath(total)}</span>
           </div>
           <div class="ticket-footer">${footerHtml}</div>
+          <div class="ticket-feed-spacer">.</div>
         `;
         document.body.classList.remove("printing-qr-a4");
         const cleanup = () => {

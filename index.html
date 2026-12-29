@@ -481,7 +481,7 @@
       display: flex;
       justify-content: space-between;
       align-items: baseline;
-      gap: 6px;
+      gap: 10px;
       width: 100%;
       font-weight: 700;
     }
@@ -493,6 +493,7 @@
       white-space: nowrap;
       flex-shrink: 0;
       font-variant-numeric: tabular-nums;
+      padding-right: 2mm;
     }
     #ticketPrintSheet .ticket-sub {
       padding-left: 10px;
@@ -504,7 +505,7 @@
       display: flex;
       justify-content: space-between;
       align-items: baseline;
-      gap: 6px;
+      gap: 10px;
       width: 100%;
       font-weight: 800;
       font-size: 1.14em;
@@ -512,15 +513,16 @@
     }
     #ticketPrintSheet .ticket-total span:last-child {
       font-variant-numeric: tabular-nums;
+      padding-right: 2mm;
     }
     #ticketPrintSheet .ticket-footer {
       text-align: center;
       line-height: 1.5;
       margin-top: 10px;
-      padding-bottom: 10mm;
+      padding-bottom: 12mm;
     }
     #ticketPrintSheet .ticket-feed-spacer {
-      height: 36mm;
+      height: 40mm;
       color: #fff;
       font-size: 1px;
       line-height: 1px;
@@ -582,8 +584,9 @@
       body:not(.printing-qr-a4) #ticketPrintSheet {
         display: block;
         width: 100%;
-        max-width: 100%;
-        padding-right: 4mm;
+        max-width: 74mm;
+        margin: 0 auto 0 0;
+        padding: 2mm 6mm 36mm 2mm;
         break-inside: avoid;
         page-break-inside: avoid;
       }
@@ -801,18 +804,18 @@
           <label>โหมดพิมพ์ใบครัว</label>
           <select id="cfgKitchenPrint">
             <option value="auto">อัตโนมัติ (BT ก่อน)</option>
-            <option value="bt">BT 58mm</option>
-            <option value="wired">เครื่องพิมพ์ระบบ (ตั้งค่าที่เครื่อง)</option>
-            <option value="both">BT + เครื่องพิมพ์ระบบ</option>
+            <option value="bt">BT 80mm</option>
+            <option value="wired">เครื่องพิมพ์ระบบ 80mm (ตั้งค่าที่เครื่อง)</option>
+            <option value="both">BT + เครื่องพิมพ์ระบบ 80mm</option>
           </select>
         </div>
         <div class="field">
           <label>โหมดพิมพ์ใบรับเงิน</label>
           <select id="cfgReceiptPrint">
             <option value="auto">อัตโนมัติ (BT ก่อน)</option>
-            <option value="bt">BT 58mm</option>
-            <option value="wired">เครื่องพิมพ์ระบบ (ตั้งค่าที่เครื่อง)</option>
-            <option value="both">BT + เครื่องพิมพ์ระบบ</option>
+            <option value="bt">BT 80mm</option>
+            <option value="wired">เครื่องพิมพ์ระบบ 80mm (ตั้งค่าที่เครื่อง)</option>
+            <option value="both">BT + เครื่องพิมพ์ระบบ 80mm</option>
           </select>
         </div>
       </div>
@@ -1290,7 +1293,7 @@
 
       function makeTicketCanvas(height = 260) {
         const c = document.createElement("canvas");
-        c.width = 384; c.height = height;
+        c.width = 576; c.height = height;
         const ctx = c.getContext("2d");
         ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);
         ctx.fillStyle = "#000"; ctx.textBaseline = "top";
@@ -1298,51 +1301,51 @@
       }
 
       function drawDashedLineOnBand(ctx, width, pad, y) {
-        ctx.save(); ctx.setLineDash([7, 4]); ctx.lineWidth = 2;
+        ctx.save(); ctx.setLineDash([10, 6]); ctx.lineWidth = 2.5;
         ctx.beginPath(); ctx.moveTo(pad, y + 5); ctx.lineTo(width - pad, y + 5); ctx.stroke(); ctx.restore();
       }
 
       async function printTicketByBands(title, tableName, items, total, footerNote) {
-        const width = 384, pad = 16, innerW = width - pad * 2;
+        const width = 576, pad = 24, innerW = width - pad * 2;
         {
-          const { c, ctx } = makeTicketCanvas(220);
-          let y = 10;
-          ctx.font = "bold 28px sans-serif"; ctx.textAlign = "center";
-          wrapCanvasText(ctx, state.shopName, innerW).forEach((line) => { ctx.fillText(line, width / 2, y); y += 36; });
-          ctx.font = "bold 24px sans-serif"; ctx.fillText(`${title} · ${tableName}`, width / 2, y); y += 32;
+          const { c, ctx } = makeTicketCanvas(240);
+          let y = 12;
+          ctx.font = "bold 36px sans-serif"; ctx.textAlign = "center";
+          wrapCanvasText(ctx, state.shopName, innerW).forEach((line) => { ctx.fillText(line, width / 2, y); y += 44; });
+          ctx.font = "bold 30px sans-serif"; ctx.fillText(`${title} · ${tableName}`, width / 2, y); y += 38;
           const timeStr = new Date().toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" });
-          ctx.font = "bold 20px sans-serif"; ctx.fillText(`เวลา ${timeStr} น.`, width / 2, y); y += 30;
-          drawDashedLineOnBand(ctx, width, pad, y); y += 20;
+          ctx.font = "bold 24px sans-serif"; ctx.fillText(`เวลา ${timeStr} น.`, width / 2, y); y += 34;
+          drawDashedLineOnBand(ctx, width, pad, y); y += 22;
           await writeBtBytes(canvasToRasterBand(c, y, true, false)); await sleep(160);
         }
         for (let i = 0; i < items.length; i++) {
           const x = items[i], qty = Number(x.qty || 1), priceStr = formatBath(x.totalPrice);
-          const { c, ctx } = makeTicketCanvas(340);
-          let y = 4;
-          ctx.font = "bold 24px sans-serif";
-          const priceW = ctx.measureText(priceStr).width + 18;
-          const nameLines = wrapCanvasText(ctx, `${qty}x ${x.name}`, Math.max(120, innerW - priceW));
+          const { c, ctx } = makeTicketCanvas(380);
+          let y = 6;
+          ctx.font = "bold 30px sans-serif";
+          const priceW = ctx.measureText(priceStr).width + 24;
+          const nameLines = wrapCanvasText(ctx, `${qty}x ${x.name}`, Math.max(180, innerW - priceW));
           ctx.textAlign = "left";
           nameLines.forEach((line, idx) => {
             ctx.fillText(line, pad, y);
             if (idx === 0) { ctx.textAlign = "right"; ctx.fillText(priceStr, width - pad, y); ctx.textAlign = "left"; }
-            y += 34;
+            y += 40;
           });
           const opts = (x.options || []).map((o) => o.label).filter(Boolean).join(", ");
-          if (opts) { ctx.font = "bold 22px sans-serif"; wrapCanvasText(ctx, opts, innerW - 32).forEach((line, idx) => { ctx.fillText(`${idx === 0 ? "└ " : "  "}${line}`, pad + 8, y); y += 32; }); }
-          if (x.note) { ctx.font = "bold 21px sans-serif"; wrapCanvasText(ctx, `หมายเหตุ: ${x.note}`, innerW - 32).forEach((line) => { ctx.fillText(`  * ${line}`, pad + 8, y); y += 30; }); }
+          if (opts) { ctx.font = "bold 26px sans-serif"; wrapCanvasText(ctx, opts, innerW - 40).forEach((line, idx) => { ctx.fillText(`${idx === 0 ? "└ " : "  "}${line}`, pad + 10, y); y += 36; }); }
+          if (x.note) { ctx.font = "bold 25px sans-serif"; wrapCanvasText(ctx, `หมายเหตุ: ${x.note}`, innerW - 40).forEach((line) => { ctx.fillText(`  * ${line}`, pad + 10, y); y += 34; }); }
           y += 14;
           await writeBtBytes(canvasToRasterBand(c, y, false, false)); await sleep(i === items.length - 1 ? 320 : 160);
         }
         {
-          const { c, ctx } = makeTicketCanvas(300);
-          let y = 4;
-          drawDashedLineOnBand(ctx, width, pad, y); y += 22;
-          ctx.font = "bold 28px sans-serif"; ctx.textAlign = "left"; ctx.fillText("รวมทั้งสิ้น", pad, y);
-          ctx.textAlign = "right"; ctx.fillText(formatBath(total), width - pad, y); y += 46;
-          ctx.textAlign = "center"; ctx.font = "bold 23px sans-serif";
-          wrapCanvasText(ctx, footerNote, innerW - 12).forEach((line) => { ctx.fillText(line, width / 2, y); y += 34; });
-          y += 32;
+          const { c, ctx } = makeTicketCanvas(340);
+          let y = 6;
+          drawDashedLineOnBand(ctx, width, pad, y); y += 24;
+          ctx.font = "bold 34px sans-serif"; ctx.textAlign = "left"; ctx.fillText("รวมทั้งสิ้น", pad, y);
+          ctx.textAlign = "right"; ctx.fillText(formatBath(total), width - pad, y); y += 52;
+          ctx.textAlign = "center"; ctx.font = "bold 28px sans-serif";
+          wrapCanvasText(ctx, footerNote, innerW - 16).forEach((line) => { ctx.fillText(line, width / 2, y); y += 38; });
+          y += 40;
           await writeBtBytes(canvasToRasterBand(c, y, true, true)); await sleep(240);
         }
       }

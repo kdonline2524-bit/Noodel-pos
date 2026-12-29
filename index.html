@@ -350,7 +350,6 @@
     .m-opt-rows { display: flex; flex-direction: column; gap: 6px; }
     .m-opt-row { display: grid; grid-template-columns: 1fr 96px 38px; gap: 6px; align-items: center; }
 
-    /* Move Table Grid */
     .move-table-grid {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -493,10 +492,10 @@
       body:not(.printing-qr-a4) > *:not(#ticketPrintSheet) { display: none !important; }
       body:not(.printing-qr-a4) #ticketPrintSheet {
         display: block;
-        width: 66mm;
+        width: 72mm;
         max-width: 100%;
         margin: 0 auto;
-        padding: 4mm 3mm 18mm;
+        padding: 3mm 2mm 14mm;
         font-family: system-ui, -apple-system, sans-serif;
         color: #000;
         font-size: 13.5px;
@@ -508,7 +507,7 @@
         break-inside: avoid;
         page-break-inside: avoid;
       }
-      @page { size: auto; margin: 4mm; }
+      @page { size: auto; margin: 3mm; }
     }
   </style>
 </head>
@@ -551,7 +550,7 @@
       <div class="bill-actions-grid staff-only">
         <button class="btn" id="btnPrintKitchen">พิมพ์ใบออเดอร์ (ครัว)</button>
         <button class="btn" id="btnShowQr">QR รับเงิน</button>
-        <button class="btn" id="btnPrintReceipt">พิมพ์ใบเสร็จ</button>
+        <button class="btn" id="btnPrintReceipt">พิมพ์ใบรับเงิน</button>
         <button class="btn btn-primary" id="btnCheckout">ชำระเงิน / บันทึกบิล</button>
       </div>
       <div class="bill-actions-grid staff-only">
@@ -721,16 +720,16 @@
           <select id="cfgKitchenPrint">
             <option value="auto">อัตโนมัติ (BT ก่อน)</option>
             <option value="bt">BT 58mm</option>
-            <option value="wired">สาย 80mm</option>
+            <option value="wired">RawBT สาย 80mm (ตรง)</option>
             <option value="both">ทั้ง 2 เครื่องพร้อมกัน</option>
           </select>
         </div>
         <div class="field">
-          <label>โหมดพิมพ์ใบเสร็จ</label>
+          <label>โหมดพิมพ์ใบรับเงิน</label>
           <select id="cfgReceiptPrint">
             <option value="auto">อัตโนมัติ (BT ก่อน)</option>
             <option value="bt">BT 58mm</option>
-            <option value="wired">สาย 80mm</option>
+            <option value="wired">RawBT สาย 80mm (ตรง)</option>
             <option value="both">ทั้ง 2 เครื่องพร้อมกัน</option>
           </select>
         </div>
@@ -741,6 +740,12 @@
             <option value="58">58mm</option>
           </select>
         </div>
+      </div>
+      <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+        <label style="display:inline-flex; gap:6px; align-items:center; font-size:13px; font-weight:600; cursor:pointer;">
+          <input type="checkbox" id="cfgRawbtDirect" />
+          ส่งภาพเข้า RawBT ตรงบน Android (ข้ามหน้าพรีวิวระบบ)
+        </label>
       </div>
 
       <div class="backup-box">
@@ -968,7 +973,7 @@
       let shopLogoDataUrl = localStorage.getItem(KEY_LOGO) || "";
       let tableQueues = safeReadJson(KEY_TABLE_QUEUES, {});
       let printCfg = Object.assign(
-        { kitchen: "auto", receipt: "auto", wiredWidthMm: 80 },
+        { kitchen: "auto", receipt: "auto", wiredWidthMm: 80, rawbtDirect: true },
         safeReadJson(KEY_PRINT_CFG, {})
       );
       let searchQuery = "";
@@ -990,6 +995,7 @@
       function formatBath(n) { return `${Number(n || 0).toLocaleString("th-TH")} ฿`; }
       const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       function savePrintCfg() { localStorage.setItem(KEY_PRINT_CFG, JSON.stringify(printCfg)); }
+      function isAndroidDevice() { return /Android/i.test(navigator.userAgent || ""); }
 
       function normalizePaymentMethod(m) {
         return m === "cash" ? "cash" : "transfer";
@@ -998,7 +1004,6 @@
         return normalizePaymentMethod(m) === "cash" ? "เงินสด" : "เงินโอน";
       }
 
-      /* Daily & Per-Bill Queue Lock */
       function getTodayQueueKey() {
         const now = new Date();
         return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
@@ -1068,7 +1073,7 @@
         });
       }
 
-      /* Bluetooth + Wired 80mm Dual Printing */
+      /* Bluetooth + RawBT Image Direct + Wired Fallback */
       async function connectBluetoothPrinter() {
         if (!navigator.bluetooth) return alert("เบราว์เซอร์นี้ไม่รองรับ Web Bluetooth");
         const knownServices = [
@@ -1159,6 +1164,131 @@
         ctx.beginPath(); ctx.moveTo(pad, y + 5); ctx.lineTo(width - pad, y + 5); ctx.stroke(); ctx.restore();
       }
 
+      function buildReceiptImageDataUrl(title, tableName, items, total, footerNote) {
+        const is58 = Number(printCfg.wiredWidthMm) === 58;
+        const width = is58 ? 384 : 576;
+        const pad = is58 ? 18 : 28;
+        const innerW = width - pad * 2;
+        const timeStr = new Date().toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" });
+
+        const measureCanvas = document.createElement("canvas");
+        const mctx = measureCanvas.getContext("2d");
+        const titleFont = is58 ? "bold 28px sans-serif" : "bold 36px sans-serif";
+        const subFont = is58 ? "bold 23px sans-serif" : "bold 28px sans-serif";
+        const itemFont = is58 ? "bold 24px sans-serif" : "bold 30px sans-serif";
+        const optFont = is58 ? "21px sans-serif" : "26px sans-serif";
+        const totalFont = is58 ? "bold 28px sans-serif" : "bold 36px sans-serif";
+
+        let estH = 260;
+        items.forEach((x) => {
+          mctx.font = itemFont;
+          const priceW = mctx.measureText(formatBath(x.totalPrice)).width + 24;
+          const nameLines = wrapCanvasText(mctx, `${Number(x.qty || 1)}x ${x.name}`, Math.max(120, innerW - priceW));
+          estH += nameLines.length * (is58 ? 34 : 42) + 14;
+          const opts = (x.options || []).map((o) => o.label).filter(Boolean).join(", ");
+          if (opts) {
+            mctx.font = optFont;
+            estH += wrapCanvasText(mctx, opts, innerW - 36).length * (is58 ? 30 : 36);
+          }
+          if (x.note) {
+            mctx.font = optFont;
+            estH += wrapCanvasText(mctx, `หมายเหตุ: ${x.note}`, innerW - 36).length * (is58 ? 30 : 36);
+          }
+        });
+
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = Math.max(420, estH);
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, width, canvas.height);
+        ctx.fillStyle = "#000000";
+        ctx.textBaseline = "top";
+
+        let y = 24;
+        ctx.textAlign = "center";
+        ctx.font = titleFont;
+        wrapCanvasText(ctx, state.shopName, innerW).forEach((line) => {
+          ctx.fillText(line, width / 2, y);
+          y += is58 ? 36 : 46;
+        });
+
+        ctx.font = subFont;
+        ctx.fillText(`${title} · ${tableName}`, width / 2, y);
+        y += is58 ? 32 : 40;
+        ctx.font = optFont;
+        ctx.fillText(`เวลา ${timeStr} น.`, width / 2, y);
+        y += is58 ? 36 : 44;
+
+        drawDashedLineOnBand(ctx, width, pad, y);
+        y += 22;
+
+        items.forEach((x) => {
+          const qty = Number(x.qty || 1);
+          const priceStr = formatBath(x.totalPrice);
+          ctx.font = itemFont;
+          const priceW = ctx.measureText(priceStr).width + 24;
+          const nameLines = wrapCanvasText(ctx, `${qty}x ${x.name}`, Math.max(120, innerW - priceW));
+          ctx.textAlign = "left";
+          nameLines.forEach((line, idx) => {
+            ctx.fillText(line, pad, y);
+            if (idx === 0) {
+              ctx.textAlign = "right";
+              ctx.fillText(priceStr, width - pad, y);
+              ctx.textAlign = "left";
+            }
+            y += is58 ? 34 : 42;
+          });
+
+          const opts = (x.options || []).map((o) => o.label).filter(Boolean).join(", ");
+          if (opts) {
+            ctx.font = optFont;
+            wrapCanvasText(ctx, opts, innerW - 36).forEach((line, idx) => {
+              ctx.fillText(`${idx === 0 ? "└ " : "  "}${line}`, pad + 14, y);
+              y += is58 ? 30 : 36;
+            });
+          }
+          if (x.note) {
+            ctx.font = optFont;
+            wrapCanvasText(ctx, `หมายเหตุ: ${x.note}`, innerW - 36).forEach((line) => {
+              ctx.fillText(`  * ${line}`, pad + 14, y);
+              y += is58 ? 30 : 36;
+            });
+          }
+          y += 12;
+        });
+
+        drawDashedLineOnBand(ctx, width, pad, y);
+        y += 22;
+
+        ctx.font = totalFont;
+        ctx.textAlign = "left";
+        ctx.fillText("รวมทั้งสิ้น", pad, y);
+        ctx.textAlign = "right";
+        ctx.fillText(formatBath(total), width - pad, y);
+        y += is58 ? 48 : 58;
+
+        ctx.textAlign = "center";
+        ctx.font = subFont;
+        wrapCanvasText(ctx, footerNote, innerW - 16).forEach((line) => {
+          ctx.fillText(line, width / 2, y);
+          y += is58 ? 34 : 42;
+        });
+
+        y += is58 ? 72 : 92;
+        const cropped = document.createElement("canvas");
+        cropped.width = width;
+        cropped.height = Math.min(canvas.height, y);
+        cropped.getContext("2d").drawImage(canvas, 0, 0);
+        return cropped.toDataURL("image/png");
+      }
+
+      function sendReceiptDirectToRawBT(title, tableName, items, total, footerNote) {
+        const dataUrl = buildReceiptImageDataUrl(title, tableName, items, total, footerNote);
+        const base64 = dataUrl.replace(/^data:image\/png;base64,/, "");
+        location.href = `rawbt:base64,${base64}`;
+      }
+
       async function printTicketByBands(title, tableName, items, total, footerNote) {
         const width = 384, pad = 10, innerW = width - pad * 2;
         {
@@ -1205,10 +1335,14 @@
       }
 
       function openWiredTicketPrint(title, tableName, items, total, footerNote) {
+        if (printCfg.rawbtDirect !== false && isAndroidDevice()) {
+          sendReceiptDirectToRawBT(title, tableName, items, total, footerNote);
+          return;
+        }
         const sheet = document.getElementById("ticketPrintSheet");
         if (!sheet) return;
         const is58 = Number(printCfg.wiredWidthMm) === 58;
-        sheet.style.width = is58 ? "50mm" : "66mm";
+        sheet.style.width = is58 ? "54mm" : "72mm";
         const timeStr = new Date().toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" });
         const rowsHtml = items.map((x) => {
           const opts = (x.options || []).map((o) => o.label).filter(Boolean).join(", ");
@@ -1252,7 +1386,7 @@
         isPrintingTicket = true;
         const total = items.reduce((s, x) => s + Number(x.totalPrice || 0), 0);
         const queueNo = mode === "kitchen" ? getOrAssignTableQueueNumber(state.activeTable, items) : null;
-        const title = mode === "kitchen" ? "ใบรับออเดอร์ (ครัว)" : "ใบเสร็จรับเงิน";
+        const title = mode === "kitchen" ? "ใบรับออเดอร์ (ครัว)" : "ใบรับเงิน";
         const footer = mode === "kitchen" ? `คิวที่ ${queueNo}` : "ก๋วยเตี๋ยวเรือแม่สายบัว ขอบคุณค่ะ";
         const pref = mode === "kitchen" ? printCfg.kitchen : printCfg.receipt;
         const errors = [];
@@ -1616,7 +1750,7 @@
         if (hasDraft || hasOpenBill) { saveMenuDraft(); saveBills(); e.preventDefault(); e.returnValue = ""; }
       });
 
-      /* Option Modal (Toggleable Radio on Label + Checkbox) */
+      /* Option Modal */
       const optModal = document.getElementById("posOptionModal"); let currentItem = null, currentQty = 1;
       function calcOptTotal() { if (!currentItem) return 0; let extra = 0; document.querySelectorAll("#posOptBody input:checked").forEach((i) => { extra += Number(i.dataset.price || 0); }); return (Number(currentItem.price || 0) + extra) * currentQty; }
       function syncOptSelectionStyles(grid) {
@@ -1642,24 +1776,15 @@
             lbl.innerHTML = `<span class="pos-opt-choice-left"><input type="${isMulti ? "checkbox" : "radio"}" name="g_${gi}" value="${o.label}" data-price="${Number(o.price || 0)}" /><span>${o.label}</span></span><span class="pos-opt-choice-price">${Number(o.price || 0) > 0 ? `+${o.price} ฿` : "0 ฿"}</span>`;
             const inp = lbl.querySelector("input");
             if (!isMulti) {
-              lbl.addEventListener("pointerdown", () => {
-                lbl.dataset.wasChecked = inp.checked ? "1" : "0";
-              });
+              lbl.addEventListener("pointerdown", () => { lbl.dataset.wasChecked = inp.checked ? "1" : "0"; });
               lbl.addEventListener("click", (e) => {
                 if (lbl.dataset.wasChecked === "1") {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  inp.checked = false;
-                  lbl.dataset.wasChecked = "0";
-                  syncOptSelectionStyles(grid);
-                  updateOptSubmitLabel();
+                  e.preventDefault(); e.stopPropagation(); inp.checked = false; lbl.dataset.wasChecked = "0";
+                  syncOptSelectionStyles(grid); updateOptSubmitLabel();
                 }
               });
             }
-            inp.onchange = () => {
-              syncOptSelectionStyles(grid);
-              updateOptSubmitLabel();
-            };
+            inp.onchange = () => { syncOptSelectionStyles(grid); updateOptSubmitLabel(); };
             grid.appendChild(lbl);
           });
           body.appendChild(wrap);
@@ -1867,10 +1992,7 @@
         if (!ok) return;
         try {
           if (state.dbUrl) {
-            const res = await fetch(
-              `${normalizeDbUrl(state.dbUrl)}/salesHistory/${encodeURIComponent(saleId)}.json`,
-              { method: "DELETE" }
-            );
+            const res = await fetch(`${normalizeDbUrl(state.dbUrl)}/salesHistory/${encodeURIComponent(saleId)}.json`, { method: "DELETE" });
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
           }
           state.salesHistory = (state.salesHistory || []).filter((s) => String(s.id) !== String(saleId));
@@ -1886,10 +2008,7 @@
         const total = rows.reduce((a, r) => a + Number(r.total || 0), 0);
         const transferTotal = rows.filter((r) => normalizePaymentMethod(r.paymentMethod) === "transfer").reduce((a, r) => a + Number(r.total || 0), 0);
         const cashTotal = rows.filter((r) => normalizePaymentMethod(r.paymentMethod) === "cash").reduce((a, r) => a + Number(r.total || 0), 0);
-        const qty = rows.reduce((sum, r) => {
-          const items = Array.isArray(r.items) ? r.items : [];
-          return sum + items.reduce((q, x) => q + Number(x.qty || 1), 0);
-        }, 0);
+        const qty = rows.reduce((sum, r) => sum + (Array.isArray(r.items) ? r.items : []).reduce((q, x) => q + Number(x.qty || 1), 0), 0);
         return { count, total, transferTotal, cashTotal, qty };
       }
 
@@ -1898,17 +2017,12 @@
         const pickedDate = repDatePicker.value || toLocalDateKey(new Date());
         const dayKey = pickedDate;
         const monthKey = isDay ? pickedDate.slice(0, 7) : (repMonthPicker.value || pickedDate.slice(0, 7));
-
         const allSales = state.salesHistory || [];
-        const dayRows = allSales.filter((s) => toLocalDateKey(s.createdAt) === dayKey);
-        const monthRows = allSales.filter((s) => toLocalDateKey(s.createdAt).startsWith(monthKey));
-
-        const dayStat = sumSalesRows(dayRows);
-        const monthStat = sumSalesRows(monthRows);
+        const dayStat = sumSalesRows(allSales.filter((s) => toLocalDateKey(s.createdAt) === dayKey));
+        const monthStat = sumSalesRows(allSales.filter((s) => toLocalDateKey(s.createdAt).startsWith(monthKey)));
         const activeStat = isDay ? dayStat : monthStat;
         const avgTotal = activeStat.count ? Math.round(activeStat.total / activeStat.count) : 0;
         const lastQueue = getCurrentQueueCountForDate(dayKey);
-
         const text = [
           `📊 สรุปปิดกะ ${state.shopName}`,
           `📅 วันที่: ${dayKey}`,
@@ -1919,92 +2033,44 @@
           `📈 เฉลี่ยต่อบิล: ${formatBath(avgTotal)}`,
           `🔢 เลขคิวล่าสุดของวัน: ${lastQueue}`
         ].join("\n");
-
-        return {
-          label: isDay ? `รายวัน ${dayKey}` : `รายเดือน ${monthKey}`,
-          isDay,
-          dayKey,
-          monthKey,
-          dayTotal: dayStat.total,
-          dayTransferTotal: dayStat.transferTotal,
-          dayCashTotal: dayStat.cashTotal,
-          dayCount: dayStat.count,
-          dayQty: dayStat.qty,
-          monthTotal: monthStat.total,
-          monthTransferTotal: monthStat.transferTotal,
-          monthCashTotal: monthStat.cashTotal,
-          monthCount: monthStat.count,
-          monthQty: monthStat.qty,
-          avgTotal,
-          lastQueue,
-          text
-        };
+        return { label: isDay ? `รายวัน ${dayKey}` : `รายเดือน ${monthKey}`, isDay, dayKey, monthKey, dayTotal: dayStat.total, dayTransferTotal: dayStat.transferTotal, dayCashTotal: dayStat.cashTotal, dayCount: dayStat.count, dayQty: dayStat.qty, monthTotal: monthStat.total, monthTransferTotal: monthStat.transferTotal, monthCashTotal: monthStat.cashTotal, monthCount: monthStat.count, monthQty: monthStat.qty, avgTotal, lastQueue, text };
       }
 
       function copyReportSummary(payload) {
-        const text = payload.text || [
-          `${state.shopName} (${payload.label})`,
-          `ยอดรายวัน (${payload.dayKey || "-"}): ${formatBath(payload.dayTotal)} (${payload.dayCount} บิล · ${payload.dayQty} ชิ้น)`,
-          `ยอดรายเดือน (${payload.monthKey || "-"}): ${formatBath(payload.monthTotal)} (${payload.monthCount} บิล · ${payload.monthQty} ชิ้น)`,
-          `เฉลี่ย/บิล (${payload.isDay ? "รายวัน" : "รายเดือน"}): ${formatBath(payload.avgTotal)}`
-        ].join("\n");
-
+        const text = payload.text || "";
         if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(text)
-            .then(() => alert("คัดลอกตัวเลขสรุปแล้ว"))
-            .catch(() => prompt("คัดลอกข้อความสรุป:", text));
+          navigator.clipboard.writeText(text).then(() => alert("คัดลอกตัวเลขสรุปแล้ว")).catch(() => prompt("คัดลอกข้อความสรุป:", text));
         } else {
           prompt("คัดลอกข้อความสรุป:", text);
         }
       }
 
       async function shareShiftSummaryToLine() {
-        await pullSalesHistory();
-        renderReport();
+        await pullSalesHistory(); renderReport();
         const payload = getCurrentShiftSummaryPayload();
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          try { await navigator.clipboard.writeText(payload.text); } catch {}
-        }
+        if (navigator.clipboard && navigator.clipboard.writeText) { try { await navigator.clipboard.writeText(payload.text); } catch {} }
         window.open(`https://line.me/R/msg/text/?${encodeURIComponent(payload.text)}`, "_blank", "noopener,noreferrer");
       }
 
       async function printShiftSummaryTicket() {
         if (isPrintingTicket) return;
-        await pullSalesHistory();
-        renderReport();
+        await pullSalesHistory(); renderReport();
         const p = getCurrentShiftSummaryPayload();
         isPrintingTicket = true;
         const items = [
           { qty: p.dayCount, name: `บิลรายวัน (${p.dayQty} ชิ้น)`, totalPrice: p.dayTotal, options: [], note: `โอน ${formatBath(p.dayTransferTotal)} / สด ${formatBath(p.dayCashTotal)} · คิว ${p.lastQueue}` },
           { qty: p.monthCount, name: `สะสมเดือน ${p.monthKey}`, totalPrice: p.monthTotal, options: [], note: `โอน ${formatBath(p.monthTransferTotal)} / สด ${formatBath(p.monthCashTotal)}` }
         ];
-        const title = "ใบสรุปปิดกะ";
-        const tableName = p.dayKey;
-        const total = p.dayTotal;
-        const footer = `เฉลี่ย/บิล ${formatBath(p.avgTotal)} · ปิดกะเรียบร้อย`;
+        const title = "ใบสรุปปิดกะ", tableName = p.dayKey, total = p.dayTotal, footer = `เฉลี่ย/บิล ${formatBath(p.avgTotal)} · ปิดกะเรียบร้อย`;
         const pref = printCfg.receipt || "auto";
-
         try {
           if (pref === "both") {
-            if (btCharacteristic) {
-              try { await printTicketByBands(title, tableName, items, total, footer); } catch {}
-            }
-            openWiredTicketPrint(title, tableName, items, total, footer);
-            return;
+            if (btCharacteristic) { try { await printTicketByBands(title, tableName, items, total, footer); } catch {} }
+            openWiredTicketPrint(title, tableName, items, total, footer); return;
           }
-          if (pref === "bt") {
-            if (!btCharacteristic) throw new Error("ยังไม่ได้เชื่อมต่อเครื่องพิมพ์บลูทูธ");
-            await printTicketByBands(title, tableName, items, total, footer);
-            return;
-          }
-          if (pref === "wired") {
-            openWiredTicketPrint(title, tableName, items, total, footer);
-            return;
-          }
-          if (btCharacteristic) {
-            await printTicketByBands(title, tableName, items, total, footer);
-            return;
-          }
+          if (pref === "bt") { if (!btCharacteristic) throw new Error("ยังไม่ได้เชื่อมต่อเครื่องพิมพ์บลูทูธ"); await printTicketByBands(title, tableName, items, total, footer); return; }
+          if (pref === "wired") { openWiredTicketPrint(title, tableName, items, total, footer); return; }
+          if (btCharacteristic) { await printTicketByBands(title, tableName, items, total, footer); return; }
           openWiredTicketPrint(title, tableName, items, total, footer);
         } catch (err) {
           alert(`พิมพ์ใบสรุปปิดกะไม่สำเร็จ: ${err && err.message ? err.message : err}`);
@@ -2018,100 +2084,52 @@
         const pickedDate = repDatePicker.value || toLocalDateKey(new Date());
         const dayKey = pickedDate;
         const monthKey = isDay ? pickedDate.slice(0, 7) : (repMonthPicker.value || pickedDate.slice(0, 7));
-
         const allSales = state.salesHistory || [];
         const dayRows = allSales.filter((s) => toLocalDateKey(s.createdAt) === dayKey);
         const monthRows = allSales.filter((s) => toLocalDateKey(s.createdAt).startsWith(monthKey));
         const activeRows = isDay ? dayRows : monthRows;
-
-        const dayStat = sumSalesRows(dayRows);
-        const monthStat = sumSalesRows(monthRows);
-        const activeStat = isDay ? dayStat : monthStat;
+        const dayStat = sumSalesRows(dayRows), monthStat = sumSalesRows(monthRows), activeStat = isDay ? dayStat : monthStat;
         const avgTotal = activeStat.count ? Math.round(activeStat.total / activeStat.count) : 0;
 
         const summaryEl = document.getElementById("repSummary");
-        summaryEl.style.gridTemplateColumns = "repeat(2, minmax(0, 1fr))";
         summaryEl.innerHTML = `
-          <div class="bill-item">
-            <div class="bill-sub">ยอดรายวัน (${dayKey || "-"})</div>
-            <div style="font-size:21px; font-weight:800; color:var(--accent-dark);">${formatBath(dayStat.total)}</div>
-            <div class="bill-sub">${dayStat.count} บิล · ${dayStat.qty} ชิ้น</div>
-            <div class="bill-sub">โอน ${formatBath(dayStat.transferTotal)} · สด ${formatBath(dayStat.cashTotal)}</div>
-          </div>
-          <div class="bill-item">
-            <div class="bill-sub">ยอดรายเดือน (${monthKey || "-"})</div>
-            <div style="font-size:21px; font-weight:800; color:#0f172a;">${formatBath(monthStat.total)}</div>
-            <div class="bill-sub">${monthStat.count} บิล · ${monthStat.qty} ชิ้น</div>
-            <div class="bill-sub">โอน ${formatBath(monthStat.transferTotal)} · สด ${formatBath(monthStat.cashTotal)}</div>
-          </div>
-          <div class="bill-item">
-            <div class="bill-sub">เฉลี่ยต่อบิล (${isDay ? "รายวัน" : "รายเดือน"})</div>
-            <div style="font-size:17px; font-weight:700;">${formatBath(avgTotal)}</div>
-          </div>
-          <div class="bill-item" style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
-            <div>
-              <div class="bill-sub">กำลังดูรายการ</div>
-              <div style="font-size:14px; font-weight:700;">${isDay ? `รายวัน ${dayKey}` : `รายเดือน ${monthKey}`}</div>
-            </div>
-            <button type="button" class="btn" id="btnCopyReportSummary">คัดลอกสรุป</button>
-          </div>
+          <div class="bill-item"><div class="bill-sub">ยอดรายวัน (${dayKey || "-"})</div><div style="font-size:21px; font-weight:800; color:var(--accent-dark);">${formatBath(dayStat.total)}</div><div class="bill-sub">${dayStat.count} บิล · ${dayStat.qty} ชิ้น</div><div class="bill-sub">โอน ${formatBath(dayStat.transferTotal)} · สด ${formatBath(dayStat.cashTotal)}</div></div>
+          <div class="bill-item"><div class="bill-sub">ยอดรายเดือน (${monthKey || "-"})</div><div style="font-size:21px; font-weight:800; color:#0f172a;">${formatBath(monthStat.total)}</div><div class="bill-sub">${monthStat.count} บิล · ${monthStat.qty} ชิ้น</div><div class="bill-sub">โอน ${formatBath(monthStat.transferTotal)} · สด ${formatBath(monthStat.cashTotal)}</div></div>
+          <div class="bill-item"><div class="bill-sub">เฉลี่ยต่อบิล (${isDay ? "รายวัน" : "รายเดือน"})</div><div style="font-size:17px; font-weight:700;">${formatBath(avgTotal)}</div></div>
+          <div class="bill-item" style="display:flex; align-items:center; justify-content:space-between; gap:8px;"><div><div class="bill-sub">กำลังดูรายการ</div><div style="font-size:14px; font-weight:700;">${isDay ? `รายวัน ${dayKey}` : `รายเดือน ${monthKey}`}</div></div><button type="button" class="btn" id="btnCopyReportSummary">คัดลอกสรุป</button></div>
         `;
-
-        document.getElementById("btnCopyReportSummary").onclick = () =>
-          copyReportSummary(getCurrentShiftSummaryPayload());
+        document.getElementById("btnCopyReportSummary").onclick = () => copyReportSummary(getCurrentShiftSummaryPayload());
 
         const list = document.getElementById("repList");
         list.innerHTML = activeRows.length ? "" : `<div class="bill-sub">ไม่พบบิลในช่วงที่เลือก</div>`;
-
         activeRows.forEach((r) => {
           const items = Array.isArray(r.items) ? r.items : [];
           const qtyInBill = items.reduce((q, x) => q + Number(x.qty || 1), 0);
           const payLabel = paymentMethodLabel(r.paymentMethod);
-          const div = document.createElement("div");
-          div.className = "bill-item";
-          const detailHtml = items.length
-            ? items.map((x) => {
-                const opts = (x.options || []).map((o) => o.label).filter(Boolean).join(", ");
-                const extra = [opts, x.note].filter(Boolean).join(" · ");
-                return `<div class="bill-sub" style="margin-top:4px;">• ${Number(x.qty || 1)}x ${x.name} (${formatBath(x.totalPrice)})${extra ? ` — ${extra}` : ""}</div>`;
-              }).join("")
-            : `<div class="bill-sub" style="margin-top:4px;">ไม่มีรายละเอียดรายการ</div>`;
-
-          div.innerHTML = `
-            <div class="bill-top" style="cursor:pointer;">
-              <span>${r.table} · ${formatBath(r.total)} <span style="font-size:12px; font-weight:600; color:var(--muted);">(${payLabel} · ${qtyInBill} ชิ้น · ดูรายการ)</span></span>
-              <span class="bill-top-right">
-                <span style="font-size:12px; color:var(--muted);">${new Date(r.createdAt).toLocaleString("th-TH")}</span>
-                <button type="button" class="btn-mini-del">ลบ</button>
-              </span>
-            </div>
-            <div class="sale-detail" style="display:none; margin-top:6px; padding-top:6px; border-top:1px dashed var(--border);">${detailHtml}</div>
-          `;
+          const div = document.createElement("div"); div.className = "bill-item";
+          const detailHtml = items.length ? items.map((x) => {
+            const opts = (x.options || []).map((o) => o.label).filter(Boolean).join(", ");
+            const extra = [opts, x.note].filter(Boolean).join(" · ");
+            return `<div class="bill-sub" style="margin-top:4px;">• ${Number(x.qty || 1)}x ${x.name} (${formatBath(x.totalPrice)})${extra ? ` — ${extra}` : ""}</div>`;
+          }).join("") : `<div class="bill-sub" style="margin-top:4px;">ไม่มีรายละเอียดรายการ</div>`;
+          div.innerHTML = `<div class="bill-top" style="cursor:pointer;"><span>${r.table} · ${formatBath(r.total)} <span style="font-size:12px; font-weight:600; color:var(--muted);">(${payLabel} · ${qtyInBill} ชิ้น · ดูรายการ)</span></span><span class="bill-top-right"><span style="font-size:12px; color:var(--muted);">${new Date(r.createdAt).toLocaleString("th-TH")}</span><button type="button" class="btn-mini-del">ลบ</button></span></div><div class="sale-detail" style="display:none; margin-top:6px; padding-top:6px; border-top:1px dashed var(--border);">${detailHtml}</div>`;
           const detailEl = div.querySelector(".sale-detail");
-          div.querySelector(".bill-top").onclick = () => {
-            detailEl.style.display = detailEl.style.display === "none" ? "block" : "none";
-          };
-          const delBtn = div.querySelector(".btn-mini-del");
-          delBtn.onclick = (e) => {
-            e.stopPropagation();
-            deleteSaleRecord(r.id, r.table, r.total);
-          };
+          div.querySelector(".bill-top").onclick = () => { detailEl.style.display = detailEl.style.display === "none" ? "block" : "none"; };
+          div.querySelector(".btn-mini-del").onclick = (e) => { e.stopPropagation(); deleteSaleRecord(r.id, r.table, r.total); };
           list.appendChild(div);
         });
       }
 
       document.getElementById("btnOpenReport").onclick = async () => {
         const now = new Date();
-        repDatePicker.value = toLocalDateKey(now);
-        repMonthPicker.value = toLocalDateKey(now).slice(0, 7);
-        await pullSalesHistory();
-        renderReport();
-        reportModal.classList.add("is-open");
+        repDatePicker.value = toLocalDateKey(now); repMonthPicker.value = toLocalDateKey(now).slice(0, 7);
+        await pullSalesHistory(); renderReport(); reportModal.classList.add("is-open");
       };
       document.getElementById("btnCloseReport").onclick = () => reportModal.classList.remove("is-open");
       document.getElementById("repTabDay").onclick = () => { reportMode = "day"; repDatePicker.style.display = ""; repMonthPicker.style.display = "none"; renderReport(); };
       document.getElementById("repTabMonth").onclick = () => { reportMode = "month"; repDatePicker.style.display = "none"; repMonthPicker.style.display = ""; renderReport(); };
-      repDatePicker.onchange = renderReport; repMonthPicker.onchange = renderReport; document.getElementById("btnPullSalesCloud").onclick = async () => { await pullSalesHistory(); renderReport(); };
+      repDatePicker.onchange = renderReport; repMonthPicker.onchange = renderReport;
+      document.getElementById("btnPullSalesCloud").onclick = async () => { await pullSalesHistory(); renderReport(); };
       document.getElementById("btnShiftSummaryLine").onclick = shareShiftSummaryToLine;
       document.getElementById("btnPrintShiftSummary").onclick = printShiftSummaryTicket;
 
@@ -2143,54 +2161,36 @@
         reader.readAsText(file); importInput.value = "";
       };
 
-      /* Move Table Modal (Tap to Select) */
+      /* Move Table Modal */
       const moveTableModal = document.getElementById("moveTableModal");
       function moveOpenBillTable(fromTable, toTable) {
         if (!toTable || fromTable === toTable) return;
         const sourceItems = state.openBills[fromTable] || [];
         if (!sourceItems.length) return alert(`ไม่มีรายการให้ย้ายใน ${fromTable}`);
-
         const targetItems = state.openBills[toTable] || [];
-        if (targetItems.length && !confirm(`${toTable} มีรายการอยู่แล้ว ต้องการรวมบิลจาก ${fromTable} เข้าด้วยกันไหม?`)) {
-          return;
-        }
-
+        if (targetItems.length && !confirm(`${toTable} มีรายการอยู่แล้ว ต้องการรวมบิลจาก ${fromTable} เข้าด้วยกันไหม?`)) return;
         state.openBills[toTable] = [...targetItems, ...sourceItems];
         state.openBills[fromTable] = [];
         clearTableQueueNumber(fromTable);
         getOrAssignTableQueueNumber(toTable, state.openBills[toTable]);
-
         state.activeTable = toTable;
-        saveBills();
-        renderTables();
-        renderBill();
-        renderMenu();
-        moveTableModal.classList.remove("is-open");
+        saveBills(); renderTables(); renderBill(); renderMenu(); moveTableModal.classList.remove("is-open");
       }
-
       document.getElementById("btnMoveTable").onclick = () => {
         const fromTable = state.activeTable;
         const items = state.openBills[fromTable] || [];
         if (!items.length) return alert(`ไม่มีรายการให้ย้ายใน ${fromTable}`);
-
         document.getElementById("moveFromLabel").textContent = fromTable;
-        const grid = document.getElementById("moveTableGrid");
-        grid.innerHTML = "";
-
+        const grid = document.getElementById("moveTableGrid"); grid.innerHTML = "";
         TABLES.filter((t) => t !== fromTable).forEach((t) => {
           const existing = state.openBills[t] || [];
           const existingTotal = existing.reduce((s, x) => s + Number(x.totalPrice || 0), 0);
-          const btn = document.createElement("button");
-          btn.type = "button";
+          const btn = document.createElement("button"); btn.type = "button";
           btn.className = `move-table-btn ${existing.length ? "has-items" : ""}`;
-          btn.innerHTML = `
-            <span>${t}</span>
-            <span class="move-table-sub">${existing.length ? `มีบิล (${formatBath(existingTotal)})` : "ว่าง"}</span>
-          `;
+          btn.innerHTML = `<span>${t}</span><span class="move-table-sub">${existing.length ? `มีบิล (${formatBath(existingTotal)})` : "ว่าง"}</span>`;
           btn.onclick = () => moveOpenBillTable(fromTable, t);
           grid.appendChild(btn);
         });
-
         moveTableModal.classList.add("is-open");
       };
       document.getElementById("btnCloseMoveTable").onclick = () => moveTableModal.classList.remove("is-open");
@@ -2239,6 +2239,7 @@
         document.getElementById("cfgKitchenPrint").value = printCfg.kitchen || "auto";
         document.getElementById("cfgReceiptPrint").value = printCfg.receipt || "auto";
         document.getElementById("cfgWiredWidth").value = String(printCfg.wiredWidthMm || 80);
+        document.getElementById("cfgRawbtDirect").checked = printCfg.rawbtDirect !== false;
         settingsModal.classList.add("is-open");
       };
       document.getElementById("btnCloseSettings").onclick = () => settingsModal.classList.remove("is-open");
@@ -2249,7 +2250,8 @@
         printCfg = {
           kitchen: document.getElementById("cfgKitchenPrint").value || "auto",
           receipt: document.getElementById("cfgReceiptPrint").value || "auto",
-          wiredWidthMm: Number(document.getElementById("cfgWiredWidth").value || 80)
+          wiredWidthMm: Number(document.getElementById("cfgWiredWidth").value || 80),
+          rawbtDirect: Boolean(document.getElementById("cfgRawbtDirect").checked)
         };
         saveConfig(); savePrintCfg(); renderAll(); settingsModal.classList.remove("is-open");
       };

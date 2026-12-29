@@ -391,45 +391,54 @@
     .pos-opt-backdrop {
       position: fixed; inset: 0; background: rgba(15, 23, 42, 0.6);
       backdrop-filter: blur(3px); display: none; align-items: center;
-      justify-content: center; padding: 16px; z-index: 9999;
+      justify-content: center; padding: 12px; z-index: 9999;
     }
     .pos-opt-backdrop.is-open { display: flex; }
     .pos-opt-modal {
-      width: min(940px, 95vw); height: min(640px, 88vh); background: var(--surface);
-      border-radius: 20px; box-shadow: 0 24px 64px rgba(15, 23, 42, 0.34);
-      display: grid; grid-template-columns: 300px minmax(0, 1fr);
+      width: min(880px, 96vw);
+      height: auto;
+      max-height: 90dvh;
+      background: var(--surface);
+      border-radius: 18px;
+      box-shadow: 0 24px 64px rgba(15, 23, 42, 0.34);
+      display: grid;
+      grid-template-columns: 230px minmax(0, 1fr);
       grid-template-rows: auto minmax(0, 1fr) auto;
-      grid-template-areas: "hero header" "hero body" "hero footer"; overflow: hidden;
+      grid-template-areas:
+        "hero header"
+        "hero body"
+        "hero footer";
+      overflow: hidden;
     }
     .pos-opt-hero { grid-area: hero; background: var(--surface-soft); border-right: 1px solid var(--border); display: flex; flex-direction: column; min-height: 0; }
-    .pos-opt-hero-img { width: 100%; height: 230px; object-fit: cover; background: #e2e8f0; flex-shrink: 0; }
-    .pos-opt-meta { padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; }
-    .pos-opt-price-badge { display: inline-flex; width: fit-content; padding: 5px 12px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-dark); border: 1px solid #fed7aa; font-weight: 700; font-size: 14px; }
-    .pos-opt-desc { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.45; }
-    .pos-opt-header { grid-area: header; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 20px; border-bottom: 1px solid #f1f5f9; }
-    .pos-opt-title { margin: 0; font-size: 19px; font-weight: 700; }
-    .pos-opt-close { width: 38px; height: 38px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); font-size: 18px; font-weight: 700; cursor: pointer; }
-    .pos-opt-body { grid-area: body; padding: 16px 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 18px; }
-    .pos-opt-group { display: flex; flex-direction: column; gap: 8px; }
-    .pos-opt-group-title { font-size: 14px; font-weight: 700; color: #1e293b; }
-    .pos-opt-group-sub { font-size: 12px; font-weight: 500; color: var(--muted); }
-    .pos-opt-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-    .pos-opt-choice { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 12px; border: 1.5px solid var(--border); background: var(--surface); cursor: pointer; user-select: none; touch-action: manipulation; }
+    .pos-opt-hero-img { width: 100%; height: 155px; object-fit: cover; background: #e2e8f0; flex-shrink: 0; }
+    .pos-opt-meta { padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; overflow-y: auto; }
+    .pos-opt-price-badge { display: inline-flex; width: fit-content; padding: 4px 10px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-dark); border: 1px solid #fed7aa; font-weight: 700; font-size: 13px; }
+    .pos-opt-desc { margin: 0; font-size: 12.5px; color: var(--muted); line-height: 1.4; }
+    .pos-opt-header { grid-area: header; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 16px; border-bottom: 1px solid #f1f5f9; }
+    .pos-opt-title { margin: 0; font-size: 17px; font-weight: 700; }
+    .pos-opt-close { width: 34px; height: 34px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); font-size: 16px; font-weight: 700; cursor: pointer; }
+    .pos-opt-body { grid-area: body; padding: 10px 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+    .pos-opt-group { display: flex; flex-direction: column; gap: 5px; }
+    .pos-opt-group-title { font-size: 13.5px; font-weight: 700; color: #1e293b; }
+    .pos-opt-group-sub { font-size: 11.5px; font-weight: 500; color: var(--muted); }
+    .pos-opt-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+    .pos-opt-choice { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 10px; border-radius: 10px; border: 1.5px solid var(--border); background: var(--surface); cursor: pointer; user-select: none; touch-action: manipulation; }
     .pos-opt-choice:hover { border-color: #fb923c; background: #fffaf5; }
     .pos-opt-choice.is-selected, .pos-opt-choice:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
-    .pos-opt-choice-left { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 14px; font-weight: 500; }
-    .pos-opt-choice input { accent-color: var(--accent); width: 17px; height: 17px; margin: 0; }
-    .pos-opt-choice-price { font-size: 13px; font-weight: 700; color: #475569; white-space: nowrap; }
-    .pos-opt-note { width: 100%; padding: 10px 12px; border-radius: 12px; border: 1.5px solid var(--border); font-size: 14px; }
-    .pos-opt-footer { grid-area: footer; display: flex; align-items: center; gap: 12px; padding: 14px 20px; border-top: 1px solid var(--border); background: var(--surface); }
-    .pos-opt-qty { display: inline-flex; align-items: center; gap: 6px; border: 1.5px solid #cbd5e1; border-radius: 12px; padding: 4px 6px; background: var(--surface-soft); }
-    .pos-opt-qty button { width: 34px; height: 34px; border-radius: 8px; border: none; background: var(--surface); font-size: 18px; font-weight: 700; cursor: pointer; }
-    .pos-opt-qty span { min-width: 28px; text-align: center; font-size: 16px; font-weight: 700; }
-    .pos-opt-submit { flex: 1; height: 46px; border: none; border-radius: 12px; background: var(--accent); color: #fff; font-size: 15px; font-weight: 700; cursor: pointer; }
+    .pos-opt-choice-left { display: flex; align-items: center; gap: 7px; min-width: 0; font-size: 13px; font-weight: 500; }
+    .pos-opt-choice input { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
+    .pos-opt-choice-price { font-size: 12px; font-weight: 700; color: #475569; white-space: nowrap; }
+    .pos-opt-note { width: 100%; padding: 7px 10px; border-radius: 10px; border: 1.5px solid var(--border); font-size: 13px; }
+    .pos-opt-footer { grid-area: footer; display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-top: 1px solid var(--border); background: var(--surface); position: sticky; bottom: 0; }
+    .pos-opt-qty { display: inline-flex; align-items: center; gap: 6px; border: 1.5px solid #cbd5e1; border-radius: 12px; padding: 3px 6px; background: var(--surface-soft); }
+    .pos-opt-qty button { width: 32px; height: 32px; border-radius: 8px; border: none; background: var(--surface); font-size: 17px; font-weight: 700; cursor: pointer; }
+    .pos-opt-qty span { min-width: 26px; text-align: center; font-size: 15px; font-weight: 700; }
+    .pos-opt-submit { flex: 1; height: 42px; border: none; border-radius: 12px; background: var(--accent); color: #fff; font-size: 14.5px; font-weight: 700; cursor: pointer; }
     @media (max-width: 780px) {
-      .pos-opt-modal { width: 96vw; height: 92vh; grid-template-columns: 1fr; grid-template-rows: auto auto minmax(0, 1fr) auto; grid-template-areas: "header" "hero" "body" "footer"; }
+      .pos-opt-modal { width: 96vw; max-height: 92dvh; grid-template-columns: 1fr; grid-template-rows: auto auto minmax(0, 1fr) auto; grid-template-areas: "header" "hero" "body" "footer"; }
       .pos-opt-hero { border-right: none; border-bottom: 1px solid var(--border); flex-direction: row; align-items: center; }
-      .pos-opt-hero-img { width: 128px; height: 96px; }
+      .pos-opt-hero-img { width: 112px; height: 82px; }
       .pos-opt-grid { grid-template-columns: 1fr; }
     }
 
@@ -1002,6 +1011,7 @@
       let tableClearedAt = safeReadJson(KEY_TABLE_SESSIONS, {});
       let isPullingOrders = false;
       let isPullingBills = false;
+      let isPullingSales = false;
       let billPullSeq = 0;
       const BILL_SYNC_COOLDOWN_MS = 3000;
       const lastPushedBillSig = {};
@@ -2161,7 +2171,27 @@
       const reportModal = document.getElementById("reportModal"), repDatePicker = document.getElementById("repDatePicker"), repMonthPicker = document.getElementById("repMonthPicker");
       let reportMode = "day";
       function toLocalDateKey(iso) { const d = new Date(iso); return Number.isNaN(d.getTime()) ? "" : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
-      async function pullSalesHistory() { if (!state.dbUrl) return; const res = await fetch(`${normalizeDbUrl(state.dbUrl)}/salesHistory.json`, { cache: "no-store" }); if (!res.ok) return; const data = await res.json(); state.salesHistory = data ? Object.values(data).filter(Boolean).sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || ""))) : []; saveSales(); }
+      async function pullSalesHistory() {
+        if (!state.dbUrl || isPullingSales) return;
+        isPullingSales = true;
+        try {
+          const res = await fetch(`${normalizeDbUrl(state.dbUrl)}/salesHistory.json`, { cache: "no-store" });
+          if (!res.ok) return;
+          const data = await res.json();
+          const map = new Map();
+          if (data && typeof data === "object") {
+            Object.entries(data).forEach(([k, v]) => {
+              if (!v || typeof v !== "object") return;
+              const rec = Object.assign({}, v, { id: v.id || k });
+              map.set(String(rec.id), rec);
+            });
+          }
+          state.salesHistory = Array.from(map.values()).sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
+          saveSales();
+        } finally {
+          isPullingSales = false;
+        }
+      }
 
       async function deleteSaleRecord(saleId, tableName, total) {
         if (!saleId) return;
@@ -2500,6 +2530,7 @@
       }
       renderAll(); restoreMenuDraftIfAny(); pullMenuCatalog(false);
       if (!isCustomerOrder) {
+        let salesTick = 0;
         pushActiveTableToCloud(state.activeTable);
         pullOpenBillsFromCloud(true);
         pullIncomingOrders();
@@ -2507,6 +2538,10 @@
         setInterval(() => {
           pullOpenBillsFromCloud(false);
           pullIncomingOrders();
+          salesTick += 1;
+          if (reportModal.classList.contains("is-open") && salesTick % 4 === 0) {
+            pullSalesHistory().then(() => renderReport()).catch(() => {});
+          }
         }, 3500);
       }
     })();

@@ -566,6 +566,9 @@
       <div class="bill-actions-grid staff-only">
         <button class="btn" id="btnClearTable">ล้างโต๊ะ</button>
       </div>
+      <div class="bill-actions-grid staff-only">
+        <button class="btn btn-primary" id="btnStaffSendOrder" style="grid-column: 1 / -1;">ส่งออเดอร์เข้าคิว (ครัว/เครื่องอื่น)</button>
+      </div>
 
       <div id="customerSubmitBox" style="display:none; margin-top:10px; gap:8px; flex-direction:row; align-items:center;">
         <input id="custTablePin" type="hidden" />
@@ -1997,6 +2000,32 @@
         } catch (err) { alert(`ส่งออเดอร์ไม่สำเร็จ: ${err.message || "เชื่อมต่อไม่ได้"}`); }
         finally { isSendingOrder = false; sendBtn.disabled = false; sendBtn.textContent = "ส่งออเดอร์เข้าครัว"; }
       };
+
+      const staffSendBtn = document.getElementById("btnStaffSendOrder");
+      if (staffSendBtn) {
+        staffSendBtn.onclick = async () => {
+          if (isSendingOrder) return;
+          const items = state.openBills[state.activeTable] || [];
+          if (!items.length) return alert(`ยังไม่มีรายการใน ${state.activeTable}`);
+          const orderId = `ord_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+          const total = items.reduce((s, x) => s + Number(x.totalPrice || 0), 0);
+          const snapshotItems = JSON.parse(JSON.stringify(items));
+          isSendingOrder = true; staffSendBtn.disabled = true; staffSendBtn.textContent = "กำลังส่งออเดอร์...";
+          try {
+            const res = await fetch(`${normalizeDbUrl(state.dbUrl)}/incomingOrders/${encodeURIComponent(orderId)}.json`, {
+              method: "PUT",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ id: orderId, table: state.activeTable, total, items: snapshotItems, status: "pending", source: "pos_staff", createdAt: Date.now() })
+            });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            alert(`ส่งออเดอร์ ${state.activeTable} เข้าคิวแล้ว (บิลโต๊ะยังอยู่)`);
+          } catch (err) {
+            alert(`ส่งออเดอร์ไม่สำเร็จ: ${err && err.message ? err.message : err}`);
+          } finally {
+            isSendingOrder = false; staffSendBtn.disabled = false; staffSendBtn.textContent = "ส่งออเดอร์เข้าคิว (ครัว/เครื่องอื่น)";
+          }
+        };
+      }
 
       let voiceEnabled = localStorage.getItem("noodle_pos_voice_enabled") === "1";
       const announcedOrderIds = new Set(); let isFirstOrderPull = true;

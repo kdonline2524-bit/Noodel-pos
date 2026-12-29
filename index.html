@@ -376,7 +376,7 @@
     .pos-opt-group-title { font-size: 14px; font-weight: 700; color: #1e293b; }
     .pos-opt-group-sub { font-size: 12px; font-weight: 500; color: var(--muted); }
     .pos-opt-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-    .pos-opt-choice { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 12px; border: 1.5px solid var(--border); background: var(--surface); cursor: pointer; user-select: none; }
+    .pos-opt-choice { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 12px; border: 1.5px solid var(--border); background: var(--surface); cursor: pointer; user-select: none; touch-action: manipulation; }
     .pos-opt-choice:hover { border-color: #fb923c; background: #fffaf5; }
     .pos-opt-choice.is-selected, .pos-opt-choice:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
     .pos-opt-choice-left { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 14px; font-weight: 500; }
@@ -1552,9 +1552,16 @@
         if (hasDraft || hasOpenBill) { saveMenuDraft(); saveBills(); e.preventDefault(); e.returnValue = ""; }
       });
 
-      /* Option Modal (Toggleable Radio + Checkbox) */
+      /* Option Modal (Toggleable Radio on Label + Checkbox) */
       const optModal = document.getElementById("posOptionModal"); let currentItem = null, currentQty = 1;
       function calcOptTotal() { if (!currentItem) return 0; let extra = 0; document.querySelectorAll("#posOptBody input:checked").forEach((i) => { extra += Number(i.dataset.price || 0); }); return (Number(currentItem.price || 0) + extra) * currentQty; }
+      function syncOptSelectionStyles(grid) {
+        if (!grid) return;
+        grid.querySelectorAll(".pos-opt-choice").forEach((el) => {
+          const elInp = el.querySelector("input");
+          el.classList.toggle("is-selected", Boolean(elInp && elInp.checked));
+        });
+      }
       function updateOptSubmitLabel() { document.getElementById("posOptSubmit").textContent = `เพิ่มลงบิล · ${formatBath(calcOptTotal())}`; }
       function openItemOptionModal(item) {
         currentItem = item; currentQty = 1; document.getElementById("posOptQty").textContent = "1";
@@ -1571,17 +1578,24 @@
             lbl.innerHTML = `<span class="pos-opt-choice-left"><input type="${isMulti ? "checkbox" : "radio"}" name="g_${gi}" value="${o.label}" data-price="${Number(o.price || 0)}" /><span>${o.label}</span></span><span class="pos-opt-choice-price">${Number(o.price || 0) > 0 ? `+${o.price} ฿` : "0 ฿"}</span>`;
             const inp = lbl.querySelector("input");
             if (!isMulti) {
-              inp.addEventListener("pointerdown", () => { inp.dataset.wasChecked = inp.checked ? "1" : "0"; });
-              inp.addEventListener("click", (e) => {
-                if (inp.dataset.wasChecked === "1") {
+              lbl.addEventListener("pointerdown", () => {
+                lbl.dataset.wasChecked = inp.checked ? "1" : "0";
+              });
+              lbl.addEventListener("click", (e) => {
+                if (lbl.dataset.wasChecked === "1") {
                   e.preventDefault();
+                  e.stopPropagation();
                   inp.checked = false;
-                  inp.dataset.wasChecked = "0";
+                  lbl.dataset.wasChecked = "0";
+                  syncOptSelectionStyles(grid);
                   updateOptSubmitLabel();
                 }
               });
             }
-            inp.onchange = updateOptSubmitLabel;
+            inp.onchange = () => {
+              syncOptSelectionStyles(grid);
+              updateOptSubmitLabel();
+            };
             grid.appendChild(lbl);
           });
           body.appendChild(wrap);

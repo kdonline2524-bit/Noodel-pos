@@ -519,14 +519,16 @@
       text-align: center;
       line-height: 1.5;
       margin-top: 10px;
-      padding-bottom: 12mm;
+      padding-bottom: 6mm;
     }
-    #ticketPrintSheet .ticket-feed-spacer {
-      height: 40mm;
-      color: #fff;
-      font-size: 1px;
-      line-height: 1px;
-      user-select: none;
+    #ticketPrintSheet .ticket-tail-marks {
+      text-align: center;
+      font-size: 11px;
+      letter-spacing: 2px;
+      color: #444;
+      line-height: 2.2;
+      margin-top: 4mm;
+      white-space: pre-line;
     }
 
     #qrPrintSheet, #ticketPrintSheet { display: none; }
@@ -1077,14 +1079,15 @@
         return JSON.stringify(normalized);
       }
 
-      async function pushTableBillToCloud(tableName, updatedAt = Date.now()) {
+      async function pushTableBillToCloud(tableName, updatedAt = Date.now(), extra = {}) {
         if (!state.dbUrl || isCustomerOrder) return;
         const key = encodeURIComponent(String(tableName || "").trim());
         const items = Array.isArray(state.openBills[tableName]) ? state.openBills[tableName] : [];
+        const payload = Object.assign({ items, updatedAt }, extra);
         const res = await fetch(`${normalizeDbUrl(state.dbUrl)}/openBills/${key}.json`, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ items, updatedAt })
+          body: JSON.stringify(payload)
         });
         if (!res.ok) throw new Error(`ซิงค์บิล ${tableName} ไม่สำเร็จ (HTTP ${res.status})`);
       }
@@ -1105,17 +1108,21 @@
 
           let changed = false;
           TABLES.forEach((t) => {
-            const remoteEntry = data[t] || data[encodeURIComponent(t)];
+            const remoteEntry = data[t] || data[encodeURIComponent(t)] || data[tableSessionKey(t)];
             if (!remoteEntry || !Array.isArray(remoteEntry.items)) return;
 
-            const sessEntry = sessions && (sessions[t] || sessions[encodeURIComponent(t)]);
-            const remoteClosedAt = Number(sessEntry && sessEntry.closedAt ? sessEntry.closedAt : 0);
+            const sessEntry = sessions && (sessions[t] || sessions[encodeURIComponent(t)] || sessions[tableSessionKey(t)]);
+            const remoteClosedAt = Math.max(
+              Number(sessEntry && sessEntry.closedAt ? sessEntry.closedAt : 0),
+              Number(remoteEntry.clearedAt ? remoteEntry.clearedAt : 0)
+            );
             const localClearedAt = Number(tableClearedAt[t] || 0);
             const remoteUpdatedAt = Number(remoteEntry.updatedAt || 0);
 
-            if (remoteClosedAt && remoteUpdatedAt && remoteClosedAt > remoteUpdatedAt) {
-              if ((state.openBills[t] || []).length > 0) {
+            if (remoteClosedAt && remoteClosedAt >= remoteUpdatedAt) {
+              if ((state.openBills[t] || []).length > 0 || localClearedAt < remoteClosedAt) {
                 state.openBills[t] = [];
+                tableClearedAt[t] = remoteClosedAt;
                 clearTableQueueNumber(t);
                 changed = true;
               }
@@ -1383,7 +1390,10 @@
             <span>${formatBath(total)}</span>
           </div>
           <div class="ticket-footer">${footerHtml}</div>
-          <div class="ticket-feed-spacer">.</div>
+          <div class="ticket-tail-marks">.
+.
+.
+.</div>
         `;
         document.body.classList.remove("printing-qr-a4");
         const cleanup = () => {
@@ -1913,7 +1923,7 @@
         markBillMutated();
         saveBills();
         saveSales();
-        await pushTableBillToCloud(state.activeTable, clearedAt);
+        await pushTableBillToCloud(state.activeTable, clearedAt, { clearedAt });
         renderBill();
         renderMenu();
         pullIncomingOrders();
@@ -2317,7 +2327,7 @@
           clearTableQueueNumber(tableName);
           markBillMutated();
           saveBills();
-          await pushTableBillToCloud(tableName, clearedAt);
+          await pushTableBillToCloud(tableName, clearedAt, { clearedAt });
           renderBill();
           renderMenu();
           await pullIncomingOrders();

@@ -459,139 +459,33 @@
       overflow-wrap: anywhere;
       margin-bottom: 3px;
     }
-    #ticketPrintSheet .ticket-meta {
-      text-align: center;
-      font-weight: 700;
-      margin-bottom: 2px;
-    }
-    #ticketPrintSheet .ticket-time {
-      text-align: center;
-      opacity: 0.85;
-      margin-bottom: 8px;
-    }
-    #ticketPrintSheet hr {
-      border: 0;
-      border-top: 1px dashed #000;
-      margin: 8px 0;
-    }
-    #ticketPrintSheet .ticket-row {
-      margin: 7px 0;
-    }
-    #ticketPrintSheet .ticket-row-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      gap: 10px;
-      width: 100%;
-      font-weight: 700;
-    }
-    #ticketPrintSheet .ticket-row-name {
-      min-width: 0;
-      overflow-wrap: anywhere;
-    }
-    #ticketPrintSheet .ticket-row-price {
-      white-space: nowrap;
-      flex-shrink: 0;
-      font-variant-numeric: tabular-nums;
-      padding-right: 2mm;
-    }
-    #ticketPrintSheet .ticket-sub {
-      padding-left: 10px;
-      margin-top: 2px;
-      opacity: 0.9;
-      overflow-wrap: anywhere;
-    }
-    #ticketPrintSheet .ticket-total {
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      gap: 10px;
-      width: 100%;
-      font-weight: 800;
-      font-size: 1.14em;
-      margin: 8px 0 10px;
-    }
-    #ticketPrintSheet .ticket-total span:last-child {
-      font-variant-numeric: tabular-nums;
-      padding-right: 2mm;
-    }
-    #ticketPrintSheet .ticket-footer {
-      text-align: center;
-      line-height: 1.5;
-      margin-top: 10px;
-      padding-bottom: 6mm;
-    }
-    #ticketPrintSheet .ticket-tail-marks {
-      text-align: center;
-      font-size: 11px;
-      letter-spacing: 2px;
-      color: #444;
-      line-height: 2.2;
-      margin-top: 4mm;
-      white-space: pre-line;
-    }
+    #ticketPrintSheet .ticket-meta { text-align: center; font-weight: 700; margin-bottom: 2px; }
+    #ticketPrintSheet .ticket-time { text-align: center; opacity: 0.85; margin-bottom: 8px; }
+    #ticketPrintSheet hr { border: 0; border-top: 1px dashed #000; margin: 8px 0; }
+    #ticketPrintSheet .ticket-row { margin: 7px 0; }
+    #ticketPrintSheet .ticket-row-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; width: 100%; font-weight: 700; }
+    #ticketPrintSheet .ticket-row-name { min-width: 0; overflow-wrap: anywhere; }
+    #ticketPrintSheet .ticket-row-price { white-space: nowrap; flex-shrink: 0; font-variant-numeric: tabular-nums; padding-right: 2mm; }
+    #ticketPrintSheet .ticket-sub { padding-left: 10px; margin-top: 2px; opacity: 0.9; overflow-wrap: anywhere; }
+    #ticketPrintSheet .ticket-total { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; width: 100%; font-weight: 800; font-size: 1.14em; margin: 8px 0 10px; }
+    #ticketPrintSheet .ticket-total span:last-child { font-variant-numeric: tabular-nums; padding-right: 2mm; }
+    #ticketPrintSheet .ticket-footer { text-align: center; line-height: 1.5; margin-top: 10px; padding-bottom: 6mm; }
+    #ticketPrintSheet .ticket-tail-marks { text-align: center; font-size: 11px; letter-spacing: 2px; color: #444; line-height: 2.2; margin-top: 4mm; white-space: pre-line; }
 
     #qrPrintSheet, #ticketPrintSheet { display: none; }
-    @page {
-      margin: 2mm;
-    }
+    @page { margin: 2mm; }
     @media print {
-      html, body {
-        height: auto !important;
-        min-height: 0 !important;
-        overflow: visible !important;
-      }
-
+      html, body { height: auto !important; min-height: 0 !important; overflow: visible !important; }
       body.printing-qr-a4 > *:not(#qrPrintSheet) { display: none !important; }
-      body.printing-qr-a4 #qrPrintSheet {
-        display: grid;
-        grid-template-columns: repeat(2, 1fr);
-        gap: 8mm;
-        padding: 8mm;
-        background: #fff;
-      }
-      .qr-a4-card {
-        border: 2px solid #cbd5e1;
-        border-radius: 12px;
-        overflow: hidden;
-        break-inside: avoid;
-        page-break-inside: avoid;
-        text-align: center;
-        display: flex;
-        flex-direction: column;
-      }
-      .qr-a4-head {
-        background: #ea580c;
-        color: #fff;
-        padding: 8px 10px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 8px;
-        font-weight: 700;
-        font-size: 15px;
-      }
-      .qr-a4-head img {
-        width: 28px;
-        height: 28px;
-        object-fit: cover;
-        border-radius: 6px;
-        background: #fff;
-      }
+      body.printing-qr-a4 #qrPrintSheet { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8mm; padding: 8mm; background: #fff; }
+      .qr-a4-card { border: 2px solid #cbd5e1; border-radius: 12px; overflow: hidden; break-inside: avoid; page-break-inside: avoid; text-align: center; display: flex; flex-direction: column; }
+      .qr-a4-head { background: #ea580c; color: #fff; padding: 8px 10px; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 700; font-size: 15px; }
+      .qr-a4-head img { width: 28px; height: 28px; object-fit: cover; border-radius: 6px; background: #fff; }
       .qr-a4-table { font-size: 24px; font-weight: 800; margin: 10px 0 4px; color: #0f172a; }
       .qr-a4-img { width: 170px; height: 170px; margin: 4px auto; object-fit: contain; }
       .qr-a4-foot { font-size: 12px; color: #475569; padding: 6px 8px 12px; }
-
       body:not(.printing-qr-a4) > *:not(#ticketPrintSheet) { display: none !important; }
-      body:not(.printing-qr-a4) #ticketPrintSheet {
-        display: block;
-        width: 100%;
-        max-width: 74mm;
-        margin: 0 auto 0 0;
-        padding: 2mm 6mm 36mm 2mm;
-        break-inside: avoid;
-        page-break-inside: avoid;
-      }
+      body:not(.printing-qr-a4) #ticketPrintSheet { display: block; width: 100%; max-width: 74mm; margin: 0 auto 0 0; padding: 2mm 6mm 36mm 2mm; break-inside: avoid; page-break-inside: avoid; }
     }
   </style>
 </head>
@@ -1066,14 +960,19 @@
       let tableClearedAt = safeReadJson(KEY_TABLE_SESSIONS, {});
       let isPullingOrders = false;
       let isPullingBills = false;
+      let billPullSeq = 0;
       const BILL_SYNC_COOLDOWN_MS = 2500;
       const lastPushedBillSig = {};
+      const lastLocalBillUpdatedAt = {};
 
       function saveTableClearedAt() {
         localStorage.setItem(KEY_TABLE_SESSIONS, JSON.stringify(tableClearedAt || {}));
       }
 
-      function markBillMutated() { lastBillMutationAt = Date.now(); }
+      function markBillMutated(tableName = state.activeTable) {
+        lastBillMutationAt = Date.now();
+        if (tableName) lastLocalBillUpdatedAt[tableName] = lastBillMutationAt;
+      }
 
       function getBillSignature(items) {
         const normalized = (Array.isArray(items) ? items : []).map((x) => ({
@@ -1100,24 +999,31 @@
         });
         if (!res.ok) throw new Error(`ซิงค์บิล ${tableName} ไม่สำเร็จ (HTTP ${res.status})`);
         lastPushedBillSig[tableName] = sig;
+        lastLocalBillUpdatedAt[tableName] = Math.max(Number(lastLocalBillUpdatedAt[tableName] || 0), Number(updatedAt || 0));
       }
 
       async function pullOpenBillsFromCloud(force = false) {
         if (!state.dbUrl || isCustomerOrder || isPullingBills) return;
         if (!force && Date.now() - lastBillMutationAt < BILL_SYNC_COOLDOWN_MS) return;
         isPullingBills = true;
+        const mySeq = ++billPullSeq;
         try {
           const base = normalizeDbUrl(state.dbUrl);
           const [billsRes, sessRes] = await Promise.all([
             fetch(`${base}/openBills.json`, { cache: "no-store" }),
             fetch(`${base}/tableSessions.json`, { cache: "no-store" })
           ]);
-          if (!billsRes.ok) return;
+          if (!billsRes.ok || mySeq !== billPullSeq) return;
           const data = await billsRes.json();
           const sessions = sessRes.ok ? await sessRes.json() : null;
+          if (mySeq !== billPullSeq) return;
 
           let changed = false;
+          const nowTs = Date.now();
           TABLES.forEach((t) => {
+            const localUpdatedAt = Number(lastLocalBillUpdatedAt[t] || 0);
+            if (!force && localUpdatedAt && nowTs - localUpdatedAt < 6000) return;
+
             const remoteEntry = data && typeof data === "object"
               ? (data[t] || data[encodeURIComponent(t)] || data[tableSessionKey(t)])
               : null;
@@ -1131,10 +1037,10 @@
             const localClearedAt = Number(tableClearedAt[t] || 0);
             const remoteUpdatedAt = Number(remoteEntry && remoteEntry.updatedAt ? remoteEntry.updatedAt : 0);
 
-            if (remoteClosedAt > localClearedAt) {
+            if (remoteClosedAt > localClearedAt && remoteClosedAt >= localUpdatedAt) {
               tableClearedAt[t] = remoteClosedAt;
               saveTableClearedAt();
-              if ((state.openBills[t] || []).length > 0) {
+              if ((state.openBills[t] || []).length > 0 && remoteUpdatedAt <= remoteClosedAt) {
                 state.openBills[t] = [];
                 clearTableQueueNumber(t);
                 changed = true;
@@ -1143,7 +1049,7 @@
             }
 
             if (!remoteEntry || !Array.isArray(remoteEntry.items)) return;
-            if (remoteClosedAt && remoteClosedAt >= remoteUpdatedAt) {
+            if (remoteClosedAt && remoteClosedAt >= remoteUpdatedAt && remoteClosedAt >= localUpdatedAt) {
               if ((state.openBills[t] || []).length > 0) {
                 state.openBills[t] = [];
                 clearTableQueueNumber(t);
@@ -1161,14 +1067,15 @@
             const localSig = getBillSignature(state.openBills[t] || []);
             const remoteSig = getBillSignature(remoteEntry.items);
             if (localSig !== remoteSig) {
-              if (!force && lastPushedBillSig[t] === remoteSig && Date.now() - lastBillMutationAt < 6000) return;
+              if (!force && lastPushedBillSig[t] === remoteSig && nowTs - lastBillMutationAt < 6000) return;
+              if (!force && remoteEntry.items.length === 0 && (state.openBills[t] || []).length > 0 && localUpdatedAt > remoteUpdatedAt) return;
               state.openBills[t] = remoteEntry.items;
               if (remoteEntry.items.length === 0) clearTableQueueNumber(t);
               changed = true;
             }
           });
 
-          if (changed) {
+          if (changed && mySeq === billPullSeq) {
             saveBills();
             renderBill();
             renderMenu();
@@ -1405,8 +1312,7 @@
             </div>
           `;
         }).join("");
-        const footerHtml = String(footerNote || "")
-          .replace(/\s*(ขอบคุณค่ะ)\s*$/u, "<br />$1");
+        const footerHtml = String(footerNote || "").replace(/\s*(ขอบคุณค่ะ)\s*$/u, "<br />$1");
 
         sheet.innerHTML = `
           <div class="ticket-shop">${state.shopName}</div>
@@ -1653,7 +1559,7 @@
             if (idx === -1) return;
             if (items[idx].qty > 1) { const unit = Number(items[idx].totalPrice || 0) / Number(items[idx].qty || 1); items[idx].qty -= 1; items[idx].totalPrice = Math.round(unit * items[idx].qty); }
             else items.splice(idx, 1);
-            if (!isCustomerOrder) { markBillMutated(); saveBills(); pushTableBillToCloud(state.activeTable).catch(() => {}); }
+            if (!isCustomerOrder) { markBillMutated(state.activeTable); saveBills(); pushTableBillToCloud(state.activeTable).catch(() => {}); }
             renderBill(); renderMenu();
           };
           body.querySelector(".stepper-plus").onclick = (e) => {
@@ -1663,7 +1569,7 @@
             const existing = state.openBills[state.activeTable].find((x) => x.menuId === item.id && (!x.options || !x.options.length) && !x.note);
             if (existing) { existing.qty += 1; existing.totalPrice = existing.qty * Number(item.price || 0); }
             else state.openBills[state.activeTable].push({ menuId: item.id, name: item.name, qty: 1, totalPrice: Number(item.price || 0), options: [], note: "" });
-            if (!isCustomerOrder) { markBillMutated(); saveBills(); pushTableBillToCloud(state.activeTable).catch(() => {}); }
+            if (!isCustomerOrder) { markBillMutated(state.activeTable); saveBills(); pushTableBillToCloud(state.activeTable).catch(() => {}); }
             renderBill(); renderMenu();
           };
           const actions = document.createElement("div"); actions.className = "menu-card-actions staff-only";
@@ -1687,9 +1593,12 @@
         });
       }
       function renderBill() {
-        const list = document.getElementById("billList"); const items = state.openBills[state.activeTable] || [];
+        const activeTable = TABLES.includes(state.activeTable) ? state.activeTable : TABLES[0];
+        state.activeTable = activeTable;
+        const list = document.getElementById("billList");
+        const items = state.openBills[activeTable] || [];
         list.innerHTML = ""; let total = 0;
-        if (!items.length) list.innerHTML = `<div class="bill-sub">ยังไม่มีรายการใน ${state.activeTable}</div>`;
+        if (!items.length) list.innerHTML = `<div class="bill-sub">ยังไม่มีรายการใน ${activeTable}</div>`;
         else items.forEach((x, idx) => {
           total += Number(x.totalPrice || 0);
           const opts = (x.options || []).map((o) => o.label).join(", ");
@@ -1697,7 +1606,7 @@
           div.innerHTML = `<div class="bill-top"><span>${x.qty}x ${x.name}</span><span class="bill-top-right"><span>${formatBath(x.totalPrice)}</span><button type="button" class="btn-mini-del staff-only">✕</button></span></div><div class="bill-sub">${[opts, x.note].filter(Boolean).join(" · ") || "ปกติ"}</div>`;
           div.querySelector(".btn-mini-del")?.addEventListener("click", () => {
             items.splice(idx, 1);
-            if (!isCustomerOrder) { markBillMutated(); saveBills(); pushTableBillToCloud(state.activeTable).catch(() => {}); }
+            if (!isCustomerOrder) { markBillMutated(activeTable); saveBills(); pushTableBillToCloud(activeTable).catch(() => {}); }
             renderBill(); renderMenu();
           });
           list.appendChild(div);
@@ -1856,7 +1765,7 @@
         const note = (document.getElementById("posOptNote")?.value || "").trim();
         if (!state.openBills[state.activeTable]) state.openBills[state.activeTable] = [];
         state.openBills[state.activeTable].push({ menuId: currentItem.id, name: currentItem.name, qty: currentQty, totalPrice: calcOptTotal(), options: selected, note });
-        if (!isCustomerOrder) { markBillMutated(); saveBills(); pushTableBillToCloud(state.activeTable).catch(() => {}); }
+        if (!isCustomerOrder) { markBillMutated(state.activeTable); saveBills(); pushTableBillToCloud(state.activeTable).catch(() => {}); }
         renderBill(); renderMenu(); optModal.classList.remove("is-open");
       };
 
@@ -1951,7 +1860,7 @@
         state.salesHistory.unshift(record);
         state.openBills[state.activeTable] = [];
         clearTableQueueNumber(state.activeTable);
-        markBillMutated();
+        markBillMutated(state.activeTable);
         saveBills();
         saveSales();
         await pushTableBillToCloud(state.activeTable, clearedAt, { clearedAt });
@@ -2089,7 +1998,7 @@
                 state.openBills[targetTable].push(...(Array.isArray(ord.items) ? ord.items : []));
                 tableClearedAt[targetTable] = 0;
                 saveTableClearedAt();
-                markBillMutated();
+                markBillMutated(targetTable);
                 saveBills();
                 await pushTableBillToCloud(targetTable);
                 getOrAssignTableQueueNumber(targetTable, state.openBills[targetTable]);
@@ -2319,7 +2228,8 @@
         clearTableQueueNumber(fromTable);
         getOrAssignTableQueueNumber(toTable, state.openBills[toTable]);
         state.activeTable = toTable;
-        markBillMutated();
+        markBillMutated(fromTable);
+        markBillMutated(toTable);
         saveBills();
         await Promise.allSettled([pushTableBillToCloud(fromTable), pushTableBillToCloud(toTable)]);
         renderTables(); renderBill(); renderMenu(); moveTableModal.classList.remove("is-open");
@@ -2358,7 +2268,7 @@
           saveTableClearedAt();
           state.openBills[tableName] = [];
           clearTableQueueNumber(tableName);
-          markBillMutated();
+          markBillMutated(tableName);
           saveBills();
           await pushTableBillToCloud(tableName, clearedAt, { clearedAt });
           renderBill();

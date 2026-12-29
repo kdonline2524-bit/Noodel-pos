@@ -880,23 +880,28 @@
           body: JSON.stringify({ table: tableName, closedAt })
         });
 
-        try {
-          const res = await fetch(`${base}/incomingOrders.json`);
-          if (!res.ok) return;
-          const data = await res.json();
-          if (!data || typeof data !== "object") return;
+        const res = await fetch(`${base}/incomingOrders.json`);
+        if (!res.ok) throw new Error(`โหลดคิวไม่สำเร็จ (HTTP ${res.status})`);
+        const data = await res.json();
+        if (!data || typeof data !== "object") return;
 
-          const updates = Object.entries(data)
-            .filter(([, o]) => o && o.table === tableName && o.status !== "closed")
-            .map(([id]) =>
-              fetch(`${base}/incomingOrders/${encodeURIComponent(id)}/status.json`, {
-                method: "PUT",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify("closed")
-              })
-            );
-          if (updates.length) await Promise.allSettled(updates);
-        } catch {}
+        const targets = Object.entries(data).filter(([, o]) => o && o.table === tableName && o.status !== "closed");
+        if (!targets.length) return;
+
+        const results = await Promise.allSettled(
+          targets.map(async ([id]) => {
+            const delRes = await fetch(`${base}/incomingOrders/${encodeURIComponent(id)}.json`, { method: "DELETE" });
+            if (delRes.ok) return;
+            const patchRes = await fetch(`${base}/incomingOrders/${encodeURIComponent(id)}/status.json`, {
+              method: "PUT",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify("closed")
+            });
+            if (!patchRes.ok) throw new Error(`ปิดคิว ${id} ไม่สำเร็จ`);
+          })
+        );
+        const failed = results.filter((r) => r.status === "rejected");
+        if (failed.length) throw new Error(`ปิดคิวของ ${tableName} ไม่ครบ ${failed.length} รายการ`);
       }
 
       function sanitizeCategories(list, menu) {
@@ -989,6 +994,7 @@
       let editingMenuId = null;
       let selectedPaymentMethod = "transfer";
       let lastBillMutationAt = 0;
+      let tableClearedAt = {};
 
       function markBillMutated() { lastBillMutationAt = Date.now(); }
 
@@ -1008,18 +1014,17 @@
         if (!state.dbUrl || isCustomerOrder) return;
         const key = encodeURIComponent(String(tableName || "").trim());
         const items = Array.isArray(state.openBills[tableName]) ? state.openBills[tableName] : [];
-        try {
-          await fetch(`${normalizeDbUrl(state.dbUrl)}/openBills/${key}.json`, {
-            method: "PUT",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ items, updatedAt: Date.now() })
-          });
-        } catch {}
+        const res = await fetch(`${normalizeDbUrl(state.dbUrl)}/openBills/${key}.json`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ items, updatedAt: Date.now() })
+        });
+        if (!res.ok) throw new Error(`ซิงค์บิล ${tableName} ไม่สำเร็จ (HTTP ${res.status})`);
       }
 
-      async function pullOpenBillsFromCloud() {
+      async function pullOpenBillsFromCloud(force = false) {
         if (!state.dbUrl || isCustomerOrder) return;
-        if (Date.now() - lastBillMutationAt < 1800) return;
+        if (!force && Date.now() - lastBillMutationAt < 1200) return;
         try {
           const res = await fetch(`${normalizeDbUrl(state.dbUrl)}/openBills.json`);
           if (!res.ok) return;
@@ -1030,10 +1035,14 @@
           TABLES.forEach((t) => {
             const remoteEntry = data[t] || data[encodeURIComponent(t)];
             if (!remoteEntry || !Array.isArray(remoteEntry.items)) return;
+            const localClearedAt = Number(tableClearedAt[t] || 0);
+            const remoteUpdatedAt = Number(remoteEntry.updatedAt || 0);
+            if (!force && localClearedAt && remoteUpdatedAt && remoteUpdatedAt < localClearedAt) return;
             const localSig = getBillSignature(state.openBills[t] || []);
             const remoteSig = getBillSignature(remoteEntry.items);
             if (localSig !== remoteSig) {
               state.openBills[t] = remoteEntry.items;
+              if (remoteEntry.items.length === 0) clearTableQueueNumber(t);
               changed = true;
             }
           });
@@ -1647,7 +1656,7 @@
             if (idx === -1) return;
             if (items[idx].qty > 1) { const unit = Number(items[idx].totalPrice || 0) / Number(items[idx].qty || 1); items[idx].qty -= 1; items[idx].totalPrice = Math.round(unit * items[idx].qty); }
             else items.splice(idx, 1);
-            if (!isCustomerOrder) { markBillMutated(); saveBills(); pushTableBillToCloud(state.activeTable); }
+            if (!isCustomerOrder) { markBillMutated(); saveBills(); pushTableBillToCloud(state.activeTable).catch(() => {}); }
             renderBill(); renderMenu();
           };
           body.querySelector(".stepper-plus").onclick = (e) => {
@@ -1657,7 +1666,7 @@
             const existing = state.openBills[state.activeTable].find((x) => x.menuId === item.id && (!x.options || !x.options.length) && !x.note);
             if (existing) { existing.qty += 1; existing.totalPrice = existing.qty * Number(item.price || 0); }
             else state.openBills[state.activeTable].push({ menuId: item.id, name: item.name, qty: 1, totalPrice: Number(item.price || 0), options: [], note: "" });
-            if (!isCustomerOrder) { markBillMutated(); saveBills(); pushTableBillToCloud(state.activeTable); }
+            if (!isCustomerOrder) { markBillMutated(); saveBills(); pushTableBillToCloud(state.activeTable).catch(() => {}); }
             renderBill(); renderMenu();
           };
           const actions = document.createElement("div"); actions.className = "menu-card-actions staff-only";
@@ -1691,7 +1700,7 @@
           div.innerHTML = `<div class="bill-top"><span>${x.qty}x ${x.name}</span><span class="bill-top-right"><span>${formatBath(x.totalPrice)}</span><button type="button" class="btn-mini-del staff-only">✕</button></span></div><div class="bill-sub">${[opts, x.note].filter(Boolean).join(" · ") || "ปกติ"}</div>`;
           div.querySelector(".btn-mini-del")?.addEventListener("click", () => {
             items.splice(idx, 1);
-            if (!isCustomerOrder) { markBillMutated(); saveBills(); pushTableBillToCloud(state.activeTable); }
+            if (!isCustomerOrder) { markBillMutated(); saveBills(); pushTableBillToCloud(state.activeTable).catch(() => {}); }
             renderBill(); renderMenu();
           });
           list.appendChild(div);
@@ -1850,7 +1859,7 @@
         const note = (document.getElementById("posOptNote")?.value || "").trim();
         if (!state.openBills[state.activeTable]) state.openBills[state.activeTable] = [];
         state.openBills[state.activeTable].push({ menuId: currentItem.id, name: currentItem.name, qty: currentQty, totalPrice: calcOptTotal(), options: selected, note });
-        if (!isCustomerOrder) { markBillMutated(); saveBills(); pushTableBillToCloud(state.activeTable); }
+        if (!isCustomerOrder) { markBillMutated(); saveBills(); pushTableBillToCloud(state.activeTable).catch(() => {}); }
         renderBill(); renderMenu(); optModal.classList.remove("is-open");
       };
 
@@ -1939,6 +1948,7 @@
           body: JSON.stringify(record)
         });
         await closeCustomerTableSession(state.activeTable);
+        tableClearedAt[state.activeTable] = Date.now();
         state.salesHistory.unshift(record);
         state.openBills[state.activeTable] = [];
         clearTableQueueNumber(state.activeTable);
@@ -2041,6 +2051,8 @@
         const res = await fetch(`${normalizeDbUrl(state.dbUrl)}/incomingOrders.json`); if (!res.ok) return;
         const data = await res.json();
         const pending = data ? Object.values(data).filter((o) => o && o.status === "pending") : [];
+        const pendingIds = new Set(pending.map((o) => o.id));
+        announcedOrderIds.forEach((id) => { if (!pendingIds.has(id)) announcedOrderIds.delete(id); });
         pending.forEach((ord) => { if (!announcedOrderIds.has(ord.id)) { announcedOrderIds.add(ord.id); if (!isFirstOrderPull) enqueueVoice(`รับออเดอร์ ${ord.table} ด้วยค่ะ`); } });
         isFirstOrderPull = false;
         const wrap = document.getElementById("incomingOrdersList"); wrap.innerHTML = pending.length ? "" : `<div class="bill-sub">ไม่มีคิวรอรับ</div>`;
@@ -2281,15 +2293,27 @@
       document.getElementById("btnConnectBt").onclick = connectBluetoothPrinter;
       document.getElementById("btnPrintKitchen").onclick = () => printTicket("kitchen");
       document.getElementById("btnPrintReceipt").onclick = () => printTicket("receipt");
-      document.getElementById("btnPullOrders").onclick = () => { pullOpenBillsFromCloud(); pullIncomingOrders(); };
+      document.getElementById("btnPullOrders").onclick = () => { pullOpenBillsFromCloud(true); pullIncomingOrders(); };
       document.getElementById("btnClearTable").onclick = async () => {
-        await closeCustomerTableSession(state.activeTable);
-        state.openBills[state.activeTable] = [];
-        clearTableQueueNumber(state.activeTable);
-        markBillMutated();
-        saveBills();
-        await pushTableBillToCloud(state.activeTable);
-        renderBill(); renderMenu(); pullIncomingOrders();
+        const tableName = state.activeTable;
+        const btn = document.getElementById("btnClearTable");
+        if (btn) btn.disabled = true;
+        try {
+          await closeCustomerTableSession(tableName);
+          tableClearedAt[tableName] = Date.now();
+          state.openBills[tableName] = [];
+          clearTableQueueNumber(tableName);
+          markBillMutated();
+          saveBills();
+          await pushTableBillToCloud(tableName);
+          renderBill();
+          renderMenu();
+          await pullIncomingOrders();
+        } catch (err) {
+          alert(`ล้างโต๊ะ ${tableName} ไม่สำเร็จ: ${err && err.message ? err.message : err}`);
+        } finally {
+          if (btn) btn.disabled = false;
+        }
       };
       document.getElementById("btnExportCsv").onclick = () => {
         const csv = [["id", "table", "paymentMethod", "total", "createdAt"], ...state.salesHistory.map((s) => [s.id, s.table, paymentMethodLabel(s.paymentMethod), s.total, s.createdAt])].map((r) => r.join(",")).join("\n");
@@ -2361,13 +2385,13 @@
       function renderAll() { document.getElementById("shopTitle").textContent = state.shopName; renderCategories(); renderMenu(); renderTables(); renderBill(); }
       renderAll(); restoreMenuDraftIfAny(); pullMenuCatalog(false);
       if (!isCustomerOrder) {
-        pullOpenBillsFromCloud();
+        pullOpenBillsFromCloud(true);
         pullIncomingOrders();
         pullSalesHistory();
         setInterval(() => {
-          pullOpenBillsFromCloud();
+          pullOpenBillsFromCloud(false);
           pullIncomingOrders();
-        }, 3000);
+        }, 2000);
       }
     })();
   </script>

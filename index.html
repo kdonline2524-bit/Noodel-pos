@@ -449,6 +449,12 @@
 
     #qrPrintSheet, #ticketPrintSheet { display: none; }
     @media print {
+      html, body {
+        height: auto !important;
+        min-height: 0 !important;
+        overflow: visible !important;
+      }
+
       body.printing-qr-a4 > *:not(#qrPrintSheet) { display: none !important; }
       body.printing-qr-a4 #qrPrintSheet {
         display: grid;
@@ -492,6 +498,8 @@
       body:not(.printing-qr-a4) > *:not(#ticketPrintSheet) { display: none !important; }
       body:not(.printing-qr-a4) #ticketPrintSheet {
         display: block;
+        break-inside: avoid;
+        page-break-inside: avoid;
       }
     }
   </style>

@@ -447,6 +447,61 @@
       color: var(--accent-dark);
     }
 
+    #ticketPrintSheet .ticket-shop {
+      text-align: center;
+      font-weight: 800;
+      overflow-wrap: anywhere;
+      margin-bottom: 4px;
+    }
+    #ticketPrintSheet .ticket-meta {
+      text-align: center;
+      margin-bottom: 8px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    #ticketPrintSheet hr {
+      border: 0;
+      border-top: 1px dashed #000;
+      margin: 8px 0;
+    }
+    #ticketPrintSheet .ticket-row {
+      margin: 6px 0;
+    }
+    #ticketPrintSheet .ticket-row-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+      font-weight: 700;
+    }
+    #ticketPrintSheet .ticket-row-name {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+    #ticketPrintSheet .ticket-row-price {
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    #ticketPrintSheet .ticket-sub {
+      padding-left: 12px;
+      margin-top: 2px;
+      overflow-wrap: anywhere;
+    }
+    #ticketPrintSheet .ticket-total {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+      font-weight: 800;
+      margin-top: 6px;
+    }
+    #ticketPrintSheet .ticket-footer {
+      text-align: center;
+      margin-top: 10px;
+      overflow-wrap: anywhere;
+    }
+
     #qrPrintSheet, #ticketPrintSheet { display: none; }
     @media print {
       html, body {
@@ -1270,19 +1325,25 @@
           const opts = (x.options || []).map((o) => o.label).filter(Boolean).join(", ");
           return `
             <div class="ticket-row">
-              <div><strong>${Number(x.qty || 1)}x ${x.name}</strong> — ${formatBath(x.totalPrice)}</div>
-              ${opts ? `<div>└ ${opts}</div>` : ""}
-              ${x.note ? `<div>* หมายเหตุ: ${x.note}</div>` : ""}
+              <div class="ticket-row-top">
+                <span class="ticket-row-name">${Number(x.qty || 1)}x ${x.name}</span>
+                <span class="ticket-row-price">${formatBath(x.totalPrice)}</span>
+              </div>
+              ${opts ? `<div class="ticket-sub">└ ${opts}</div>` : ""}
+              ${x.note ? `<div class="ticket-sub">* หมายเหตุ: ${x.note}</div>` : ""}
             </div>
           `;
         }).join("");
         sheet.innerHTML = `
-          <div><strong>${state.shopName}</strong></div>
-          <div>${title} · ${tableName} · เวลา ${timeStr} น.</div>
+          <div class="ticket-shop">${state.shopName}</div>
+          <div class="ticket-meta">${title} · ${tableName} · ${timeStr} น.</div>
           <hr />
           ${rowsHtml}
           <hr />
-          <div class="ticket-total"><strong>รวมทั้งสิ้น ${formatBath(total)}</strong></div>
+          <div class="ticket-total">
+            <span>รวมทั้งสิ้น</span>
+            <span>${formatBath(total)}</span>
+          </div>
           <div class="ticket-footer">${footerNote}</div>
         `;
         document.body.classList.remove("printing-qr-a4");

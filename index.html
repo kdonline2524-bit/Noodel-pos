@@ -513,6 +513,9 @@
       </div>
       <div class="bill-actions-grid staff-only">
         <button class="btn" id="btnPullOrders">รีเฟรชคิวลูกค้า</button>
+        <button class="btn" id="btnMoveTable">ย้ายโต๊ะ</button>
+      </div>
+      <div class="bill-actions-grid staff-only">
         <button class="btn" id="btnClearTable">ล้างโต๊ะ</button>
       </div>
 
@@ -2077,6 +2080,45 @@
           } catch { alert("ไฟล์สำรองไม่ถูกต้อง"); }
         };
         reader.readAsText(file); importInput.value = "";
+      };
+
+      function moveOpenBillTable(fromTable, toTable) {
+        if (!toTable || fromTable === toTable) return;
+        const sourceItems = state.openBills[fromTable] || [];
+        if (!sourceItems.length) return alert(`ไม่มีรายการให้ย้ายใน ${fromTable}`);
+
+        const targetItems = state.openBills[toTable] || [];
+        if (targetItems.length && !confirm(`${toTable} มีรายการอยู่แล้ว ต้องการรวมบิลจาก ${fromTable} เข้าด้วยกันไหม?`)) {
+          return;
+        }
+
+        state.openBills[toTable] = [...targetItems, ...sourceItems];
+        state.openBills[fromTable] = [];
+        clearTableQueueNumber(fromTable);
+        getOrAssignTableQueueNumber(toTable, state.openBills[toTable]);
+
+        state.activeTable = toTable;
+        saveBills();
+        renderTables();
+        renderBill();
+        renderMenu();
+        alert(`ย้ายบิลจาก ${fromTable} ไป ${toTable} แล้ว`);
+      }
+
+      document.getElementById("btnMoveTable").onclick = () => {
+        const fromTable = state.activeTable;
+        const items = state.openBills[fromTable] || [];
+        if (!items.length) return alert(`ไม่มีรายการให้ย้ายใน ${fromTable}`);
+
+        const candidates = TABLES.filter((t) => t !== fromTable);
+        const choice = prompt(
+          `ย้ายบิลจาก "${fromTable}" ไปโต๊ะไหน?\nพิมพ์ชื่อโต๊ะให้ตรง เช่น ${candidates.slice(0, 5).join(", ")}, กลับบ้าน`,
+          candidates[0] || ""
+        );
+        if (!choice) return;
+        const target = choice.trim();
+        if (!TABLES.includes(target)) return alert("ไม่พบชื่อโต๊ะที่ระบุครับ");
+        moveOpenBillTable(fromTable, target);
       };
 
       document.getElementById("btnConnectBt").onclick = connectBluetoothPrinter;

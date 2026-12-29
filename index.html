@@ -350,6 +350,44 @@
     .m-opt-rows { display: flex; flex-direction: column; gap: 6px; }
     .m-opt-row { display: grid; grid-template-columns: 1fr 96px 38px; gap: 6px; align-items: center; }
 
+    /* Move Table Grid */
+    .move-table-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .move-table-btn {
+      padding: 12px 8px;
+      border-radius: 12px;
+      border: 1.5px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      transition: border-color 0.12s ease, background 0.12s ease;
+    }
+    .move-table-btn:hover {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+    .move-table-btn.has-items {
+      border-color: #fdba74;
+      background: #fff7ed;
+    }
+    .move-table-sub {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    .move-table-btn.has-items .move-table-sub {
+      color: var(--accent-dark);
+    }
+
     .pos-opt-backdrop {
       position: fixed; inset: 0; background: rgba(15, 23, 42, 0.6);
       backdrop-filter: blur(3px); display: none; align-items: center;
@@ -534,6 +572,17 @@
 
   <div id="qrPrintSheet" aria-hidden="true"></div>
   <div id="ticketPrintSheet" aria-hidden="true"></div>
+
+  <div class="backdrop" id="moveTableModal">
+    <div class="settings-card" style="max-width:460px;">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h3 style="margin:0;">ย้ายบิลจาก <span id="moveFromLabel" style="color:var(--accent-dark);"></span></h3>
+        <button type="button" class="btn" id="btnCloseMoveTable">✕</button>
+      </div>
+      <div style="font-size:13px; color:var(--muted);">แตะเลือกโต๊ะปลายทาง (หากโต๊ะปลายทางมีรายการอยู่ ระบบจะรวมบิลให้)</div>
+      <div class="move-table-grid" id="moveTableGrid"></div>
+    </div>
+  </div>
 
   <div class="backdrop" id="custHistoryModal">
     <div class="settings-card" style="max-width:480px;">
@@ -2082,6 +2131,8 @@
         reader.readAsText(file); importInput.value = "";
       };
 
+      /* Move Table Modal (Tap to Select) */
+      const moveTableModal = document.getElementById("moveTableModal");
       function moveOpenBillTable(fromTable, toTable) {
         if (!toTable || fromTable === toTable) return;
         const sourceItems = state.openBills[fromTable] || [];
@@ -2102,7 +2153,7 @@
         renderTables();
         renderBill();
         renderMenu();
-        alert(`ย้ายบิลจาก ${fromTable} ไป ${toTable} แล้ว`);
+        moveTableModal.classList.remove("is-open");
       }
 
       document.getElementById("btnMoveTable").onclick = () => {
@@ -2110,16 +2161,27 @@
         const items = state.openBills[fromTable] || [];
         if (!items.length) return alert(`ไม่มีรายการให้ย้ายใน ${fromTable}`);
 
-        const candidates = TABLES.filter((t) => t !== fromTable);
-        const choice = prompt(
-          `ย้ายบิลจาก "${fromTable}" ไปโต๊ะไหน?\nพิมพ์ชื่อโต๊ะให้ตรง เช่น ${candidates.slice(0, 5).join(", ")}, กลับบ้าน`,
-          candidates[0] || ""
-        );
-        if (!choice) return;
-        const target = choice.trim();
-        if (!TABLES.includes(target)) return alert("ไม่พบชื่อโต๊ะที่ระบุครับ");
-        moveOpenBillTable(fromTable, target);
+        document.getElementById("moveFromLabel").textContent = fromTable;
+        const grid = document.getElementById("moveTableGrid");
+        grid.innerHTML = "";
+
+        TABLES.filter((t) => t !== fromTable).forEach((t) => {
+          const existing = state.openBills[t] || [];
+          const existingTotal = existing.reduce((s, x) => s + Number(x.totalPrice || 0), 0);
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = `move-table-btn ${existing.length ? "has-items" : ""}`;
+          btn.innerHTML = `
+            <span>${t}</span>
+            <span class="move-table-sub">${existing.length ? `มีบิล (${formatBath(existingTotal)})` : "ว่าง"}</span>
+          `;
+          btn.onclick = () => moveOpenBillTable(fromTable, t);
+          grid.appendChild(btn);
+        });
+
+        moveTableModal.classList.add("is-open");
       };
+      document.getElementById("btnCloseMoveTable").onclick = () => moveTableModal.classList.remove("is-open");
 
       document.getElementById("btnConnectBt").onclick = connectBluetoothPrinter;
       document.getElementById("btnPrintKitchen").onclick = () => printTicket("kitchen");

@@ -450,15 +450,22 @@
     #ticketPrintSheet .ticket-shop {
       text-align: center;
       font-weight: 800;
-      overflow-wrap: anywhere;
-      margin-bottom: 4px;
-    }
-    #ticketPrintSheet .ticket-meta {
-      text-align: center;
-      margin-bottom: 8px;
+      font-size: 1.12em;
+      letter-spacing: 0.01em;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+      margin-bottom: 3px;
+    }
+    #ticketPrintSheet .ticket-meta {
+      text-align: center;
+      font-weight: 700;
+      margin-bottom: 2px;
+    }
+    #ticketPrintSheet .ticket-time {
+      text-align: center;
+      opacity: 0.85;
+      margin-bottom: 8px;
     }
     #ticketPrintSheet hr {
       border: 0;
@@ -466,13 +473,13 @@
       margin: 8px 0;
     }
     #ticketPrintSheet .ticket-row {
-      margin: 6px 0;
+      margin: 7px 0;
     }
     #ticketPrintSheet .ticket-row-top {
       display: flex;
       justify-content: space-between;
       align-items: baseline;
-      gap: 12px;
+      gap: 14px;
       font-weight: 700;
     }
     #ticketPrintSheet .ticket-row-name {
@@ -482,24 +489,30 @@
     #ticketPrintSheet .ticket-row-price {
       white-space: nowrap;
       flex-shrink: 0;
+      font-variant-numeric: tabular-nums;
     }
     #ticketPrintSheet .ticket-sub {
-      padding-left: 12px;
+      padding-left: 14px;
       margin-top: 2px;
+      opacity: 0.9;
       overflow-wrap: anywhere;
     }
     #ticketPrintSheet .ticket-total {
       display: flex;
       justify-content: space-between;
       align-items: baseline;
-      gap: 12px;
+      gap: 14px;
       font-weight: 800;
-      margin-top: 6px;
+      font-size: 1.14em;
+      margin: 8px 0 10px;
+    }
+    #ticketPrintSheet .ticket-total span:last-child {
+      font-variant-numeric: tabular-nums;
     }
     #ticketPrintSheet .ticket-footer {
       text-align: center;
-      margin-top: 10px;
-      overflow-wrap: anywhere;
+      line-height: 1.45;
+      margin-top: 6px;
     }
 
     #qrPrintSheet, #ticketPrintSheet { display: none; }
@@ -1334,9 +1347,13 @@
             </div>
           `;
         }).join("");
+        const footerHtml = String(footerNote || "")
+          .replace(/\s*(ขอบคุณค่ะ)\s*$/u, "<br />$1");
+
         sheet.innerHTML = `
           <div class="ticket-shop">${state.shopName}</div>
-          <div class="ticket-meta">${title} · ${tableName} · ${timeStr} น.</div>
+          <div class="ticket-meta">${title} · ${tableName}</div>
+          <div class="ticket-time">เวลา ${timeStr} น.</div>
           <hr />
           ${rowsHtml}
           <hr />
@@ -1344,7 +1361,7 @@
             <span>รวมทั้งสิ้น</span>
             <span>${formatBath(total)}</span>
           </div>
-          <div class="ticket-footer">${footerNote}</div>
+          <div class="ticket-footer">${footerHtml}</div>
         `;
         document.body.classList.remove("printing-qr-a4");
         const cleanup = () => {

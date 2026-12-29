@@ -492,24 +492,7 @@
       body:not(.printing-qr-a4) > *:not(#ticketPrintSheet) { display: none !important; }
       body:not(.printing-qr-a4) #ticketPrintSheet {
         display: block;
-        box-sizing: border-box;
-        width: auto;
-        max-width: 100%;
-        margin: 0;
-        padding: 1mm 2mm 22mm 4mm;
-        transform: none;
-        font-family: system-ui, -apple-system, sans-serif;
-        color: #000;
-        font-size: 10.5px;
-        line-height: 1.3;
       }
-      #ticketPrintSheet .ticket-row,
-      #ticketPrintSheet .ticket-total,
-      #ticketPrintSheet .ticket-footer {
-        break-inside: avoid;
-        page-break-inside: avoid;
-      }
-      @page { size: auto; margin: 0mm; }
     }
   </style>
 </head>
@@ -719,14 +702,14 @@
       <div class="field"><label>ชื่อร้าน</label><input id="cfgShopName" type="text" /></div>
       <div class="field"><label>PromptPay ID</label><input id="cfgPromptPay" type="text" /></div>
       <div class="field"><label>Firebase DB URL</label><input id="cfgDbUrl" type="text" /></div>
-      <div style="display:grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap:8px;">
+      <div style="display:grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap:8px;">
         <div class="field">
           <label>โหมดพิมพ์ใบครัว</label>
           <select id="cfgKitchenPrint">
             <option value="auto">อัตโนมัติ (BT ก่อน)</option>
             <option value="bt">BT 58mm</option>
-            <option value="wired">RawBT สาย 80mm (ตรง)</option>
-            <option value="both">ทั้ง 2 เครื่องพร้อมกัน</option>
+            <option value="wired">เครื่องพิมพ์ระบบ (ตั้งค่าที่เครื่อง)</option>
+            <option value="both">BT + เครื่องพิมพ์ระบบ</option>
           </select>
         </div>
         <div class="field">
@@ -734,23 +717,10 @@
           <select id="cfgReceiptPrint">
             <option value="auto">อัตโนมัติ (BT ก่อน)</option>
             <option value="bt">BT 58mm</option>
-            <option value="wired">RawBT สาย 80mm (ตรง)</option>
-            <option value="both">ทั้ง 2 เครื่องพร้อมกัน</option>
+            <option value="wired">เครื่องพิมพ์ระบบ (ตั้งค่าที่เครื่อง)</option>
+            <option value="both">BT + เครื่องพิมพ์ระบบ</option>
           </select>
         </div>
-        <div class="field">
-          <label>ความกว้างกระดาษสาย</label>
-          <select id="cfgWiredWidth">
-            <option value="80">80mm</option>
-            <option value="58">58mm</option>
-          </select>
-        </div>
-      </div>
-      <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
-        <label style="display:inline-flex; gap:6px; align-items:center; font-size:13px; font-weight:600; cursor:pointer;">
-          <input type="checkbox" id="cfgRawbtDirect" />
-          ส่งภาพเข้า RawBT ตรงบน Android (ข้ามหน้าพรีวิวระบบ)
-        </label>
       </div>
 
       <div class="backup-box">
@@ -982,7 +952,7 @@
       let shopLogoDataUrl = localStorage.getItem(KEY_LOGO) || "";
       let tableQueues = safeReadJson(KEY_TABLE_QUEUES, {});
       let printCfg = Object.assign(
-        { kitchen: "auto", receipt: "auto", wiredWidthMm: 80, rawbtDirect: true },
+        { kitchen: "auto", receipt: "auto" },
         safeReadJson(KEY_PRINT_CFG, {})
       );
       let searchQuery = "";
@@ -1086,7 +1056,6 @@
       function formatBath(n) { return `${Number(n || 0).toLocaleString("th-TH")} ฿`; }
       const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       function savePrintCfg() { localStorage.setItem(KEY_PRINT_CFG, JSON.stringify(printCfg)); }
-      function isAndroidDevice() { return /Android/i.test(navigator.userAgent || ""); }
 
       function normalizePaymentMethod(m) { return m === "cash" ? "cash" : "transfer"; }
       function paymentMethodLabel(m) { return normalizePaymentMethod(m) === "cash" ? "เงินสด" : "เงินโอน"; }
@@ -1239,131 +1208,6 @@
         ctx.beginPath(); ctx.moveTo(pad, y + 5); ctx.lineTo(width - pad, y + 5); ctx.stroke(); ctx.restore();
       }
 
-      function buildReceiptImageDataUrl(title, tableName, items, total, footerNote) {
-        const is58 = Number(printCfg.wiredWidthMm) === 58;
-        const width = is58 ? 384 : 576;
-        const pad = is58 ? 24 : 32;
-        const innerW = width - pad * 2;
-        const timeStr = new Date().toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" });
-
-        const measureCanvas = document.createElement("canvas");
-        const mctx = measureCanvas.getContext("2d");
-        const titleFont = is58 ? "bold 24px sans-serif" : "bold 30px sans-serif";
-        const subFont = is58 ? "bold 20px sans-serif" : "bold 24px sans-serif";
-        const itemFont = is58 ? "bold 22px sans-serif" : "bold 27px sans-serif";
-        const optFont = is58 ? "19px sans-serif" : "23px sans-serif";
-        const totalFont = is58 ? "bold 24px sans-serif" : "bold 32px sans-serif";
-
-        let estH = 260;
-        items.forEach((x) => {
-          mctx.font = itemFont;
-          const priceW = mctx.measureText(formatBath(x.totalPrice)).width + 20;
-          const nameLines = wrapCanvasText(mctx, `${Number(x.qty || 1)}x ${x.name}`, Math.max(120, innerW - priceW));
-          estH += nameLines.length * (is58 ? 30 : 38) + 12;
-          const opts = (x.options || []).map((o) => o.label).filter(Boolean).join(", ");
-          if (opts) {
-            mctx.font = optFont;
-            estH += wrapCanvasText(mctx, opts, innerW - 32).length * (is58 ? 26 : 32);
-          }
-          if (x.note) {
-            mctx.font = optFont;
-            estH += wrapCanvasText(mctx, `หมายเหตุ: ${x.note}`, innerW - 32).length * (is58 ? 26 : 32);
-          }
-        });
-
-        const canvas = document.createElement("canvas");
-        canvas.width = width;
-        canvas.height = Math.max(420, estH);
-        const ctx = canvas.getContext("2d");
-        ctx.fillStyle = "#ffffff";
-        ctx.fillRect(0, 0, width, canvas.height);
-        ctx.fillStyle = "#000000";
-        ctx.textBaseline = "top";
-
-        let y = 24;
-        ctx.textAlign = "center";
-        ctx.font = titleFont;
-        wrapCanvasText(ctx, state.shopName, innerW).forEach((line) => {
-          ctx.fillText(line, width / 2, y);
-          y += is58 ? 32 : 40;
-        });
-
-        ctx.font = subFont;
-        ctx.fillText(`${title} · ${tableName}`, width / 2, y);
-        y += is58 ? 28 : 34;
-        ctx.font = optFont;
-        ctx.fillText(`เวลา ${timeStr} น.`, width / 2, y);
-        y += is58 ? 32 : 38;
-
-        drawDashedLineOnBand(ctx, width, pad, y);
-        y += 20;
-
-        items.forEach((x) => {
-          const qty = Number(x.qty || 1);
-          const priceStr = formatBath(x.totalPrice);
-          ctx.font = itemFont;
-          const priceW = ctx.measureText(priceStr).width + 20;
-          const nameLines = wrapCanvasText(ctx, `${qty}x ${x.name}`, Math.max(120, innerW - priceW));
-          ctx.textAlign = "left";
-          nameLines.forEach((line, idx) => {
-            ctx.fillText(line, pad, y);
-            if (idx === 0) {
-              ctx.textAlign = "right";
-              ctx.fillText(priceStr, width - pad, y);
-              ctx.textAlign = "left";
-            }
-            y += is58 ? 30 : 38;
-          });
-
-          const opts = (x.options || []).map((o) => o.label).filter(Boolean).join(", ");
-          if (opts) {
-            ctx.font = optFont;
-            wrapCanvasText(ctx, opts, innerW - 32).forEach((line, idx) => {
-              ctx.fillText(`${idx === 0 ? "└ " : "  "}${line}`, pad + 12, y);
-              y += is58 ? 26 : 32;
-            });
-          }
-          if (x.note) {
-            ctx.font = optFont;
-            wrapCanvasText(ctx, `หมายเหตุ: ${x.note}`, innerW - 32).forEach((line) => {
-              ctx.fillText(`  * ${line}`, pad + 12, y);
-              y += is58 ? 26 : 32;
-            });
-          }
-          y += 10;
-        });
-
-        drawDashedLineOnBand(ctx, width, pad, y);
-        y += 20;
-
-        ctx.font = totalFont;
-        ctx.textAlign = "left";
-        ctx.fillText("รวมทั้งสิ้น", pad, y);
-        ctx.textAlign = "right";
-        ctx.fillText(formatBath(total), width - pad, y);
-        y += is58 ? 44 : 52;
-
-        ctx.textAlign = "center";
-        ctx.font = subFont;
-        wrapCanvasText(ctx, footerNote, innerW - 12).forEach((line) => {
-          ctx.fillText(line, width / 2, y);
-          y += is58 ? 30 : 36;
-        });
-
-        y += is58 ? 72 : 92;
-        const cropped = document.createElement("canvas");
-        cropped.width = width;
-        cropped.height = Math.min(canvas.height, y);
-        cropped.getContext("2d").drawImage(canvas, 0, 0);
-        return cropped.toDataURL("image/png");
-      }
-
-      function sendReceiptDirectToRawBT(title, tableName, items, total, footerNote) {
-        const dataUrl = buildReceiptImageDataUrl(title, tableName, items, total, footerNote);
-        const base64 = dataUrl.replace(/^data:image\/png;base64,/, "");
-        location.href = `rawbt:base64,${base64}`;
-      }
-
       async function printTicketByBands(title, tableName, items, total, footerNote) {
         const width = 384, pad = 16, innerW = width - pad * 2;
         {
@@ -1410,43 +1254,28 @@
       }
 
       function openWiredTicketPrint(title, tableName, items, total, footerNote) {
-        if (printCfg.rawbtDirect !== false && isAndroidDevice()) {
-          sendReceiptDirectToRawBT(title, tableName, items, total, footerNote);
-          return;
-        }
         const sheet = document.getElementById("ticketPrintSheet");
         if (!sheet) return;
-        const is58 = Number(printCfg.wiredWidthMm) === 58;
-        sheet.style.boxSizing = "border-box";
-        sheet.style.width = is58 ? "54mm" : "72mm";
-        sheet.style.padding = "1mm 2mm 22mm 4mm";
+        sheet.removeAttribute("style");
         const timeStr = new Date().toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" });
         const rowsHtml = items.map((x) => {
           const opts = (x.options || []).map((o) => o.label).filter(Boolean).join(", ");
           return `
-            <div class="ticket-row" style="margin-top:5px;">
-              <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px;font-weight:700;font-size:11px;">
-                <span style="flex:1;min-width:0;overflow-wrap:anywhere;">${Number(x.qty || 1)}x ${x.name}</span>
-                <span style="white-space:nowrap;flex-shrink:0;">${formatBath(x.totalPrice)}</span>
-              </div>
-              ${opts ? `<div style="padding-left:8px;font-size:10px;overflow-wrap:anywhere;">└ ${opts}</div>` : ""}
-              ${x.note ? `<div style="padding-left:8px;font-size:10px;overflow-wrap:anywhere;">* หมายเหตุ: ${x.note}</div>` : ""}
+            <div class="ticket-row">
+              <div><strong>${Number(x.qty || 1)}x ${x.name}</strong> — ${formatBath(x.totalPrice)}</div>
+              ${opts ? `<div>└ ${opts}</div>` : ""}
+              ${x.note ? `<div>* หมายเหตุ: ${x.note}</div>` : ""}
             </div>
           `;
         }).join("");
         sheet.innerHTML = `
-          <div style="text-align:center;font-weight:800;font-size:12.5px;">${state.shopName}</div>
-          <div style="text-align:center;font-weight:700;font-size:11px;">${title} · ${tableName}</div>
-          <div style="text-align:center;font-size:10px;margin-bottom:4px;">เวลา ${timeStr} น.</div>
-          <hr style="border:none;border-top:1px dashed #000;" />
+          <div><strong>${state.shopName}</strong></div>
+          <div>${title} · ${tableName} · เวลา ${timeStr} น.</div>
+          <hr />
           ${rowsHtml}
-          <hr style="border:none;border-top:1px dashed #000;margin:7px 0;" />
-          <div class="ticket-total" style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px;font-weight:800;font-size:12.5px;">
-            <span>รวมทั้งสิ้น</span>
-            <span style="white-space:nowrap;flex-shrink:0;">${formatBath(total)}</span>
-          </div>
-          <div class="ticket-footer" style="text-align:center;font-weight:700;font-size:10.5px;margin-top:8px;padding-bottom:22mm;">${footerNote}</div>
-          <div style="height:10mm;">&nbsp;</div>
+          <hr />
+          <div class="ticket-total"><strong>รวมทั้งสิ้น ${formatBath(total)}</strong></div>
+          <div class="ticket-footer">${footerNote}</div>
         `;
         document.body.classList.remove("printing-qr-a4");
         const cleanup = () => {
@@ -1478,7 +1307,7 @@
               errors.push("BT: ยังไม่ได้เชื่อมต่อ");
             }
             try { openWiredTicketPrint(title, state.activeTable, items, total, footer); }
-            catch (err) { errors.push(`สาย: ${err && err.message ? err.message : err}`); }
+            catch (err) { errors.push(`ระบบ: ${err && err.message ? err.message : err}`); }
             if (errors.length === 2) alert(`พิมพ์ไม่สำเร็จทั้งสองเครื่อง\n${errors.join("\n")}`);
             return;
           }
@@ -2321,7 +2150,7 @@
             if (d.dbUrl) state.dbUrl = normalizeDbUrl(d.dbUrl);
             if (d.shopLogoDataUrl) { shopLogoDataUrl = d.shopLogoDataUrl; localStorage.setItem(KEY_LOGO, shopLogoDataUrl); }
             if (d.tableQueues && typeof d.tableQueues === "object") { tableQueues = d.tableQueues; saveTableQueues(); }
-            if (d.printCfg && typeof d.printCfg === "object") { printCfg = Object.assign(printCfg, d.printCfg); savePrintCfg(); }
+            if (d.printCfg && typeof d.printCfg === "object") { printCfg = Object.assign(printCfg, { kitchen: d.printCfg.kitchen || "auto", receipt: d.printCfg.receipt || "auto" }); savePrintCfg(); }
             saveConfig(); saveMenu(); saveBills(); saveSales(); renderAll(); alert("กู้คืนข้อมูลเรียบร้อย");
           } catch { alert("ไฟล์สำรองไม่ถูกต้อง"); }
         };
@@ -2423,8 +2252,6 @@
         document.getElementById("cfgDbUrl").value = state.dbUrl;
         document.getElementById("cfgKitchenPrint").value = printCfg.kitchen || "auto";
         document.getElementById("cfgReceiptPrint").value = printCfg.receipt || "auto";
-        document.getElementById("cfgWiredWidth").value = String(printCfg.wiredWidthMm || 80);
-        document.getElementById("cfgRawbtDirect").checked = printCfg.rawbtDirect !== false;
         settingsModal.classList.add("is-open");
       };
       document.getElementById("btnCloseSettings").onclick = () => settingsModal.classList.remove("is-open");
@@ -2434,9 +2261,7 @@
         state.dbUrl = normalizeDbUrl(document.getElementById("cfgDbUrl").value.trim() || DEFAULT_DB_URL);
         printCfg = {
           kitchen: document.getElementById("cfgKitchenPrint").value || "auto",
-          receipt: document.getElementById("cfgReceiptPrint").value || "auto",
-          wiredWidthMm: Number(document.getElementById("cfgWiredWidth").value || 80),
-          rawbtDirect: Boolean(document.getElementById("cfgRawbtDirect").checked)
+          receipt: document.getElementById("cfgReceiptPrint").value || "auto"
         };
         saveConfig(); savePrintCfg(); renderAll(); settingsModal.classList.remove("is-open");
       };

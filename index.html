@@ -995,6 +995,7 @@
       let selectedPaymentMethod = "transfer";
       let lastBillMutationAt = 0;
       let tableClearedAt = {};
+      let isPullingOrders = false;
 
       function markBillMutated() { lastBillMutationAt = Date.now(); }
 
@@ -2047,31 +2048,84 @@
       if (btnVoice) { updateVoiceBtn(); btnVoice.onclick = () => { voiceEnabled = !voiceEnabled; localStorage.setItem("noodle_pos_voice_enabled", voiceEnabled ? "1" : "0"); updateVoiceBtn(); if (voiceEnabled) enqueueVoice("เปิดเสียงแจ้งเตือนออเดอร์แล้วค่ะ"); }; }
 
       async function pullIncomingOrders() {
-        if (!state.dbUrl || isCustomerOrder) return;
-        const res = await fetch(`${normalizeDbUrl(state.dbUrl)}/incomingOrders.json`); if (!res.ok) return;
-        const data = await res.json();
-        const pending = data ? Object.values(data).filter((o) => o && o.status === "pending") : [];
-        const pendingIds = new Set(pending.map((o) => o.id));
-        announcedOrderIds.forEach((id) => { if (!pendingIds.has(id)) announcedOrderIds.delete(id); });
-        pending.forEach((ord) => { if (!announcedOrderIds.has(ord.id)) { announcedOrderIds.add(ord.id); if (!isFirstOrderPull) enqueueVoice(`รับออเดอร์ ${ord.table} ด้วยค่ะ`); } });
-        isFirstOrderPull = false;
-        const wrap = document.getElementById("incomingOrdersList"); wrap.innerHTML = pending.length ? "" : `<div class="bill-sub">ไม่มีคิวรอรับ</div>`;
-        pending.forEach((ord) => {
-          const card = document.createElement("div"); card.className = "incoming-card";
-          card.innerHTML = `<strong>${ord.table}</strong> · ${formatBath(ord.total)}<div class="bill-sub">${(ord.items || []).map((i) => `${i.qty}x ${i.name}`).join(", ")}</div>`;
-          const btn = document.createElement("button"); btn.className = "btn btn-primary"; btn.textContent = "รับเข้าบิลโต๊ะ"; btn.style.marginTop = "6px";
-          btn.onclick = async () => {
-            if (!state.openBills[ord.table]) state.openBills[ord.table] = [];
-            state.openBills[ord.table].push(...(ord.items || []));
-            markBillMutated();
-            saveBills();
-            await pushTableBillToCloud(ord.table);
-            getOrAssignTableQueueNumber(ord.table, state.openBills[ord.table]);
-            await fetch(`${normalizeDbUrl(state.dbUrl)}/incomingOrders/${encodeURIComponent(ord.id)}/status.json`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify("accepted") });
-            state.activeTable = ord.table; renderTables(); renderBill(); renderMenu(); pullIncomingOrders();
-          };
-          card.appendChild(btn); wrap.appendChild(card);
-        });
+        if (!state.dbUrl || isCustomerOrder || isPullingOrders) return;
+        isPullingOrders = true;
+        try {
+          const res = await fetch(`${normalizeDbUrl(state.dbUrl)}/incomingOrders.json`);
+          if (!res.ok) return;
+          const data = await res.json();
+          const pending = data
+            ? Object.entries(data)
+                .map(([k, v]) => (v && typeof v === "object" ? { ...v, _firebaseKey: v.id || k } : null))
+                .filter((o) => o && o.status === "pending")
+            : [];
+          const pendingIds = new Set(pending.map((o) => o._firebaseKey));
+          announcedOrderIds.forEach((id) => { if (!pendingIds.has(id)) announcedOrderIds.delete(id); });
+          pending.forEach((ord) => {
+            if (!announcedOrderIds.has(ord._firebaseKey)) {
+              announcedOrderIds.add(ord._firebaseKey);
+              if (!isFirstOrderPull) enqueueVoice(`รับออเดอร์ ${ord.table} ด้วยค่ะ`);
+            }
+          });
+          isFirstOrderPull = false;
+
+          const wrap = document.getElementById("incomingOrdersList");
+          wrap.innerHTML = pending.length ? "" : `<div class="bill-sub">ไม่มีคิวรอรับ</div>`;
+          pending.forEach((ord) => {
+            const card = document.createElement("div");
+            card.className = "incoming-card";
+            card.innerHTML = `<strong>${ord.table}</strong> · ${formatBath(ord.total)}<div class="bill-sub">${(ord.items || []).map((i) => `${i.qty}x ${i.name}`).join(", ")}</div>`;
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "btn btn-primary";
+            btn.textContent = "รับเข้าบิลโต๊ะ";
+            btn.style.marginTop = "6px";
+            btn.onclick = async () => {
+              if (btn.disabled) return;
+              btn.disabled = true;
+              const oldText = btn.textContent;
+              btn.textContent = "กำลังรับ...";
+              try {
+                const targetTable = TABLES.includes(ord.table) ? ord.table : state.activeTable;
+                if (!state.openBills[targetTable]) state.openBills[targetTable] = [];
+                state.openBills[targetTable].push(...(Array.isArray(ord.items) ? ord.items : []));
+                delete tableClearedAt[targetTable];
+                markBillMutated();
+                saveBills();
+                await pushTableBillToCloud(targetTable);
+                getOrAssignTableQueueNumber(targetTable, state.openBills[targetTable]);
+
+                const orderKey = ord._firebaseKey || ord.id;
+                if (orderKey) {
+                  const statusRes = await fetch(
+                    `${normalizeDbUrl(state.dbUrl)}/incomingOrders/${encodeURIComponent(orderKey)}/status.json`,
+                    {
+                      method: "PUT",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify("accepted")
+                    }
+                  );
+                  if (!statusRes.ok) throw new Error(`อัปเดตสถานะไม่สำเร็จ (HTTP ${statusRes.status})`);
+                }
+
+                state.activeTable = targetTable;
+                renderTables();
+                renderBill();
+                renderMenu();
+                await pullIncomingOrders();
+              } catch (err) {
+                alert(`รับเข้าบิลโต๊ะไม่สำเร็จ: ${err && err.message ? err.message : err}`);
+                btn.disabled = false;
+                btn.textContent = oldText;
+              }
+            };
+            card.appendChild(btn);
+            wrap.appendChild(card);
+          });
+        } catch {}
+        finally {
+          isPullingOrders = false;
+        }
       }
 
       const reportModal = document.getElementById("reportModal"), repDatePicker = document.getElementById("repDatePicker"), repMonthPicker = document.getElementById("repMonthPicker");

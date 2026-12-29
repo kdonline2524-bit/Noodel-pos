@@ -113,7 +113,7 @@
       margin: 0 auto;
     }
     @media (max-width: 980px) {
-      .pos-layout { grid-template-columns: 1fr; }
+      .pos-layout { grid-columns: 1fr; }
       .toolbar { justify-content: flex-start; }
     }
 
@@ -2437,13 +2437,16 @@
           if (!forceOverwrite && !isCustomerOrder && localUpdated > cloudUpdated && state.menu.length) { setBadge("มีข้อมูลใหม่ในเครื่อง (กดซิงค์)"); return; }
           state.menu = data.menu; state.categories = sanitizeCategories(data.categories, data.menu);
           if (data.shopName && (isCustomerOrder || forceOverwrite || !state.shopName)) state.shopName = data.shopName;
+          if (typeof data.phone === "string" && (forceOverwrite || !state.phone)) {
+            state.phone = data.phone.trim();
+          }
           if (!isCustomerOrder) { saveConfig(); saveMenu(state, false); }
           renderAll(); setBadge(isCustomerOrder ? state.activeTable : "Cloud พร้อมซิงค์");
         }
       }
       async function pushMenuCatalog() {
         const nowTs = Date.now();
-        const res = await fetch(`${normalizeDbUrl(state.dbUrl)}/menuCatalog.json`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ shopName: state.shopName, categories: sanitizeCategories(state.categories, state.menu), menu: state.menu, updatedAt: nowTs }) });
+        const res = await fetch(`${normalizeDbUrl(state.dbUrl)}/menuCatalog.json`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ shopName: state.shopName, phone: String(state.phone || "").trim(), categories: sanitizeCategories(state.categories, state.menu), menu: state.menu, updatedAt: nowTs }) });
         if (res.ok) localStorage.setItem(KEY_MENU_UPDATED_AT, String(nowTs));
         setBadge(res.ok ? "Cloud พร้อมซิงค์" : "ซิงค์ไม่สำเร็จ"); alert(res.ok ? "ซิงค์ menuCatalog ขึ้น Firebase แล้ว" : "ซิงค์ไม่สำเร็จ");
       }

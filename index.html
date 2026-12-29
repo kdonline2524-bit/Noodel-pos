@@ -492,13 +492,15 @@
       body:not(.printing-qr-a4) > *:not(#ticketPrintSheet) { display: none !important; }
       body:not(.printing-qr-a4) #ticketPrintSheet {
         display: block;
-        width: 58mm;
+        width: 54mm;
         max-width: 100%;
-        margin: 0 auto;
-        padding: 2mm 2mm 12mm;
+        margin: 0;
+        padding: 1mm 1mm 22mm;
+        transform: translateX(-3mm);
+        transform-origin: top left;
         font-family: system-ui, -apple-system, sans-serif;
         color: #000;
-        font-size: 11px;
+        font-size: 10.5px;
         line-height: 1.3;
       }
       #ticketPrintSheet .ticket-row,
@@ -1341,33 +1343,34 @@
         const sheet = document.getElementById("ticketPrintSheet");
         if (!sheet) return;
         const is58 = Number(printCfg.wiredWidthMm) === 58;
-        sheet.style.width = is58 ? "46mm" : "58mm";
+        sheet.style.width = is58 ? "44mm" : "54mm";
         const timeStr = new Date().toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" });
         const rowsHtml = items.map((x) => {
           const opts = (x.options || []).map((o) => o.label).filter(Boolean).join(", ");
           return `
-            <div class="ticket-row" style="margin-top:6px;">
-              <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px;font-weight:700;font-size:11.5px;">
+            <div class="ticket-row" style="margin-top:5px;">
+              <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px;font-weight:700;font-size:11px;">
                 <span style="flex:1;min-width:0;overflow-wrap:anywhere;">${Number(x.qty || 1)}x ${x.name}</span>
                 <span style="white-space:nowrap;flex-shrink:0;">${formatBath(x.totalPrice)}</span>
               </div>
-              ${opts ? `<div style="padding-left:8px;font-size:10.5px;overflow-wrap:anywhere;">└ ${opts}</div>` : ""}
-              ${x.note ? `<div style="padding-left:8px;font-size:10.5px;overflow-wrap:anywhere;">* หมายเหตุ: ${x.note}</div>` : ""}
+              ${opts ? `<div style="padding-left:8px;font-size:10px;overflow-wrap:anywhere;">└ ${opts}</div>` : ""}
+              ${x.note ? `<div style="padding-left:8px;font-size:10px;overflow-wrap:anywhere;">* หมายเหตุ: ${x.note}</div>` : ""}
             </div>
           `;
         }).join("");
         sheet.innerHTML = `
-          <div style="text-align:center;font-weight:800;font-size:13px;">${state.shopName}</div>
-          <div style="text-align:center;font-weight:700;font-size:11.5px;">${title} · ${tableName}</div>
-          <div style="text-align:center;font-size:10.5px;margin-bottom:4px;">เวลา ${timeStr} น.</div>
+          <div style="text-align:center;font-weight:800;font-size:12.5px;">${state.shopName}</div>
+          <div style="text-align:center;font-weight:700;font-size:11px;">${title} · ${tableName}</div>
+          <div style="text-align:center;font-size:10px;margin-bottom:4px;">เวลา ${timeStr} น.</div>
           <hr style="border:none;border-top:1px dashed #000;" />
           ${rowsHtml}
-          <hr style="border:none;border-top:1px dashed #000;margin:8px 0;" />
-          <div class="ticket-total" style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px;font-weight:800;font-size:13px;">
+          <hr style="border:none;border-top:1px dashed #000;margin:7px 0;" />
+          <div class="ticket-total" style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px;font-weight:800;font-size:12.5px;">
             <span>รวมทั้งสิ้น</span>
             <span style="white-space:nowrap;flex-shrink:0;">${formatBath(total)}</span>
           </div>
-          <div class="ticket-footer" style="text-align:center;font-weight:700;font-size:11px;margin-top:8px;padding-bottom:12mm;">${footerNote}</div>
+          <div class="ticket-footer" style="text-align:center;font-weight:700;font-size:10.5px;margin-top:8px;padding-bottom:22mm;">${footerNote}</div>
+          <div style="height:10mm;">&nbsp;</div>
         `;
         document.body.classList.remove("printing-qr-a4");
         const cleanup = () => {

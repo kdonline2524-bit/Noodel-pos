@@ -450,11 +450,13 @@
     #ticketPrintSheet .ticket-shop {
       text-align: center;
       font-weight: 800;
-      font-size: 1.12em;
-      letter-spacing: 0.01em;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      font-size: 1.05em;
+      line-height: 1.25;
+      letter-spacing: 0;
+      white-space: normal;
+      overflow: visible;
+      text-overflow: clip;
+      overflow-wrap: anywhere;
       margin-bottom: 3px;
     }
     #ticketPrintSheet .ticket-meta {
@@ -2317,7 +2319,7 @@
           const localUpdated = Number(localStorage.getItem(KEY_MENU_UPDATED_AT) || 0), cloudUpdated = Number(data.updatedAt || 0);
           if (!forceOverwrite && !isCustomerOrder && localUpdated > cloudUpdated && state.menu.length) { setBadge("มีข้อมูลใหม่ในเครื่อง (กดซิงค์)"); return; }
           state.menu = data.menu; state.categories = sanitizeCategories(data.categories, data.menu);
-          if (data.shopName) state.shopName = data.shopName;
+          if (data.shopName && (isCustomerOrder || forceOverwrite || !state.shopName)) state.shopName = data.shopName;
           if (!isCustomerOrder) { saveConfig(); saveMenu(state, false); }
           renderAll(); setBadge(isCustomerOrder ? state.activeTable : "Cloud พร้อมซิงค์");
         }

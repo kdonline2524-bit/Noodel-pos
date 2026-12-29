@@ -901,6 +901,7 @@
       const KEY_QUEUE = "noodle_pos_queue_v1";
       const KEY_TABLE_QUEUES = "noodle_pos_table_queues_v1";
       const KEY_PRINT_CFG = "noodle_pos_print_cfg_v1";
+      const KEY_TABLE_SESSIONS = "noodle_pos_table_sessions_v1";
 
       const TABLES = [
         "โต๊ะ 1", "โต๊ะ 2", "โต๊ะ 3", "โต๊ะ 4", "โต๊ะ 5",
@@ -1062,8 +1063,12 @@
       let editingMenuId = null;
       let selectedPaymentMethod = "transfer";
       let lastBillMutationAt = 0;
-      let tableClearedAt = {};
+      let tableClearedAt = safeReadJson(KEY_TABLE_SESSIONS, {});
       let isPullingOrders = false;
+
+      function saveTableClearedAt() {
+        localStorage.setItem(KEY_TABLE_SESSIONS, JSON.stringify(tableClearedAt || {}));
+      }
 
       function markBillMutated() { lastBillMutationAt = Date.now(); }
 
@@ -1103,26 +1108,38 @@
           ]);
           if (!billsRes.ok) return;
           const data = await billsRes.json();
-          if (!data || typeof data !== "object") return;
           const sessions = sessRes.ok ? await sessRes.json() : null;
 
           let changed = false;
           TABLES.forEach((t) => {
-            const remoteEntry = data[t] || data[encodeURIComponent(t)] || data[tableSessionKey(t)];
-            if (!remoteEntry || !Array.isArray(remoteEntry.items)) return;
-
-            const sessEntry = sessions && (sessions[t] || sessions[encodeURIComponent(t)] || sessions[tableSessionKey(t)]);
+            const remoteEntry = data && typeof data === "object"
+              ? (data[t] || data[encodeURIComponent(t)] || data[tableSessionKey(t)])
+              : null;
+            const sessEntry = sessions && typeof sessions === "object"
+              ? (sessions[t] || sessions[encodeURIComponent(t)] || sessions[tableSessionKey(t)])
+              : null;
             const remoteClosedAt = Math.max(
               Number(sessEntry && sessEntry.closedAt ? sessEntry.closedAt : 0),
-              Number(remoteEntry.clearedAt ? remoteEntry.clearedAt : 0)
+              Number(remoteEntry && remoteEntry.clearedAt ? remoteEntry.clearedAt : 0)
             );
             const localClearedAt = Number(tableClearedAt[t] || 0);
-            const remoteUpdatedAt = Number(remoteEntry.updatedAt || 0);
+            const remoteUpdatedAt = Number(remoteEntry && remoteEntry.updatedAt ? remoteEntry.updatedAt : 0);
 
-            if (remoteClosedAt && remoteClosedAt >= remoteUpdatedAt) {
-              if ((state.openBills[t] || []).length > 0 || localClearedAt < remoteClosedAt) {
+            if (remoteClosedAt > localClearedAt) {
+              tableClearedAt[t] = remoteClosedAt;
+              saveTableClearedAt();
+              if ((state.openBills[t] || []).length > 0) {
                 state.openBills[t] = [];
-                tableClearedAt[t] = remoteClosedAt;
+                clearTableQueueNumber(t);
+                changed = true;
+              }
+              return;
+            }
+
+            if (!remoteEntry || !Array.isArray(remoteEntry.items)) return;
+            if (remoteClosedAt && remoteClosedAt >= remoteUpdatedAt) {
+              if ((state.openBills[t] || []).length > 0) {
+                state.openBills[t] = [];
                 clearTableQueueNumber(t);
                 changed = true;
               }
@@ -1130,7 +1147,10 @@
             }
 
             if (!force && localClearedAt && remoteUpdatedAt && remoteUpdatedAt < localClearedAt) return;
-            if (remoteUpdatedAt >= localClearedAt) delete tableClearedAt[t];
+            if (remoteUpdatedAt >= localClearedAt && localClearedAt > 0) {
+              tableClearedAt[t] = 0;
+              saveTableClearedAt();
+            }
 
             const localSig = getBillSignature(state.openBills[t] || []);
             const remoteSig = getBillSignature(remoteEntry.items);
@@ -1917,6 +1937,7 @@
         const clearedAt = Date.now();
         await closeCustomerTableSession(state.activeTable, clearedAt);
         tableClearedAt[state.activeTable] = clearedAt;
+        saveTableClearedAt();
         state.salesHistory.unshift(record);
         state.openBills[state.activeTable] = [];
         clearTableQueueNumber(state.activeTable);
@@ -2056,7 +2077,8 @@
                 const targetTable = TABLES.includes(ord.table) ? ord.table : state.activeTable;
                 if (!state.openBills[targetTable]) state.openBills[targetTable] = [];
                 state.openBills[targetTable].push(...(Array.isArray(ord.items) ? ord.items : []));
-                delete tableClearedAt[targetTable];
+                tableClearedAt[targetTable] = 0;
+                saveTableClearedAt();
                 markBillMutated();
                 saveBills();
                 await pushTableBillToCloud(targetTable);
@@ -2323,6 +2345,7 @@
         try {
           await closeCustomerTableSession(tableName, clearedAt);
           tableClearedAt[tableName] = clearedAt;
+          saveTableClearedAt();
           state.openBills[tableName] = [];
           clearTableQueueNumber(tableName);
           markBillMutated();

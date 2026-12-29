@@ -949,7 +949,7 @@
           body: JSON.stringify({ table: tableName, closedAt })
         });
 
-        const res = await fetch(`${base}/incomingOrders.json`);
+        const res = await fetch(`${base}/incomingOrders.json`, { cache: "no-store" });
         if (!res.ok) throw new Error(`โหลดคิวไม่สำเร็จ (HTTP ${res.status})`);
         const data = await res.json();
         if (!data || typeof data !== "object") return;
@@ -1065,6 +1065,9 @@
       let lastBillMutationAt = 0;
       let tableClearedAt = safeReadJson(KEY_TABLE_SESSIONS, {});
       let isPullingOrders = false;
+      let isPullingBills = false;
+      const BILL_SYNC_COOLDOWN_MS = 2500;
+      const lastPushedBillSig = {};
 
       function saveTableClearedAt() {
         localStorage.setItem(KEY_TABLE_SESSIONS, JSON.stringify(tableClearedAt || {}));
@@ -1088,6 +1091,7 @@
         if (!state.dbUrl || isCustomerOrder) return;
         const key = encodeURIComponent(String(tableName || "").trim());
         const items = Array.isArray(state.openBills[tableName]) ? state.openBills[tableName] : [];
+        const sig = getBillSignature(items);
         const payload = Object.assign({ items, updatedAt }, extra);
         const res = await fetch(`${normalizeDbUrl(state.dbUrl)}/openBills/${key}.json`, {
           method: "PUT",
@@ -1095,16 +1099,18 @@
           body: JSON.stringify(payload)
         });
         if (!res.ok) throw new Error(`ซิงค์บิล ${tableName} ไม่สำเร็จ (HTTP ${res.status})`);
+        lastPushedBillSig[tableName] = sig;
       }
 
       async function pullOpenBillsFromCloud(force = false) {
-        if (!state.dbUrl || isCustomerOrder) return;
-        if (!force && Date.now() - lastBillMutationAt < 1200) return;
+        if (!state.dbUrl || isCustomerOrder || isPullingBills) return;
+        if (!force && Date.now() - lastBillMutationAt < BILL_SYNC_COOLDOWN_MS) return;
+        isPullingBills = true;
         try {
           const base = normalizeDbUrl(state.dbUrl);
           const [billsRes, sessRes] = await Promise.all([
-            fetch(`${base}/openBills.json`),
-            fetch(`${base}/tableSessions.json`)
+            fetch(`${base}/openBills.json`, { cache: "no-store" }),
+            fetch(`${base}/tableSessions.json`, { cache: "no-store" })
           ]);
           if (!billsRes.ok) return;
           const data = await billsRes.json();
@@ -1155,6 +1161,7 @@
             const localSig = getBillSignature(state.openBills[t] || []);
             const remoteSig = getBillSignature(remoteEntry.items);
             if (localSig !== remoteSig) {
+              if (!force && lastPushedBillSig[t] === remoteSig && Date.now() - lastBillMutationAt < 6000) return;
               state.openBills[t] = remoteEntry.items;
               if (remoteEntry.items.length === 0) clearTableQueueNumber(t);
               changed = true;
@@ -1167,6 +1174,9 @@
             renderMenu();
           }
         } catch {}
+        finally {
+          isPullingBills = false;
+        }
       }
 
       if (isCustomerOrder) {
@@ -1860,8 +1870,8 @@
         try {
           const base = normalizeDbUrl(state.dbUrl);
           const [ordersRes, sessRes] = await Promise.all([
-            fetch(`${base}/incomingOrders.json`),
-            fetch(`${base}/tableSessions/${tableSessionKey(state.activeTable)}.json`)
+            fetch(`${base}/incomingOrders.json`, { cache: "no-store" }),
+            fetch(`${base}/tableSessions/${tableSessionKey(state.activeTable)}.json`, { cache: "no-store" })
           ]);
           if (!ordersRes.ok) throw new Error("โหลดข้อมูลไม่สำเร็จ");
           const data = await ordersRes.json();
@@ -1947,7 +1957,7 @@
         await pushTableBillToCloud(state.activeTable, clearedAt, { clearedAt });
         renderBill();
         renderMenu();
-        pullIncomingOrders();
+        if (!isPullingOrders) pullIncomingOrders();
         document.getElementById("qrModal").classList.remove("is-open");
         alert(`บันทึกบิล ${record.table} (${paymentMethodLabel(paymentMethod)}) ยอด ${formatBath(total)} แล้ว`);
       }
@@ -2039,7 +2049,7 @@
         if (!state.dbUrl || isCustomerOrder || isPullingOrders) return;
         isPullingOrders = true;
         try {
-          const res = await fetch(`${normalizeDbUrl(state.dbUrl)}/incomingOrders.json`);
+          const res = await fetch(`${normalizeDbUrl(state.dbUrl)}/incomingOrders.json`, { cache: "no-store" });
           if (!res.ok) return;
           const data = await res.json();
           const pending = data
@@ -2101,7 +2111,7 @@
                 renderTables();
                 renderBill();
                 renderMenu();
-                await pullIncomingOrders();
+                card.remove();
               } catch (err) {
                 alert(`รับเข้าบิลโต๊ะไม่สำเร็จ: ${err && err.message ? err.message : err}`);
                 btn.disabled = false;
@@ -2120,7 +2130,7 @@
       const reportModal = document.getElementById("reportModal"), repDatePicker = document.getElementById("repDatePicker"), repMonthPicker = document.getElementById("repMonthPicker");
       let reportMode = "day";
       function toLocalDateKey(iso) { const d = new Date(iso); return Number.isNaN(d.getTime()) ? "" : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
-      async function pullSalesHistory() { if (!state.dbUrl) return; const res = await fetch(`${normalizeDbUrl(state.dbUrl)}/salesHistory.json`); if (!res.ok) return; const data = await res.json(); state.salesHistory = data ? Object.values(data).filter(Boolean).sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || ""))) : []; saveSales(); }
+      async function pullSalesHistory() { if (!state.dbUrl) return; const res = await fetch(`${normalizeDbUrl(state.dbUrl)}/salesHistory.json`, { cache: "no-store" }); if (!res.ok) return; const data = await res.json(); state.salesHistory = data ? Object.values(data).filter(Boolean).sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || ""))) : []; saveSales(); }
 
       async function deleteSaleRecord(saleId, tableName, total) {
         if (!saleId) return;
@@ -2353,7 +2363,7 @@
           await pushTableBillToCloud(tableName, clearedAt, { clearedAt });
           renderBill();
           renderMenu();
-          await pullIncomingOrders();
+          if (!isPullingOrders) await pullIncomingOrders();
         } catch (err) {
           alert(`ล้างโต๊ะ ${tableName} ไม่สำเร็จ: ${err && err.message ? err.message : err}`);
         } finally {
@@ -2366,7 +2376,7 @@
       };
 
       async function pullMenuCatalog(forceOverwrite = false) {
-        const res = await fetch(`${normalizeDbUrl(state.dbUrl)}/menuCatalog.json`); if (!res.ok) return;
+        const res = await fetch(`${normalizeDbUrl(state.dbUrl)}/menuCatalog.json`, { cache: "no-store" }); if (!res.ok) return;
         const data = await res.json();
         if (data && Array.isArray(data.menu) && data.menu.length) {
           const localUpdated = Number(localStorage.getItem(KEY_MENU_UPDATED_AT) || 0), cloudUpdated = Number(data.updatedAt || 0);
@@ -2432,7 +2442,7 @@
         setInterval(() => {
           pullOpenBillsFromCloud(false);
           pullIncomingOrders();
-        }, 2000);
+        }, 4000);
       }
     })();
   </script>

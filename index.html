@@ -961,9 +961,10 @@
       let isPullingOrders = false;
       let isPullingBills = false;
       let billPullSeq = 0;
-      const BILL_SYNC_COOLDOWN_MS = 2500;
+      const BILL_SYNC_COOLDOWN_MS = 3000;
       const lastPushedBillSig = {};
       const lastLocalBillUpdatedAt = {};
+      const lastAppliedRemoteUpdatedAt = {};
       let lastRenderedBillSig = "";
 
       function saveTableClearedAt() {
@@ -992,7 +993,8 @@
         const key = encodeURIComponent(String(tableName || "").trim());
         const items = Array.isArray(state.openBills[tableName]) ? state.openBills[tableName] : [];
         const sig = getBillSignature(items);
-        const payload = Object.assign({ items, updatedAt }, extra);
+        const ts = Number(updatedAt || Date.now());
+        const payload = Object.assign({ items, updatedAt: ts }, extra);
         const res = await fetch(`${normalizeDbUrl(state.dbUrl)}/openBills/${key}.json`, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
@@ -1000,7 +1002,16 @@
         });
         if (!res.ok) throw new Error(`ซิงค์บิล ${tableName} ไม่สำเร็จ (HTTP ${res.status})`);
         lastPushedBillSig[tableName] = sig;
-        lastLocalBillUpdatedAt[tableName] = Math.max(Number(lastLocalBillUpdatedAt[tableName] || 0), Number(updatedAt || 0));
+        lastLocalBillUpdatedAt[tableName] = Math.max(Number(lastLocalBillUpdatedAt[tableName] || 0), ts);
+        lastAppliedRemoteUpdatedAt[tableName] = Math.max(Number(lastAppliedRemoteUpdatedAt[tableName] || 0), ts);
+      }
+
+      function findRemoteEntryByTable(obj, tableName) {
+        if (!obj || typeof obj !== "object") return null;
+        if (Object.prototype.hasOwnProperty.call(obj, tableName)) return obj[tableName];
+        const enc = encodeURIComponent(tableName);
+        if (Object.prototype.hasOwnProperty.call(obj, enc)) return obj[enc];
+        return null;
       }
 
       async function pullOpenBillsFromCloud(force = false) {
@@ -1023,14 +1034,11 @@
           const nowTs = Date.now();
           TABLES.forEach((t) => {
             const localUpdatedAt = Number(lastLocalBillUpdatedAt[t] || 0);
-            if (!force && localUpdatedAt && nowTs - localUpdatedAt < 3500) return;
+            if (!force && localUpdatedAt && nowTs - localUpdatedAt < 4000) return;
 
-            const remoteEntry = data && typeof data === "object"
-              ? (data[t] || data[encodeURIComponent(t)] || data[tableSessionKey(t)])
-              : null;
-            const sessEntry = sessions && typeof sessions === "object"
-              ? (sessions[t] || sessions[encodeURIComponent(t)] || sessions[tableSessionKey(t)])
-              : null;
+            const remoteEntry = findRemoteEntryByTable(data, t);
+            const sessEntry = findRemoteEntryByTable(sessions, t);
+
             const remoteClosedAt = Math.max(
               Number(sessEntry && sessEntry.closedAt ? sessEntry.closedAt : 0),
               Number(remoteEntry && remoteEntry.clearedAt ? remoteEntry.clearedAt : 0),
@@ -1039,7 +1047,7 @@
             const localClearedAt = Number(tableClearedAt[t] || 0);
             const remoteUpdatedAt = Number(remoteEntry && remoteEntry.updatedAt ? remoteEntry.updatedAt : 0);
 
-            if (remoteClosedAt > localClearedAt) {
+            if (remoteClosedAt > localClearedAt && remoteClosedAt >= remoteUpdatedAt) {
               tableClearedAt[t] = remoteClosedAt;
               saveTableClearedAt();
               if ((state.openBills[t] || []).length > 0) {
@@ -1051,6 +1059,10 @@
             }
 
             if (!remoteEntry || !Array.isArray(remoteEntry.items)) return;
+
+            const prevApplied = Number(lastAppliedRemoteUpdatedAt[t] || 0);
+            if (!force && remoteUpdatedAt && remoteUpdatedAt <= prevApplied) return;
+
             if (remoteClosedAt && remoteClosedAt >= remoteUpdatedAt && remoteClosedAt >= localUpdatedAt) {
               if ((state.openBills[t] || []).length > 0) {
                 state.openBills[t] = [];
@@ -1061,19 +1073,17 @@
             }
 
             if (!force && localClearedAt && remoteUpdatedAt && remoteUpdatedAt < localClearedAt) return;
-            if (remoteUpdatedAt >= localClearedAt && localClearedAt > 0) {
-              tableClearedAt[t] = 0;
-              saveTableClearedAt();
-            }
 
             const localSig = getBillSignature(state.openBills[t] || []);
             const remoteSig = getBillSignature(remoteEntry.items);
             if (localSig !== remoteSig) {
-              if (!force && lastPushedBillSig[t] === remoteSig && nowTs - lastBillMutationAt < 4000) return;
               if (!force && remoteEntry.items.length === 0 && (state.openBills[t] || []).length > 0 && localUpdatedAt > remoteUpdatedAt) return;
               state.openBills[t] = remoteEntry.items;
               if (remoteEntry.items.length === 0) clearTableQueueNumber(t);
               changed = true;
+            }
+            if (remoteUpdatedAt) {
+              lastAppliedRemoteUpdatedAt[t] = Math.max(prevApplied, remoteUpdatedAt);
             }
           });
 

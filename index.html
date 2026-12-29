@@ -481,7 +481,8 @@
       display: flex;
       justify-content: space-between;
       align-items: baseline;
-      gap: 14px;
+      gap: 6px;
+      width: 100%;
       font-weight: 700;
     }
     #ticketPrintSheet .ticket-row-name {
@@ -494,7 +495,7 @@
       font-variant-numeric: tabular-nums;
     }
     #ticketPrintSheet .ticket-sub {
-      padding-left: 14px;
+      padding-left: 10px;
       margin-top: 2px;
       opacity: 0.9;
       overflow-wrap: anywhere;
@@ -503,7 +504,8 @@
       display: flex;
       justify-content: space-between;
       align-items: baseline;
-      gap: 14px;
+      gap: 6px;
+      width: 100%;
       font-weight: 800;
       font-size: 1.14em;
       margin: 8px 0 10px;
@@ -518,6 +520,9 @@
     }
 
     #qrPrintSheet, #ticketPrintSheet { display: none; }
+    @page {
+      margin: 2mm;
+    }
     @media print {
       html, body {
         height: auto !important;
@@ -568,6 +573,8 @@
       body:not(.printing-qr-a4) > *:not(#ticketPrintSheet) { display: none !important; }
       body:not(.printing-qr-a4) #ticketPrintSheet {
         display: block;
+        width: 100%;
+        max-width: 100%;
         break-inside: avoid;
         page-break-inside: avoid;
       }

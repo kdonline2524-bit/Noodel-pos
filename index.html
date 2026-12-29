@@ -492,10 +492,10 @@
       body:not(.printing-qr-a4) > *:not(#ticketPrintSheet) { display: none !important; }
       body:not(.printing-qr-a4) #ticketPrintSheet {
         display: block;
-        width: 72mm;
+        width: 62mm;
         max-width: 100%;
         margin: 0 auto;
-        padding: 3mm 2mm 14mm;
+        padding: 4mm 5mm 16mm;
         font-family: system-ui, -apple-system, sans-serif;
         color: #000;
         font-size: 13.5px;
@@ -1073,7 +1073,6 @@
         });
       }
 
-      /* Bluetooth + RawBT Image Direct + Wired Fallback */
       async function connectBluetoothPrinter() {
         if (!navigator.bluetooth) return alert("เบราว์เซอร์นี้ไม่รองรับ Web Bluetooth");
         const knownServices = [
@@ -1167,7 +1166,7 @@
       function buildReceiptImageDataUrl(title, tableName, items, total, footerNote) {
         const is58 = Number(printCfg.wiredWidthMm) === 58;
         const width = is58 ? 384 : 576;
-        const pad = is58 ? 18 : 28;
+        const pad = is58 ? 24 : 42;
         const innerW = width - pad * 2;
         const timeStr = new Date().toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" });
 
@@ -1342,7 +1341,7 @@
         const sheet = document.getElementById("ticketPrintSheet");
         if (!sheet) return;
         const is58 = Number(printCfg.wiredWidthMm) === 58;
-        sheet.style.width = is58 ? "54mm" : "72mm";
+        sheet.style.width = is58 ? "48mm" : "62mm";
         const timeStr = new Date().toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" });
         const rowsHtml = items.map((x) => {
           const opts = (x.options || []).map((o) => o.label).filter(Boolean).join(", ");
@@ -1368,7 +1367,7 @@
             <span>รวมทั้งสิ้น</span>
             <span style="white-space:nowrap;flex-shrink:0;">${formatBath(total)}</span>
           </div>
-          <div class="ticket-footer" style="text-align:center;font-weight:700;font-size:13.5px;margin-top:12px;padding-bottom:14mm;">${footerNote}</div>
+          <div class="ticket-footer" style="text-align:center;font-weight:700;font-size:13.5px;margin-top:12px;padding-bottom:16mm;">${footerNote}</div>
         `;
         document.body.classList.remove("printing-qr-a4");
         const cleanup = () => {
@@ -1427,7 +1426,6 @@
         }
       }
 
-      /* QR Poster & A4 Print */
       function renderLogoPreview() {
         const img = document.getElementById("qrLogoPreview");
         if (!img) return;
@@ -1560,7 +1558,6 @@
       };
       document.getElementById("btnCloseQr15").onclick = () => document.getElementById("qr15Modal").classList.remove("is-open");
 
-      /* Core POS Rendering & Logic */
       function getMenuQtyInTable(menuId) {
         return (state.openBills[state.activeTable] || []).filter((x) => x.menuId === menuId).reduce((s, x) => s + Number(x.qty || 0), 0);
       }
@@ -1648,7 +1645,6 @@
         document.getElementById("billTotal").textContent = formatBath(total);
       }
 
-      /* Categories & Menu Manager */
       const catMgrModal = document.getElementById("catMgrModal");
       function renderCatMgrList() {
         const list = document.getElementById("catMgrList"); list.innerHTML = "";
@@ -1750,7 +1746,6 @@
         if (hasDraft || hasOpenBill) { saveMenuDraft(); saveBills(); e.preventDefault(); e.returnValue = ""; }
       });
 
-      /* Option Modal */
       const optModal = document.getElementById("posOptionModal"); let currentItem = null, currentQty = 1;
       function calcOptTotal() { if (!currentItem) return 0; let extra = 0; document.querySelectorAll("#posOptBody input:checked").forEach((i) => { extra += Number(i.dataset.price || 0); }); return (Number(currentItem.price || 0) + extra) * currentQty; }
       function syncOptSelectionStyles(grid) {
@@ -2161,7 +2156,6 @@
         reader.readAsText(file); importInput.value = "";
       };
 
-      /* Move Table Modal */
       const moveTableModal = document.getElementById("moveTableModal");
       function moveOpenBillTable(fromTable, toTable) {
         if (!toTable || fromTable === toTable) return;

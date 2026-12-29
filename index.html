@@ -493,13 +493,22 @@
       body:not(.printing-qr-a4) > *:not(#ticketPrintSheet) { display: none !important; }
       body:not(.printing-qr-a4) #ticketPrintSheet {
         display: block;
-        width: 72mm;
+        width: 66mm;
+        max-width: 100%;
         margin: 0 auto;
-        font-family: system-ui, sans-serif;
+        padding: 4mm 3mm 18mm;
+        font-family: system-ui, -apple-system, sans-serif;
         color: #000;
-        font-size: 13px;
+        font-size: 13.5px;
+        line-height: 1.35;
       }
-      @page { size: A4 portrait; margin: 0; }
+      #ticketPrintSheet .ticket-row,
+      #ticketPrintSheet .ticket-total,
+      #ticketPrintSheet .ticket-footer {
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+      @page { size: auto; margin: 4mm; }
     }
   </style>
 </head>
@@ -588,7 +597,7 @@
     <div class="settings-card" style="max-width:480px;">
       <div style="display:flex; justify-content:space-between; align-items:center;">
         <h3 style="margin:0;">รายการที่สั่งแล้ว · <span id="custHistTable"></span></h3>
-        <button class="btn" id="btnCloseCustHistory">✕</button>
+        <button type="button" class="btn" id="btnCloseCustHistory">✕</button>
       </div>
       <div id="custHistoryList" style="display:flex; flex-direction:column; gap:8px; max-height:55vh; overflow-y:auto;"></div>
     </div>
@@ -1198,31 +1207,34 @@
       function openWiredTicketPrint(title, tableName, items, total, footerNote) {
         const sheet = document.getElementById("ticketPrintSheet");
         if (!sheet) return;
-        sheet.style.width = Number(printCfg.wiredWidthMm) === 58 ? "52mm" : "72mm";
+        const is58 = Number(printCfg.wiredWidthMm) === 58;
+        sheet.style.width = is58 ? "50mm" : "66mm";
         const timeStr = new Date().toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" });
         const rowsHtml = items.map((x) => {
           const opts = (x.options || []).map((o) => o.label).filter(Boolean).join(", ");
           return `
-            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;font-weight:700;margin-top:6px;">
-              <span style="flex:1;min-width:0;overflow-wrap:anywhere;">${Number(x.qty || 1)}x ${x.name}</span>
-              <span style="white-space:nowrap;flex-shrink:0;">${formatBath(x.totalPrice)}</span>
+            <div class="ticket-row" style="margin-top:8px;">
+              <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;font-weight:700;font-size:14px;">
+                <span style="flex:1;min-width:0;overflow-wrap:anywhere;">${Number(x.qty || 1)}x ${x.name}</span>
+                <span style="white-space:nowrap;flex-shrink:0;">${formatBath(x.totalPrice)}</span>
+              </div>
+              ${opts ? `<div style="padding-left:10px;font-size:12.5px;overflow-wrap:anywhere;">└ ${opts}</div>` : ""}
+              ${x.note ? `<div style="padding-left:10px;font-size:12.5px;overflow-wrap:anywhere;">* หมายเหตุ: ${x.note}</div>` : ""}
             </div>
-            ${opts ? `<div style="padding-left:10px;font-size:12px;overflow-wrap:anywhere;">└ ${opts}</div>` : ""}
-            ${x.note ? `<div style="padding-left:10px;font-size:12px;overflow-wrap:anywhere;">* หมายเหตุ: ${x.note}</div>` : ""}
           `;
         }).join("");
         sheet.innerHTML = `
-          <div style="text-align:center;font-weight:800;font-size:16px;">${state.shopName}</div>
-          <div style="text-align:center;font-weight:700;">${title} · ${tableName}</div>
-          <div style="text-align:center;font-size:12px;margin-bottom:6px;">เวลา ${timeStr} น.</div>
+          <div style="text-align:center;font-weight:800;font-size:16.5px;">${state.shopName}</div>
+          <div style="text-align:center;font-weight:700;font-size:14px;">${title} · ${tableName}</div>
+          <div style="text-align:center;font-size:12.5px;margin-bottom:6px;">เวลา ${timeStr} น.</div>
           <hr style="border:none;border-top:1px dashed #000;" />
           ${rowsHtml}
-          <hr style="border:none;border-top:1px dashed #000;margin:8px 0;" />
-          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;font-weight:800;font-size:15px;">
+          <hr style="border:none;border-top:1px dashed #000;margin:10px 0;" />
+          <div class="ticket-total" style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;font-weight:800;font-size:16px;">
             <span>รวมทั้งสิ้น</span>
             <span style="white-space:nowrap;flex-shrink:0;">${formatBath(total)}</span>
           </div>
-          <div style="text-align:center;font-weight:700;margin-top:10px;">${footerNote}</div>
+          <div class="ticket-footer" style="text-align:center;font-weight:700;font-size:13.5px;margin-top:12px;padding-bottom:14mm;">${footerNote}</div>
         `;
         document.body.classList.remove("printing-qr-a4");
         const cleanup = () => {

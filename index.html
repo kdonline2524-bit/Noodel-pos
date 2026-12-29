@@ -498,7 +498,7 @@
     <div class="toolbar staff-only">
       <button class="btn" id="btnOpenMenuMgr">+ เพิ่ม/แก้เมนู</button>
       <button class="btn" id="btnOpenCats">จัดการหัวข้อ/หมวดหมู่</button>
-      <button class="btn" id="btnOpenQr15">QR ลูกค้า 15 โต๊ะ</button>
+      <button class="btn" id="btnOpenQr15">QR ลูกค้า (8 โต๊ะ + 3 คิว)</button>
       <button class="btn" id="btnPullCloud">ดึงเมนูจาก Cloud</button>
       <button class="btn btn-primary" id="btnPushCloud">บันทึก &amp; ซิงค์เมนู</button>
       <button class="btn" id="btnOpenReport">ยอดรายวัน/รายเดือน</button>
@@ -568,7 +568,7 @@
         <h3 style="margin:0;">ย้ายบิลจาก <span id="moveFromLabel" style="color:var(--accent-dark);"></span></h3>
         <button type="button" class="btn" id="btnCloseMoveTable">✕</button>
       </div>
-      <div style="font-size:13px; color:var(--muted);">แตะเลือกโต๊ะปลายทาง (หากโต๊ะปลายทางมีรายการอยู่ ระบบจะรวมบิลให้)</div>
+      <div style="font-size:13px; color:var(--muted);">แตะเลือกโต๊ะ/คิวปลายทาง (หากปลายทางมีรายการอยู่ ระบบจะรวมบิลให้)</div>
       <div class="move-table-grid" id="moveTableGrid"></div>
     </div>
   </div>
@@ -606,7 +606,7 @@
   <div class="backdrop" id="qr15Modal">
     <div class="settings-card">
       <div style="display:flex; justify-content:space-between; align-items:center;">
-        <h3 style="margin:0;">QR สั่งอาหารฝั่งลูกค้า (15 โต๊ะ + กลับบ้าน)</h3>
+        <h3 style="margin:0;">QR สั่งอาหารฝั่งลูกค้า (8 โต๊ะ + กลับบ้าน 3 คิว)</h3>
         <button class="btn" id="btnCloseQr15">✕</button>
       </div>
       <div class="qr-toolbar">
@@ -796,14 +796,14 @@
       const KEY_TABLE_QUEUES = "noodle_pos_table_queues_v1";
       const KEY_PRINT_CFG = "noodle_pos_print_cfg_v1";
       const KEY_TABLE_SESSIONS = "noodle_pos_table_sessions_v1";
+      const KEY_CLIENT_ID = "noodle_pos_client_id_v1";
 
       const TABLES = [
-        "โต๊ะ 1", "โต๊ะ 2", "โต๊ะ 3", "โต๊ะ 4", "โต๊ะ 5",
-        "โต๊ะ 6", "โต๊ะ 7", "โต๊ะ 8", "โต๊ะ 9", "โต๊ะ 10",
-        "โต๊ะ 11", "โต๊ะ 12", "โต๊ะ 13", "โต๊ะ 14", "โต๊ะ 15",
-        "กลับบ้าน"
+        "โต๊ะ 1", "โต๊ะ 2", "โต๊ะ 3", "โต๊ะ 4",
+        "โต๊ะ 5", "โต๊ะ 6", "โต๊ะ 7", "โต๊ะ 8",
+        "กลับบ้าน 1", "กลับบ้าน 2", "กลับบ้าน 3"
       ];
-      const QR_TABLES = TABLES.slice(0, 15).concat(["กลับบ้าน"]);
+      const QR_TABLES = [...TABLES];
 
       const params = new URLSearchParams(location.search);
       const isCustomerOrder = params.get("order") === "1";
@@ -821,6 +821,16 @@
       const DEFAULT_MENU = [
         { id: "noodle-pork-waterfall", name: "ก๋วยเตี๋ยวเรือหมูน้ำตก", category: "ก๋วยเตี๋ยว", price: 40, image: "", description: "น้ำตกเข้มข้น เลือกเส้นและพิเศษได้", optionGroups: JSON.parse(JSON.stringify(NOODLE_PRESET_GROUPS)) }
       ];
+
+      function getClientId() {
+        let id = localStorage.getItem(KEY_CLIENT_ID);
+        if (!id) {
+          id = `pos_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+          localStorage.setItem(KEY_CLIENT_ID, id);
+        }
+        return id;
+      }
+      const CLIENT_ID = getClientId();
 
       function normalizeDbUrl(rawUrl) {
         const clean = String(rawUrl || DEFAULT_DB_URL).trim().replace(/\/+$/, "");
@@ -897,6 +907,12 @@
         }
       }
 
+      function normalizeTableName(raw) {
+        if (TABLES.includes(raw)) return raw;
+        if (raw === "กลับบ้าน") return "กลับบ้าน 1";
+        return TABLES[0];
+      }
+
       function loadState() {
         const legacy = safeReadJson(LEGACY_KEY, {});
         const cfg = safeReadJson(KEY_CONFIG, null) || {};
@@ -913,15 +929,20 @@
         const categories = sanitizeCategories(rawCats, menu);
         const defaultCustCat = categories.includes("ก๋วยเตี๋ยว") ? "ก๋วยเตี๋ยว" : (categories[0] || "ทั้งหมด");
 
+        const openBills = Object.assign({}, legacy.openBills || {}, billStore.openBills || {});
+        if (Array.isArray(openBills["กลับบ้าน"]) && openBills["กลับบ้าน"].length && !Array.isArray(openBills["กลับบ้าน 1"])) {
+          openBills["กลับบ้าน 1"] = openBills["กลับบ้าน"];
+        }
+
         const loaded = {
           shopName: cfg.shopName || legacy.shopName || "ก๋วยเตี๋ยวเรือแม่สายบัว สาขา1",
           promptPayId: cfg.promptPayId || legacy.promptPayId || DEFAULT_PROMPTPAY,
           dbUrl: normalizeDbUrl(params.get("db") || cfg.dbUrl || legacy.dbUrl || DEFAULT_DB_URL),
           activeCategory: isCustomerOrder ? defaultCustCat : "ทั้งหมด",
-          activeTable: TABLES.includes(paramTable) ? paramTable : (TABLES.includes(billStore.activeTable) ? billStore.activeTable : TABLES[0]),
+          activeTable: paramTable ? normalizeTableName(paramTable) : normalizeTableName(billStore.activeTable),
           categories,
           menu,
-          openBills: billStore.openBills || legacy.openBills || {},
+          openBills,
           salesHistory: Array.isArray(salesStore) ? salesStore : (Array.isArray(legacy.salesHistory) ? legacy.salesHistory : [])
         };
 
@@ -957,6 +978,7 @@
       let editingMenuId = null;
       let selectedPaymentMethod = "transfer";
       let lastBillMutationAt = 0;
+      let lastManualTabSwitchAt = 0;
       let tableClearedAt = safeReadJson(KEY_TABLE_SESSIONS, {});
       let isPullingOrders = false;
       let isPullingBills = false;
@@ -965,6 +987,7 @@
       const lastPushedBillSig = {};
       const lastLocalBillUpdatedAt = {};
       const lastAppliedRemoteUpdatedAt = {};
+      let lastAppliedMoveAt = 0;
       let lastRenderedBillSig = "";
 
       function saveTableClearedAt() {
@@ -986,6 +1009,31 @@
           note: String(x.note || "").trim()
         }));
         return JSON.stringify(normalized);
+      }
+
+      async function pushActiveTableToCloud(tableName, movedFrom = "", movedAt = 0) {
+        if (!state.dbUrl || isCustomerOrder) return;
+        const ts = Date.now();
+        const payload = {
+          clientId: CLIENT_ID,
+          activeTable: tableName,
+          updatedAt: ts
+        };
+        if (movedFrom && movedAt) {
+          payload.lastMove = { from: movedFrom, to: tableName, movedAt, by: CLIENT_ID };
+        }
+        await fetch(`${normalizeDbUrl(state.dbUrl)}/posFocus/${encodeURIComponent(CLIENT_ID)}.json`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        }).catch(() => {});
+        if (movedFrom && movedAt) {
+          await fetch(`${normalizeDbUrl(state.dbUrl)}/posLastMove.json`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ from: movedFrom, to: tableName, movedAt, by: CLIENT_ID })
+          }).catch(() => {});
+        }
       }
 
       async function pushTableBillToCloud(tableName, updatedAt = Date.now(), extra = {}) {
@@ -1021,17 +1069,33 @@
         const mySeq = ++billPullSeq;
         try {
           const base = normalizeDbUrl(state.dbUrl);
-          const [billsRes, sessRes] = await Promise.all([
+          const [billsRes, sessRes, moveRes] = await Promise.all([
             fetch(`${base}/openBills.json`, { cache: "no-store" }),
-            fetch(`${base}/tableSessions.json`, { cache: "no-store" })
+            fetch(`${base}/tableSessions.json`, { cache: "no-store" }),
+            fetch(`${base}/posLastMove.json`, { cache: "no-store" })
           ]);
           if (!billsRes.ok || mySeq !== billPullSeq) return;
           const data = await billsRes.json();
           const sessions = sessRes.ok ? await sessRes.json() : null;
+          const lastMove = moveRes.ok ? await moveRes.json() : null;
           if (mySeq !== billPullSeq) return;
 
           let changed = false;
+          let activeTableChanged = false;
           const nowTs = Date.now();
+
+          if (lastMove && lastMove.by && lastMove.by !== CLIENT_ID) {
+            const movedAt = Number(lastMove.movedAt || 0);
+            const toTable = normalizeTableName(lastMove.to);
+            if (movedAt > lastAppliedMoveAt && nowTs - lastManualTabSwitchAt > 4000 && TABLES.includes(toTable)) {
+              lastAppliedMoveAt = movedAt;
+              if (state.activeTable !== toTable) {
+                state.activeTable = toTable;
+                activeTableChanged = true;
+              }
+            }
+          }
+
           TABLES.forEach((t) => {
             const localUpdatedAt = Number(lastLocalBillUpdatedAt[t] || 0);
             if (!force && localUpdatedAt && nowTs - localUpdatedAt < 4000) return;
@@ -1087,8 +1151,9 @@
             }
           });
 
-          if (changed && mySeq === billPullSeq) {
+          if ((changed || activeTableChanged) && mySeq === billPullSeq) {
             saveBills();
+            if (activeTableChanged) renderTables();
             renderBill();
             updateMenuQtyBadges();
           }
@@ -1509,7 +1574,7 @@
       document.getElementById("btnOpenQr15").onclick = () => {
         renderLogoPreview();
         const grid = document.getElementById("qr15Grid");
-        document.getElementById("qr15PinInfo").textContent = "กดดาวน์โหลดป้าย QR รายโต๊ะ (รวมโลโก้+ชื่อร้าน) หรือกดพิมพ์ทั้งหมด (A4)";
+        document.getElementById("qr15PinInfo").textContent = "กดดาวน์โหลดป้าย QR รายโต๊ะ/คิว (รวมโลโก้+ชื่อร้าน) หรือกดพิมพ์ทั้งหมด (A4)";
         grid.innerHTML = "";
         QR_TABLES.forEach((t) => {
           const url = buildCustomerOrderUrl(t);
@@ -1609,12 +1674,20 @@
         const tabs = document.getElementById("tableTabs"); tabs.innerHTML = "";
         (isCustomerOrder ? [state.activeTable] : TABLES).forEach((t) => {
           const btn = document.createElement("button"); btn.className = `cat-btn ${state.activeTable === t ? "active" : ""}`; btn.textContent = t;
-          btn.onclick = () => { state.activeTable = t; saveBills(); renderTables(); renderBill(); updateMenuQtyBadges(); };
+          btn.onclick = () => {
+            state.activeTable = t;
+            lastManualTabSwitchAt = Date.now();
+            saveBills();
+            pushActiveTableToCloud(t);
+            renderTables();
+            renderBill();
+            updateMenuQtyBadges();
+          };
           tabs.appendChild(btn);
         });
       }
       function renderBill() {
-        const activeTable = TABLES.includes(state.activeTable) ? state.activeTable : TABLES[0];
+        const activeTable = normalizeTableName(state.activeTable);
         state.activeTable = activeTable;
         const items = state.openBills[activeTable] || [];
         const sig = `${activeTable}|${getBillSignature(items)}`;
@@ -2018,7 +2091,7 @@
               const oldText = btn.textContent;
               btn.textContent = "กำลังรับ...";
               try {
-                const targetTable = TABLES.includes(ord.table) ? ord.table : state.activeTable;
+                const targetTable = normalizeTableName(ord.table);
                 if (!state.openBills[targetTable]) state.openBills[targetTable] = [];
                 state.openBills[targetTable].push(...(Array.isArray(ord.items) ? ord.items : []));
                 tableClearedAt[targetTable] = 0;
@@ -2250,6 +2323,7 @@
         if (targetItems.length && !confirm(`${toTable} มีรายการอยู่แล้ว ต้องการรวมบิลจาก ${fromTable} เข้าด้วยกันไหม?`)) return;
 
         const movedAt = Date.now();
+        lastAppliedMoveAt = movedAt;
         state.openBills[toTable] = [...targetItems, ...sourceItems];
         state.openBills[fromTable] = [];
         clearTableQueueNumber(fromTable);
@@ -2271,7 +2345,8 @@
             method: "PUT",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ table: fromTable, closedAt: movedAt, movedTo: toTable })
-          })
+          }),
+          pushActiveTableToCloud(toTable, fromTable, movedAt)
         ]);
 
         renderTables();
@@ -2395,6 +2470,7 @@
       }
       renderAll(); restoreMenuDraftIfAny(); pullMenuCatalog(false);
       if (!isCustomerOrder) {
+        pushActiveTableToCloud(state.activeTable);
         pullOpenBillsFromCloud(true);
         pullIncomingOrders();
         pullSalesHistory();

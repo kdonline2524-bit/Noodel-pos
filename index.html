@@ -964,6 +964,7 @@
       const BILL_SYNC_COOLDOWN_MS = 2500;
       const lastPushedBillSig = {};
       const lastLocalBillUpdatedAt = {};
+      let lastRenderedBillSig = "";
 
       function saveTableClearedAt() {
         localStorage.setItem(KEY_TABLE_SESSIONS, JSON.stringify(tableClearedAt || {}));
@@ -1022,7 +1023,7 @@
           const nowTs = Date.now();
           TABLES.forEach((t) => {
             const localUpdatedAt = Number(lastLocalBillUpdatedAt[t] || 0);
-            if (!force && localUpdatedAt && nowTs - localUpdatedAt < 6000) return;
+            if (!force && localUpdatedAt && nowTs - localUpdatedAt < 3500) return;
 
             const remoteEntry = data && typeof data === "object"
               ? (data[t] || data[encodeURIComponent(t)] || data[tableSessionKey(t)])
@@ -1068,7 +1069,7 @@
             const localSig = getBillSignature(state.openBills[t] || []);
             const remoteSig = getBillSignature(remoteEntry.items);
             if (localSig !== remoteSig) {
-              if (!force && lastPushedBillSig[t] === remoteSig && nowTs - lastBillMutationAt < 6000) return;
+              if (!force && lastPushedBillSig[t] === remoteSig && nowTs - lastBillMutationAt < 4000) return;
               if (!force && remoteEntry.items.length === 0 && (state.openBills[t] || []).length > 0 && localUpdatedAt > remoteUpdatedAt) return;
               state.openBills[t] = remoteEntry.items;
               if (remoteEntry.items.length === 0) clearTableQueueNumber(t);
@@ -1079,7 +1080,7 @@
           if (changed && mySeq === billPullSeq) {
             saveBills();
             renderBill();
-            renderMenu();
+            updateMenuQtyBadges();
           }
         } catch {}
         finally {
@@ -1524,6 +1525,13 @@
       function getMenuQtyInTable(menuId) {
         return (state.openBills[state.activeTable] || []).filter((x) => x.menuId === menuId).reduce((s, x) => s + Number(x.qty || 0), 0);
       }
+      function updateMenuQtyBadges() {
+        document.querySelectorAll("#menuGrid .menu-card[data-menu-id]").forEach((card) => {
+          const id = card.getAttribute("data-menu-id");
+          const qtyEl = card.querySelector(".stepper-qty");
+          if (qtyEl) qtyEl.textContent = String(getMenuQtyInTable(id));
+        });
+      }
       function renderCategories() {
         const bar = document.getElementById("categoryBar");
         state.categories = sanitizeCategories(state.categories, state.menu);
@@ -1542,7 +1550,9 @@
         const list = state.menu.filter((m) => (state.activeCategory === "ทั้งหมด" || (m.category || "ทั่วไป") === state.activeCategory) && (!q || String(m.name || "").toLowerCase().includes(q)));
         grid.innerHTML = "";
         list.forEach((item) => {
-          const card = document.createElement("div"); card.className = "menu-card";
+          const card = document.createElement("div");
+          card.className = "menu-card";
+          card.setAttribute("data-menu-id", String(item.id));
           const img = document.createElement("img"); img.src = item.image || ""; img.alt = item.name; img.style.visibility = item.image ? "visible" : "hidden";
           const body = document.createElement("div"); body.className = "menu-card-body";
           const grpCount = Array.isArray(item.optionGroups) ? item.optionGroups.length : 0;
@@ -1561,7 +1571,7 @@
             if (items[idx].qty > 1) { const unit = Number(items[idx].totalPrice || 0) / Number(items[idx].qty || 1); items[idx].qty -= 1; items[idx].totalPrice = Math.round(unit * items[idx].qty); }
             else items.splice(idx, 1);
             if (!isCustomerOrder) { markBillMutated(state.activeTable); saveBills(); pushTableBillToCloud(state.activeTable).catch(() => {}); }
-            renderBill(); renderMenu();
+            renderBill(); updateMenuQtyBadges();
           };
           body.querySelector(".stepper-plus").onclick = (e) => {
             e.stopPropagation();
@@ -1571,7 +1581,7 @@
             if (existing) { existing.qty += 1; existing.totalPrice = existing.qty * Number(item.price || 0); }
             else state.openBills[state.activeTable].push({ menuId: item.id, name: item.name, qty: 1, totalPrice: Number(item.price || 0), options: [], note: "" });
             if (!isCustomerOrder) { markBillMutated(state.activeTable); saveBills(); pushTableBillToCloud(state.activeTable).catch(() => {}); }
-            renderBill(); renderMenu();
+            renderBill(); updateMenuQtyBadges();
           };
           const actions = document.createElement("div"); actions.className = "menu-card-actions staff-only";
           const editBtn = document.createElement("button"); editBtn.type = "button"; editBtn.className = "btn"; editBtn.textContent = "แก้เมนู";
@@ -1589,15 +1599,19 @@
         const tabs = document.getElementById("tableTabs"); tabs.innerHTML = "";
         (isCustomerOrder ? [state.activeTable] : TABLES).forEach((t) => {
           const btn = document.createElement("button"); btn.className = `cat-btn ${state.activeTable === t ? "active" : ""}`; btn.textContent = t;
-          btn.onclick = () => { state.activeTable = t; saveBills(); renderTables(); renderBill(); renderMenu(); };
+          btn.onclick = () => { state.activeTable = t; saveBills(); renderTables(); renderBill(); updateMenuQtyBadges(); };
           tabs.appendChild(btn);
         });
       }
       function renderBill() {
         const activeTable = TABLES.includes(state.activeTable) ? state.activeTable : TABLES[0];
         state.activeTable = activeTable;
-        const list = document.getElementById("billList");
         const items = state.openBills[activeTable] || [];
+        const sig = `${activeTable}|${getBillSignature(items)}`;
+        if (sig === lastRenderedBillSig) return;
+        lastRenderedBillSig = sig;
+
+        const list = document.getElementById("billList");
         list.innerHTML = ""; let total = 0;
         if (!items.length) list.innerHTML = `<div class="bill-sub">ยังไม่มีรายการใน ${activeTable}</div>`;
         else items.forEach((x, idx) => {
@@ -1608,7 +1622,7 @@
           div.querySelector(".btn-mini-del")?.addEventListener("click", () => {
             items.splice(idx, 1);
             if (!isCustomerOrder) { markBillMutated(activeTable); saveBills(); pushTableBillToCloud(activeTable).catch(() => {}); }
-            renderBill(); renderMenu();
+            renderBill(); updateMenuQtyBadges();
           });
           list.appendChild(div);
         });
@@ -1767,7 +1781,7 @@
         if (!state.openBills[state.activeTable]) state.openBills[state.activeTable] = [];
         state.openBills[state.activeTable].push({ menuId: currentItem.id, name: currentItem.name, qty: currentQty, totalPrice: calcOptTotal(), options: selected, note });
         if (!isCustomerOrder) { markBillMutated(state.activeTable); saveBills(); pushTableBillToCloud(state.activeTable).catch(() => {}); }
-        renderBill(); renderMenu(); optModal.classList.remove("is-open");
+        renderBill(); updateMenuQtyBadges(); optModal.classList.remove("is-open");
       };
 
       const custHistoryModal = document.getElementById("custHistoryModal");
@@ -1866,7 +1880,7 @@
         saveSales();
         await pushTableBillToCloud(state.activeTable, clearedAt, { clearedAt });
         renderBill();
-        renderMenu();
+        updateMenuQtyBadges();
         if (!isPullingOrders) pullIncomingOrders();
         document.getElementById("qrModal").classList.remove("is-open");
         alert(`บันทึกบิล ${record.table} (${paymentMethodLabel(paymentMethod)}) ยอด ${formatBath(total)} แล้ว`);
@@ -1917,7 +1931,7 @@
         try {
           const res = await fetch(`${normalizeDbUrl(state.dbUrl)}/incomingOrders/${encodeURIComponent(orderId)}.json`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: orderId, table: state.activeTable, total, items, status: "pending", createdAt: Date.now() }) });
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          state.openBills[state.activeTable] = []; renderBill(); renderMenu(); alert(`ส่งออเดอร์ ${state.activeTable} เข้าครัวแล้ว`);
+          state.openBills[state.activeTable] = []; renderBill(); updateMenuQtyBadges(); alert(`ส่งออเดอร์ ${state.activeTable} เข้าครัวแล้ว`);
         } catch (err) { alert(`ส่งออเดอร์ไม่สำเร็จ: ${err.message || "เชื่อมต่อไม่ได้"}`); }
         finally { isSendingOrder = false; sendBtn.disabled = false; sendBtn.textContent = "ส่งออเดอร์เข้าครัว"; }
       };
@@ -2020,7 +2034,7 @@
                 state.activeTable = targetTable;
                 renderTables();
                 renderBill();
-                renderMenu();
+                updateMenuQtyBadges();
                 card.remove();
               } catch (err) {
                 alert(`รับเข้าบิลโต๊ะไม่สำเร็จ: ${err && err.message ? err.message : err}`);
@@ -2252,7 +2266,7 @@
 
         renderTables();
         renderBill();
-        renderMenu();
+        updateMenuQtyBadges();
         moveTableModal.classList.remove("is-open");
       }
       document.getElementById("btnMoveTable").onclick = () => {
@@ -2293,7 +2307,7 @@
           saveBills();
           await pushTableBillToCloud(tableName, clearedAt, { clearedAt });
           renderBill();
-          renderMenu();
+          updateMenuQtyBadges();
           if (!isPullingOrders) await pullIncomingOrders();
         } catch (err) {
           alert(`ล้างโต๊ะ ${tableName} ไม่สำเร็จ: ${err && err.message ? err.message : err}`);
@@ -2364,7 +2378,11 @@
         } catch {}
       }
 
-      function renderAll() { document.getElementById("shopTitle").textContent = state.shopName; renderCategories(); renderMenu(); renderTables(); renderBill(); }
+      function renderAll() {
+        lastRenderedBillSig = "";
+        document.getElementById("shopTitle").textContent = state.shopName;
+        renderCategories(); renderMenu(); renderTables(); renderBill();
+      }
       renderAll(); restoreMenuDraftIfAny(); pullMenuCatalog(false);
       if (!isCustomerOrder) {
         pullOpenBillsFromCloud(true);
@@ -2373,7 +2391,7 @@
         setInterval(() => {
           pullOpenBillsFromCloud(false);
           pullIncomingOrders();
-        }, 2500);
+        }, 3500);
       }
     })();
   </script>

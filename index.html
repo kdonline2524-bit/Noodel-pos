@@ -395,6 +395,21 @@
       .pos-opt-grid { grid-template-columns: 1fr; }
     }
 
+    .pay-method-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+    .pay-method-btn {
+      padding: 10px;
+      border-radius: 10px;
+      border: 1.5px solid var(--border);
+      background: var(--surface-soft);
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .pay-method-btn.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent-dark);
+    }
+
     #qrPrintSheet, #ticketPrintSheet { display: none; }
     @media print {
       body.printing-qr-a4 > *:not(#qrPrintSheet) { display: none !important; }
@@ -694,6 +709,13 @@
       <div id="qrAmountLabel" style="font-size:22px; font-weight:800; color:var(--accent-dark);"></div>
       <img id="qrImg" alt="QR Code" style="width:230px; height:230px; margin:0 auto; object-fit:contain; border:1px solid var(--border); border-radius:12px; background:#fff;" />
       <div id="qrPromptPayHint" style="font-size:12px; color:var(--muted); overflow-wrap:anywhere;"></div>
+      <div id="paymentMethodBox" style="display:none;">
+        <div style="font-size:12.5px; font-weight:700; text-align:left; margin-top:4px;">วิธีรับเงิน</div>
+        <div class="pay-method-row">
+          <button type="button" class="pay-method-btn active" id="btnPayTransfer">📲 เงินโอน (QR)</button>
+          <button type="button" class="pay-method-btn" id="btnPayCash">💵 เงินสด</button>
+        </div>
+      </div>
       <button class="btn btn-primary" id="btnConfirmPaid" style="display:none; width:100%; padding:11px; margin-top:8px;">ยืนยันรับเงินแล้ว / บันทึกบิล</button>
     </div>
   </div>
@@ -894,6 +916,7 @@
       let isSendingOrder = false;
       let pendingImageDataUrl = "";
       let editingMenuId = null;
+      let selectedPaymentMethod = "transfer";
 
       if (isCustomerOrder) {
         document.body.classList.add("customer-mode");
@@ -906,6 +929,13 @@
       function formatBath(n) { return `${Number(n || 0).toLocaleString("th-TH")} ฿`; }
       const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       function savePrintCfg() { localStorage.setItem(KEY_PRINT_CFG, JSON.stringify(printCfg)); }
+
+      function normalizePaymentMethod(m) {
+        return m === "cash" ? "cash" : "transfer";
+      }
+      function paymentMethodLabel(m) {
+        return normalizePaymentMethod(m) === "cash" ? "เงินสด" : "เงินโอน";
+      }
 
       /* Daily & Per-Bill Queue Lock */
       function getTodayQueueKey() {
@@ -1522,33 +1552,46 @@
         if (hasDraft || hasOpenBill) { saveMenuDraft(); saveBills(); e.preventDefault(); e.returnValue = ""; }
       });
 
-      /* Option Modal, Customer History, Payment QR, Cloud Sync, Backup & Report */
+      /* Option Modal (Toggleable Radio + Checkbox) */
       const optModal = document.getElementById("posOptionModal"); let currentItem = null, currentQty = 1;
       function calcOptTotal() { if (!currentItem) return 0; let extra = 0; document.querySelectorAll("#posOptBody input:checked").forEach((i) => { extra += Number(i.dataset.price || 0); }); return (Number(currentItem.price || 0) + extra) * currentQty; }
+      function updateOptSubmitLabel() { document.getElementById("posOptSubmit").textContent = `เพิ่มลงบิล · ${formatBath(calcOptTotal())}`; }
       function openItemOptionModal(item) {
         currentItem = item; currentQty = 1; document.getElementById("posOptQty").textContent = "1";
         document.getElementById("posOptTitle").textContent = `ตัวเลือก: ${item.name}`; document.getElementById("posOptBaseBadge").textContent = `ราคาฐาน ${formatBath(item.price)}`;
-        document.getElementById("posOptDesc").textContent = item.description || "เลือกตัวเลือกเพิ่มเติมก่อนกดเพิ่มลงโต๊ะ";
+        document.getElementById("posOptDesc").textContent = item.description || "เลือกตัวเลือกเพิ่มเติมก่อนกดเพิ่มลงโต๊ะ (กดซ้ำเพื่อยกเลิกได้)";
         document.getElementById("posOptImg").src = item.image || ""; document.getElementById("posOptImg").style.visibility = item.image ? "visible" : "hidden";
         const body = document.getElementById("posOptBody"); body.innerHTML = "";
         (item.optionGroups || []).forEach((g, gi) => {
           const isMulti = g.type === "checkbox", wrap = document.createElement("div"); wrap.className = "pos-opt-group";
-          wrap.innerHTML = `<div class="pos-opt-group-title">${g.title} <span class="pos-opt-group-sub">(${isMulti ? "เลือกได้หลายอย่าง" : "เลือกได้ 1 อย่าง"})</span></div><div class="pos-opt-grid"></div>`;
+          wrap.innerHTML = `<div class="pos-opt-group-title">${g.title} <span class="pos-opt-group-sub">(${isMulti ? "เลือกได้หลายอย่าง" : "เลือกได้ 1 อย่าง · กดซ้ำเพื่อยกเลิก"})</span></div><div class="pos-opt-grid"></div>`;
           const grid = wrap.querySelector(".pos-opt-grid");
           (g.options || []).forEach((o) => {
             const lbl = document.createElement("label"); lbl.className = "pos-opt-choice";
             lbl.innerHTML = `<span class="pos-opt-choice-left"><input type="${isMulti ? "checkbox" : "radio"}" name="g_${gi}" value="${o.label}" data-price="${Number(o.price || 0)}" /><span>${o.label}</span></span><span class="pos-opt-choice-price">${Number(o.price || 0) > 0 ? `+${o.price} ฿` : "0 ฿"}</span>`;
-            lbl.querySelector("input").onchange = () => { document.getElementById("posOptSubmit").textContent = `เพิ่มลงบิล · ${formatBath(calcOptTotal())}`; };
+            const inp = lbl.querySelector("input");
+            if (!isMulti) {
+              inp.addEventListener("pointerdown", () => { inp.dataset.wasChecked = inp.checked ? "1" : "0"; });
+              inp.addEventListener("click", (e) => {
+                if (inp.dataset.wasChecked === "1") {
+                  e.preventDefault();
+                  inp.checked = false;
+                  inp.dataset.wasChecked = "0";
+                  updateOptSubmitLabel();
+                }
+              });
+            }
+            inp.onchange = updateOptSubmitLabel;
             grid.appendChild(lbl);
           });
           body.appendChild(wrap);
         });
         body.insertAdjacentHTML("beforeend", `<div class="pos-opt-group"><div class="pos-opt-group-title">หมายเหตุ</div><input id="posOptNote" class="pos-opt-note" type="text" /></div>`);
-        document.getElementById("posOptSubmit").textContent = `เพิ่มลงบิล · ${formatBath(calcOptTotal())}`; optModal.classList.add("is-open");
+        updateOptSubmitLabel(); optModal.classList.add("is-open");
       }
       document.getElementById("posOptClose").onclick = () => optModal.classList.remove("is-open");
-      document.getElementById("posOptMinus").onclick = () => { if (currentQty > 1) { currentQty--; document.getElementById("posOptQty").textContent = currentQty; document.getElementById("posOptSubmit").textContent = `เพิ่มลงบิล · ${formatBath(calcOptTotal())}`; } };
-      document.getElementById("posOptPlus").onclick = () => { currentQty++; document.getElementById("posOptQty").textContent = currentQty; document.getElementById("posOptSubmit").textContent = `เพิ่มลงบิล · ${formatBath(calcOptTotal())}`; };
+      document.getElementById("posOptMinus").onclick = () => { if (currentQty > 1) { currentQty--; document.getElementById("posOptQty").textContent = currentQty; updateOptSubmitLabel(); } };
+      document.getElementById("posOptPlus").onclick = () => { currentQty++; document.getElementById("posOptQty").textContent = currentQty; updateOptSubmitLabel(); };
       document.getElementById("posOptSubmit").onclick = () => {
         if (!currentItem) return;
         const selected = []; document.querySelectorAll("#posOptBody input:checked").forEach((i) => selected.push({ label: i.value, price: Number(i.dataset.price || 0) }));
@@ -1612,14 +1655,28 @@
         }
       };
 
+      function syncPaymentMethodUi() {
+        const bTr = document.getElementById("btnPayTransfer");
+        const bCash = document.getElementById("btnPayCash");
+        const qrImg = document.getElementById("qrImg");
+        const hint = document.getElementById("qrPromptPayHint");
+        const isCash = selectedPaymentMethod === "cash";
+        bTr.classList.toggle("active", !isCash);
+        bCash.classList.toggle("active", isCash);
+        if (qrImg) qrImg.style.display = isCash ? "none" : "block";
+        if (hint) hint.textContent = isCash ? "รับชำระด้วยเงินสด" : `PromptPay: ${state.promptPayId}`;
+      }
+
       async function finalizeCheckout() {
         const items = state.openBills[state.activeTable] || [];
         if (!items.length) return;
         const total = items.reduce((s, x) => s + Number(x.totalPrice || 0), 0);
+        const paymentMethod = normalizePaymentMethod(selectedPaymentMethod);
         const record = {
           id: `sale_${Date.now()}`,
           table: state.activeTable,
           total,
+          paymentMethod,
           items,
           createdAt: new Date().toISOString()
         };
@@ -1638,29 +1695,36 @@
         renderMenu();
         pullIncomingOrders();
         document.getElementById("qrModal").classList.remove("is-open");
-        alert(`บันทึกบิล ${record.table} ยอด ${formatBath(total)} แล้ว`);
+        alert(`บันทึกบิล ${record.table} (${paymentMethodLabel(paymentMethod)}) ยอด ${formatBath(total)} แล้ว`);
       }
 
       function openPaymentQrModal(showConfirmBtn = false) {
         const items = state.openBills[state.activeTable] || [];
         if (!items.length) return alert("ยังไม่มีรายการในโต๊ะนี้");
         const total = items.reduce((s, x) => s + Number(x.totalPrice || 0), 0);
-        document.getElementById("qrModalTitle").textContent = "สแกนรับเงิน QR";
+        selectedPaymentMethod = "transfer";
+        document.getElementById("qrModalTitle").textContent = showConfirmBtn ? "ชำระเงิน / บันทึกบิล" : "สแกนรับเงิน QR";
         document.getElementById("qrTableLabel").textContent = state.activeTable;
         document.getElementById("qrAmountLabel").textContent = formatBath(total);
         document.getElementById("qrImg").src = `https://promptpay.io/${encodeURIComponent(state.promptPayId)}/${total}.png`;
-        document.getElementById("qrPromptPayHint").textContent = `PromptPay: ${state.promptPayId}`;
+        document.getElementById("paymentMethodBox").style.display = showConfirmBtn ? "block" : "none";
         document.getElementById("btnConfirmPaid").style.display = showConfirmBtn ? "block" : "none";
+        syncPaymentMethodUi();
         document.getElementById("qrModal").classList.add("is-open");
       }
+
+      document.getElementById("btnPayTransfer").onclick = () => { selectedPaymentMethod = "transfer"; syncPaymentMethodUi(); };
+      document.getElementById("btnPayCash").onclick = () => { selectedPaymentMethod = "cash"; syncPaymentMethodUi(); };
 
       document.getElementById("btnOpenTableQr").onclick = () => {
         const url = buildCustomerOrderUrl(state.activeTable);
         document.getElementById("qrModalTitle").textContent = "QR สั่งอาหารฝั่งลูกค้า";
         document.getElementById("qrTableLabel").textContent = `${state.activeTable} · สแกนสั่งได้เลย`;
         document.getElementById("qrAmountLabel").textContent = "สแกนเพื่อสั่งอาหาร";
+        document.getElementById("qrImg").style.display = "block";
         document.getElementById("qrImg").src = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(url)}`;
         document.getElementById("qrPromptPayHint").textContent = url;
+        document.getElementById("paymentMethodBox").style.display = "none";
         document.getElementById("btnConfirmPaid").style.display = "none";
         document.getElementById("qrModal").classList.add("is-open");
       };
@@ -1742,11 +1806,13 @@
       function sumSalesRows(rows) {
         const count = rows.length;
         const total = rows.reduce((a, r) => a + Number(r.total || 0), 0);
+        const transferTotal = rows.filter((r) => normalizePaymentMethod(r.paymentMethod) === "transfer").reduce((a, r) => a + Number(r.total || 0), 0);
+        const cashTotal = rows.filter((r) => normalizePaymentMethod(r.paymentMethod) === "cash").reduce((a, r) => a + Number(r.total || 0), 0);
         const qty = rows.reduce((sum, r) => {
           const items = Array.isArray(r.items) ? r.items : [];
           return sum + items.reduce((q, x) => q + Number(x.qty || 1), 0);
         }, 0);
-        return { count, total, qty };
+        return { count, total, transferTotal, cashTotal, qty };
       }
 
       function getCurrentShiftSummaryPayload() {
@@ -1769,7 +1835,9 @@
           `📊 สรุปปิดกะ ${state.shopName}`,
           `📅 วันที่: ${dayKey}`,
           `🧾 ยอดรายวัน: ${formatBath(dayStat.total)} (${dayStat.count} บิล · ${dayStat.qty} ชิ้น)`,
+          `   - เงินโอน: ${formatBath(dayStat.transferTotal)} | เงินสด: ${formatBath(dayStat.cashTotal)}`,
           `📆 ยอดรายเดือน (${monthKey}): ${formatBath(monthStat.total)} (${monthStat.count} บิล · ${monthStat.qty} ชิ้น)`,
+          `   - เงินโอน: ${formatBath(monthStat.transferTotal)} | เงินสด: ${formatBath(monthStat.cashTotal)}`,
           `📈 เฉลี่ยต่อบิล: ${formatBath(avgTotal)}`,
           `🔢 เลขคิวล่าสุดของวัน: ${lastQueue}`
         ].join("\n");
@@ -1780,9 +1848,13 @@
           dayKey,
           monthKey,
           dayTotal: dayStat.total,
+          dayTransferTotal: dayStat.transferTotal,
+          dayCashTotal: dayStat.cashTotal,
           dayCount: dayStat.count,
           dayQty: dayStat.qty,
           monthTotal: monthStat.total,
+          monthTransferTotal: monthStat.transferTotal,
+          monthCashTotal: monthStat.cashTotal,
           monthCount: monthStat.count,
           monthQty: monthStat.qty,
           avgTotal,
@@ -1825,8 +1897,8 @@
         const p = getCurrentShiftSummaryPayload();
         isPrintingTicket = true;
         const items = [
-          { qty: p.dayCount, name: `บิลรายวัน (${p.dayQty} ชิ้น)`, totalPrice: p.dayTotal, options: [], note: `คิวล่าสุด: ${p.lastQueue}` },
-          { qty: p.monthCount, name: `สะสมเดือน ${p.monthKey}`, totalPrice: p.monthTotal, options: [], note: `${p.monthQty} ชิ้น` }
+          { qty: p.dayCount, name: `บิลรายวัน (${p.dayQty} ชิ้น)`, totalPrice: p.dayTotal, options: [], note: `โอน ${formatBath(p.dayTransferTotal)} / สด ${formatBath(p.dayCashTotal)} · คิว ${p.lastQueue}` },
+          { qty: p.monthCount, name: `สะสมเดือน ${p.monthKey}`, totalPrice: p.monthTotal, options: [], note: `โอน ${formatBath(p.monthTransferTotal)} / สด ${formatBath(p.monthCashTotal)}` }
         ];
         const title = "ใบสรุปปิดกะ";
         const tableName = p.dayKey;
@@ -1886,11 +1958,13 @@
             <div class="bill-sub">ยอดรายวัน (${dayKey || "-"})</div>
             <div style="font-size:21px; font-weight:800; color:var(--accent-dark);">${formatBath(dayStat.total)}</div>
             <div class="bill-sub">${dayStat.count} บิล · ${dayStat.qty} ชิ้น</div>
+            <div class="bill-sub">โอน ${formatBath(dayStat.transferTotal)} · สด ${formatBath(dayStat.cashTotal)}</div>
           </div>
           <div class="bill-item">
             <div class="bill-sub">ยอดรายเดือน (${monthKey || "-"})</div>
             <div style="font-size:21px; font-weight:800; color:#0f172a;">${formatBath(monthStat.total)}</div>
             <div class="bill-sub">${monthStat.count} บิล · ${monthStat.qty} ชิ้น</div>
+            <div class="bill-sub">โอน ${formatBath(monthStat.transferTotal)} · สด ${formatBath(monthStat.cashTotal)}</div>
           </div>
           <div class="bill-item">
             <div class="bill-sub">เฉลี่ยต่อบิล (${isDay ? "รายวัน" : "รายเดือน"})</div>
@@ -1914,6 +1988,7 @@
         activeRows.forEach((r) => {
           const items = Array.isArray(r.items) ? r.items : [];
           const qtyInBill = items.reduce((q, x) => q + Number(x.qty || 1), 0);
+          const payLabel = paymentMethodLabel(r.paymentMethod);
           const div = document.createElement("div");
           div.className = "bill-item";
           const detailHtml = items.length
@@ -1926,7 +2001,7 @@
 
           div.innerHTML = `
             <div class="bill-top" style="cursor:pointer;">
-              <span>${r.table} · ${formatBath(r.total)} <span style="font-size:12px; font-weight:600; color:var(--muted);">(${qtyInBill} ชิ้น · ดูรายการ)</span></span>
+              <span>${r.table} · ${formatBath(r.total)} <span style="font-size:12px; font-weight:600; color:var(--muted);">(${payLabel} · ${qtyInBill} ชิ้น · ดูรายการ)</span></span>
               <span class="bill-top-right">
                 <span style="font-size:12px; color:var(--muted);">${new Date(r.createdAt).toLocaleString("th-TH")}</span>
                 <button type="button" class="btn-mini-del">ลบ</button>
@@ -2001,7 +2076,7 @@
         saveBills(); renderBill(); renderMenu(); pullIncomingOrders();
       };
       document.getElementById("btnExportCsv").onclick = () => {
-        const csv = [["id", "table", "total", "createdAt"], ...state.salesHistory.map((s) => [s.id, s.table, s.total, s.createdAt])].map((r) => r.join(",")).join("\n");
+        const csv = [["id", "table", "paymentMethod", "total", "createdAt"], ...state.salesHistory.map((s) => [s.id, s.table, paymentMethodLabel(s.paymentMethod), s.total, s.createdAt])].map((r) => r.join(",")).join("\n");
         const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" })); a.download = "sales.csv"; a.click();
       };
 

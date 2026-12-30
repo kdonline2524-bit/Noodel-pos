@@ -388,6 +388,40 @@
       color: var(--accent-dark);
     }
 
+    .split-mode-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .split-mode-btn {
+      padding: 9px 10px;
+      border-radius: 10px;
+      border: 1.5px solid var(--border);
+      background: var(--surface-soft);
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .split-mode-btn.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent-dark);
+    }
+    .split-amount-box {
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      background: var(--surface-soft);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .split-quick-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
     .split-item-row {
       display: flex;
       align-items: flex-start;
@@ -475,13 +509,14 @@
       .pos-opt-grid { grid-template-columns: 1fr; }
     }
 
-    .pay-method-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+    .pay-method-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
     .pay-method-btn {
-      padding: 10px;
+      padding: 10px 6px;
       border-radius: 10px;
       border: 1.5px solid var(--border);
       background: var(--surface-soft);
       font-weight: 700;
+      font-size: 13px;
       cursor: pointer;
     }
     .pay-method-btn.active {
@@ -600,7 +635,7 @@
         <button class="btn" id="btnMoveTable">ย้ายโต๊ะ</button>
       </div>
       <div class="bill-actions-grid staff-only">
-        <button class="btn" id="btnSplitBill">แยกจ่าย (ติ๊ก)</button>
+        <button class="btn" id="btnSplitBill">แยกจ่าย</button>
         <button class="btn" id="btnClearTable">ล้างโต๊ะ</button>
       </div>
       <div class="bill-actions-grid staff-only">
@@ -626,24 +661,49 @@
   <div class="backdrop" id="splitBillModal">
     <div class="settings-card" style="max-width:540px;">
       <div style="display:flex; justify-content:space-between; align-items:center;">
-        <h3 style="margin:0;">แยกจ่ายแบบติ๊ก · <span id="splitTableLabel" style="color:var(--accent-dark);"></span></h3>
+        <h3 style="margin:0;">แยกจ่าย · <span id="splitTableLabel" style="color:var(--accent-dark);"></span></h3>
         <button type="button" class="btn" id="btnCloseSplitBill">✕</button>
       </div>
-      <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; justify-content:space-between;">
-        <span class="bill-sub">ติ๊กรายการที่ต้องการคิดเงินรอบนี้ (เหลือค้างที่โต๊ะให้คนอื่นจ่ายต่อ)</span>
-        <div style="display:flex; gap:6px;">
-          <button type="button" class="btn" id="btnSplitSelectAll">เลือกทั้งหมด</button>
-          <button type="button" class="btn" id="btnSplitClearSel">ล้างที่เลือก</button>
-        </div>
+      <div class="split-mode-tabs">
+        <button type="button" class="split-mode-btn active" id="btnSplitModeItems">☑️ ติ๊กรายการ</button>
+        <button type="button" class="split-mode-btn" id="btnSplitModeAmount">💵 ระบุจำนวนเงินเอง</button>
       </div>
-      <div id="splitItemsList" style="display:flex; flex-direction:column; gap:8px; max-height:46vh; overflow-y:auto;"></div>
+
+      <div id="splitItemsModePanel" style="display:flex; flex-direction:column; gap:8px;">
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; justify-content:space-between;">
+          <span class="bill-sub">ติ๊กรายการที่ต้องการคิดเงินรอบนี้ (เหลือค้างที่โต๊ะให้คนอื่นจ่ายต่อ)</span>
+          <div style="display:flex; gap:6px;">
+            <button type="button" class="btn" id="btnSplitSelectAll">เลือกทั้งหมด</button>
+            <button type="button" class="btn" id="btnSplitClearSel">ล้างที่เลือก</button>
+          </div>
+        </div>
+        <div id="splitItemsList" style="display:flex; flex-direction:column; gap:8px; max-height:42vh; overflow-y:auto;"></div>
+      </div>
+
+      <div id="splitAmountModePanel" class="split-amount-box" style="display:none;">
+        <div style="display:flex; justify-content:space-between; font-size:13px;">
+          <span>ยอดเต็มโต๊ะ: <strong id="splitFullTotalText">0 บาท</strong></span>
+          <span>จ่ายแล้ว: <strong id="splitPaidTotalText">0 บาท</strong></span>
+        </div>
+        <div class="field">
+          <label for="splitAmountInput">จำนวนเงินที่ต้องการจ่ายรอบนี้ (บาท)</label>
+          <input id="splitAmountInput" type="number" min="1" step="1" placeholder="เช่น 120" />
+        </div>
+        <div class="split-quick-row">
+          <button type="button" class="btn" id="btnSplitHalf">หาร 2</button>
+          <button type="button" class="btn" id="btnSplitThird">หาร 3</button>
+          <button type="button" class="btn" id="btnSplitRemaining">จ่ายยอดค้างทั้งหมด</button>
+        </div>
+        <div class="bill-sub" id="splitAmountHint">ยอดคงเหลือหลังจ่ายรอบนี้: 0 บาท</div>
+      </div>
+
       <div class="split-summary-bar">
-        <span>ยอดที่ติ๊ก (<span id="splitSelectedCount">0</span> รายการ)</span>
+        <span id="splitSummaryLabel">ยอดที่ติ๊ก (0 รายการ)</span>
         <span id="splitSelectedTotal" style="color:var(--accent-dark); font-size:18px;">0 บาท</span>
       </div>
       <div style="display:flex; gap:8px; flex-wrap:wrap;">
-        <button type="button" class="btn" id="btnSplitPrintReceipt" style="flex:1;">พิมพ์ใบรับเงินเฉพาะที่ติ๊ก</button>
-        <button type="button" class="btn btn-primary" id="btnSplitCheckout" style="flex:1.4;">คิดเงินเฉพาะที่ติ๊ก</button>
+        <button type="button" class="btn" id="btnSplitPrintReceipt" style="flex:1;">พิมพ์ใบรับเงินรอบนี้</button>
+        <button type="button" class="btn btn-primary" id="btnSplitCheckout" style="flex:1.4;">คิดเงินรอบนี้</button>
       </div>
     </div>
   </div>
@@ -821,7 +881,7 @@
   </div>
 
   <div class="backdrop" id="qrModal">
-    <div class="settings-card" style="text-align:center; max-width:420px;">
+    <div class="settings-card" style="text-align:center; max-width:440px;">
       <div style="display:flex; justify-content:space-between; align-items:center;">
         <h3 style="margin:0;" id="qrModalTitle">สแกนรับเงิน QR</h3>
         <button class="btn" id="btnCloseQr">✕</button>
@@ -835,6 +895,7 @@
         <div class="pay-method-row">
           <button type="button" class="pay-method-btn active" id="btnPayTransfer">📲 เงินโอน (QR)</button>
           <button type="button" class="pay-method-btn" id="btnPayCash">💵 เงินสด</button>
+          <button type="button" class="pay-method-btn" id="btnPayLineman">🟢 LINE MAN</button>
         </div>
       </div>
       <button class="btn btn-primary" id="btnConfirmPaid" style="display:none; width:100%; padding:11px; margin-top:8px;">ยืนยันรับเงินแล้ว / บันทึกบิล</button>
@@ -884,6 +945,7 @@
       const KEY_PRINT_CFG = "noodle_pos_print_cfg_v1";
       const KEY_TABLE_SESSIONS = "noodle_pos_table_sessions_v1";
       const KEY_CLIENT_ID = "noodle_pos_client_id_v1";
+      const KEY_SPLIT_CREDITS = "noodle_pos_split_credits_v1";
 
       const TABLES = [
         "โต๊ะ 1", "โต๊ะ 2", "โต๊ะ 3", "โต๊ะ 4",
@@ -1054,6 +1116,7 @@
       let state = loadState();
       let shopLogoDataUrl = localStorage.getItem(KEY_LOGO) || "";
       let tableQueues = safeReadJson(KEY_TABLE_QUEUES, {});
+      let splitCredits = safeReadJson(KEY_SPLIT_CREDITS, {});
       let printCfg = Object.assign(
         { kitchen: "auto", receipt: "auto" },
         safeReadJson(KEY_PRINT_CFG, {})
@@ -1065,7 +1128,8 @@
       let pendingImageDataUrl = "";
       let editingMenuId = null;
       let selectedPaymentMethod = "transfer";
-      let checkoutContext = { mode: "full", items: null, label: "" };
+      let splitMode = "items";
+      let checkoutContext = { mode: "full", items: null, amount: 0, label: "" };
       let splitSelectedIndices = new Set();
       let lastBillMutationAt = 0;
       let lastManualTabSwitchAt = 0;
@@ -1080,6 +1144,25 @@
       const lastAppliedRemoteUpdatedAt = {};
       let lastAppliedMoveAt = 0;
       let lastRenderedBillSig = "";
+
+      function saveSplitCredits() {
+        localStorage.setItem(KEY_SPLIT_CREDITS, JSON.stringify(splitCredits || {}));
+      }
+      function getTableGrossTotal(tableName) {
+        return (state.openBills[tableName] || []).reduce((s, x) => s + Number(x.totalPrice || 0), 0);
+      }
+      function getTablePaidCredit(tableName) {
+        return Math.max(0, Number(splitCredits[tableName] || 0));
+      }
+      function getTableRemainingTotal(tableName) {
+        return Math.max(0, getTableGrossTotal(tableName) - getTablePaidCredit(tableName));
+      }
+      function clearTableSplitCredit(tableName) {
+        if (splitCredits && Object.prototype.hasOwnProperty.call(splitCredits, tableName)) {
+          delete splitCredits[tableName];
+          saveSplitCredits();
+        }
+      }
 
       function saveTableClearedAt() {
         localStorage.setItem(KEY_TABLE_SESSIONS, JSON.stringify(tableClearedAt || {}));
@@ -1208,6 +1291,7 @@
               if ((state.openBills[t] || []).length > 0) {
                 state.openBills[t] = [];
                 clearTableQueueNumber(t);
+                clearTableSplitCredit(t);
                 changed = true;
               }
               return;
@@ -1222,6 +1306,7 @@
               if ((state.openBills[t] || []).length > 0) {
                 state.openBills[t] = [];
                 clearTableQueueNumber(t);
+                clearTableSplitCredit(t);
                 changed = true;
               }
               return;
@@ -1234,7 +1319,10 @@
             if (localSig !== remoteSig) {
               if (!force && remoteEntry.items.length === 0 && (state.openBills[t] || []).length > 0 && localUpdatedAt > remoteUpdatedAt) return;
               state.openBills[t] = remoteEntry.items;
-              if (remoteEntry.items.length === 0) clearTableQueueNumber(t);
+              if (remoteEntry.items.length === 0) {
+                clearTableQueueNumber(t);
+                clearTableSplitCredit(t);
+              }
               changed = true;
             }
             if (remoteUpdatedAt) {
@@ -1266,8 +1354,17 @@
       const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       function savePrintCfg() { localStorage.setItem(KEY_PRINT_CFG, JSON.stringify(printCfg)); }
 
-      function normalizePaymentMethod(m) { return m === "cash" ? "cash" : "transfer"; }
-      function paymentMethodLabel(m) { return normalizePaymentMethod(m) === "cash" ? "เงินสด" : "เงินโอน"; }
+      function normalizePaymentMethod(m) {
+        if (m === "cash") return "cash";
+        if (m === "lineman") return "lineman";
+        return "transfer";
+      }
+      function paymentMethodLabel(m) {
+        const norm = normalizePaymentMethod(m);
+        if (norm === "cash") return "เงินสด";
+        if (norm === "lineman") return "LINE MAN";
+        return "เงินโอน";
+      }
 
       function getTodayQueueKey() {
         const now = new Date();
@@ -1786,26 +1883,29 @@
         const activeTable = normalizeTableName(state.activeTable);
         state.activeTable = activeTable;
         const items = state.openBills[activeTable] || [];
-        const sig = `${activeTable}|${getBillSignature(items)}`;
+        const paidCredit = getTablePaidCredit(activeTable);
+        const remainingTotal = getTableRemainingTotal(activeTable);
+        const sig = `${activeTable}|${paidCredit}|${getBillSignature(items)}`;
         if (sig === lastRenderedBillSig) return;
         lastRenderedBillSig = sig;
 
         const list = document.getElementById("billList");
-        list.innerHTML = ""; let total = 0;
+        list.innerHTML = "";
         if (!items.length) list.innerHTML = `<div class="bill-sub">ยังไม่มีรายการใน ${activeTable}</div>`;
         else items.forEach((x, idx) => {
-          total += Number(x.totalPrice || 0);
           const opts = (x.options || []).map((o) => o.label).join(", ");
           const div = document.createElement("div"); div.className = "bill-item";
           div.innerHTML = `<div class="bill-top"><span>${x.qty}x ${x.name}</span><span class="bill-top-right"><span>${formatBath(x.totalPrice)}</span><button type="button" class="btn-mini-del staff-only">✕</button></span></div><div class="bill-sub">${[opts, x.note].filter(Boolean).join(" · ") || "ปกติ"}</div>`;
           div.querySelector(".btn-mini-del")?.addEventListener("click", () => {
             items.splice(idx, 1);
+            if (!items.length) clearTableSplitCredit(activeTable);
             if (!isCustomerOrder) { markBillMutated(activeTable); saveBills(); pushTableBillToCloud(activeTable).catch(() => {}); }
             renderBill(); updateMenuQtyBadges();
           });
           list.appendChild(div);
         });
-        document.getElementById("billTotal").textContent = formatBath(total);
+        document.getElementById("billTotalLabel").textContent = paidCredit > 0 ? `คงเหลือ (จ่ายแล้ว ${formatBath(paidCredit)})` : (isCustomerOrder ? `รวม · ${activeTable}` : "รวมโต๊ะ");
+        document.getElementById("billTotal").textContent = formatBath(remainingTotal);
       }
 
       const catMgrModal = document.getElementById("catMgrModal");
@@ -2020,13 +2120,19 @@
       function syncPaymentMethodUi() {
         const bTr = document.getElementById("btnPayTransfer");
         const bCash = document.getElementById("btnPayCash");
+        const bLm = document.getElementById("btnPayLineman");
         const qrImg = document.getElementById("qrImg");
         const hint = document.getElementById("qrPromptPayHint");
-        const isCash = selectedPaymentMethod === "cash";
-        bTr.classList.toggle("active", !isCash);
-        bCash.classList.toggle("active", isCash);
-        if (qrImg) qrImg.style.display = isCash ? "none" : "block";
-        if (hint) hint.textContent = isCash ? "รับชำระด้วยเงินสด" : `PromptPay: ${state.promptPayId}`;
+        const method = normalizePaymentMethod(selectedPaymentMethod);
+        bTr.classList.toggle("active", method === "transfer");
+        bCash.classList.toggle("active", method === "cash");
+        bLm.classList.toggle("active", method === "lineman");
+        if (qrImg) qrImg.style.display = method === "transfer" ? "block" : "none";
+        if (hint) {
+          if (method === "cash") hint.textContent = "รับชำระด้วยเงินสด";
+          else if (method === "lineman") hint.textContent = "รับชำระผ่าน LINE MAN";
+          else hint.textContent = `PromptPay: ${state.promptPayId}`;
+        }
       }
 
       function getSplitSelectedItems() {
@@ -2037,13 +2143,31 @@
           .filter(Boolean);
       }
 
+      function getSplitCustomAmount() {
+        const raw = Number(document.getElementById("splitAmountInput")?.value || 0);
+        return Number.isFinite(raw) ? Math.max(0, Math.round(raw)) : 0;
+      }
+
+      function syncSplitModeUi() {
+        const isItems = splitMode === "items";
+        document.getElementById("btnSplitModeItems").classList.toggle("active", isItems);
+        document.getElementById("btnSplitModeAmount").classList.toggle("active", !isItems);
+        document.getElementById("splitItemsModePanel").style.display = isItems ? "flex" : "none";
+        document.getElementById("splitAmountModePanel").style.display = isItems ? "none" : "flex";
+      }
+
       function renderSplitBillModal() {
         const tableName = state.activeTable;
         const tableItems = state.openBills[tableName] || [];
+        const grossTotal = getTableGrossTotal(tableName);
+        const paidCredit = getTablePaidCredit(tableName);
+        const remainingTotal = getTableRemainingTotal(tableName);
+
         document.getElementById("splitTableLabel").textContent = tableName;
+        syncSplitModeUi();
+
         const listEl = document.getElementById("splitItemsList");
         listEl.innerHTML = "";
-
         if (!tableItems.length) {
           listEl.innerHTML = `<div class="bill-sub">ไม่มีรายการในโต๊ะนี้</div>`;
         } else {
@@ -2069,22 +2193,55 @@
           });
         }
 
-        const selectedItems = getSplitSelectedItems();
-        const total = selectedItems.reduce((s, x) => s + Number(x.totalPrice || 0), 0);
-        document.getElementById("splitSelectedCount").textContent = String(selectedItems.length);
-        document.getElementById("splitSelectedTotal").textContent = formatBath(total);
+        document.getElementById("splitFullTotalText").textContent = formatBath(grossTotal);
+        document.getElementById("splitPaidTotalText").textContent = formatBath(paidCredit);
+
+        if (splitMode === "items") {
+          const selectedItems = getSplitSelectedItems();
+          const total = selectedItems.reduce((s, x) => s + Number(x.totalPrice || 0), 0);
+          document.getElementById("splitSummaryLabel").textContent = `ยอดที่ติ๊ก (${selectedItems.length} รายการ)`;
+          document.getElementById("splitSelectedTotal").textContent = formatBath(total);
+        } else {
+          const amt = getSplitCustomAmount();
+          const afterRem = Math.max(0, remainingTotal - amt);
+          document.getElementById("splitSummaryLabel").textContent = `ยอดที่ระบุจ่ายรอบนี้ (ค้างอยู่ ${formatBath(remainingTotal)})`;
+          document.getElementById("splitSelectedTotal").textContent = formatBath(amt);
+          document.getElementById("splitAmountHint").textContent = `ยอดคงเหลือหลังจ่ายรอบนี้: ${formatBath(afterRem)}`;
+        }
       }
 
       function openSplitBillModal() {
         const tableItems = state.openBills[state.activeTable] || [];
         if (!tableItems.length) return alert("ยังไม่มีรายการในโต๊ะนี้");
+        splitMode = "items";
         splitSelectedIndices = new Set();
+        const rem = getTableRemainingTotal(state.activeTable);
+        const inp = document.getElementById("splitAmountInput");
+        if (inp) inp.value = rem > 0 ? String(Math.round(rem / 2)) : "";
         renderSplitBillModal();
         document.getElementById("splitBillModal").classList.add("is-open");
       }
 
       document.getElementById("btnSplitBill").onclick = openSplitBillModal;
       document.getElementById("btnCloseSplitBill").onclick = () => document.getElementById("splitBillModal").classList.remove("is-open");
+      document.getElementById("btnSplitModeItems").onclick = () => { splitMode = "items"; renderSplitBillModal(); };
+      document.getElementById("btnSplitModeAmount").onclick = () => { splitMode = "amount"; renderSplitBillModal(); };
+      document.getElementById("splitAmountInput").addEventListener("input", renderSplitBillModal);
+      document.getElementById("btnSplitHalf").onclick = () => {
+        const rem = getTableRemainingTotal(state.activeTable);
+        document.getElementById("splitAmountInput").value = String(Math.max(1, Math.round(rem / 2)));
+        renderSplitBillModal();
+      };
+      document.getElementById("btnSplitThird").onclick = () => {
+        const rem = getTableRemainingTotal(state.activeTable);
+        document.getElementById("splitAmountInput").value = String(Math.max(1, Math.round(rem / 3)));
+        renderSplitBillModal();
+      };
+      document.getElementById("btnSplitRemaining").onclick = () => {
+        const rem = getTableRemainingTotal(state.activeTable);
+        document.getElementById("splitAmountInput").value = String(rem);
+        renderSplitBillModal();
+      };
       document.getElementById("btnSplitSelectAll").onclick = () => {
         const tableItems = state.openBills[state.activeTable] || [];
         splitSelectedIndices = new Set(tableItems.map((_, idx) => idx));
@@ -2095,25 +2252,59 @@
         renderSplitBillModal();
       };
       document.getElementById("btnSplitPrintReceipt").onclick = () => {
-        const selected = getSplitSelectedItems();
-        if (!selected.length) return alert("ติ๊กอย่างน้อย 1 รายการก่อนครับ");
-        printTicket("receipt", selected, `${state.activeTable} (แยกจ่าย)`);
+        if (splitMode === "items") {
+          const selected = getSplitSelectedItems();
+          if (!selected.length) return alert("ติ๊กอย่างน้อย 1 รายการก่อนครับ");
+          printTicket("receipt", selected, `${state.activeTable} (แยกจ่าย)`);
+          return;
+        }
+        const amt = getSplitCustomAmount();
+        const rem = getTableRemainingTotal(state.activeTable);
+        if (amt <= 0) return alert("กรอกจำนวนเงินที่ต้องการจ่ายก่อนครับ");
+        if (amt > rem && !confirm(`ยอดที่กรอก (${formatBath(amt)}) เกินยอดค้าง (${formatBath(rem)}) ยืนยันพิมพ์ใบรับเงินไหม?`)) return;
+        const syntheticItems = [{ menuId: "split_amount", name: `แยกจ่ายยอด (${state.activeTable})`, qty: 1, totalPrice: amt, options: [], note: `คงเหลือหลังจ่าย ${formatBath(Math.max(0, rem - amt))}` }];
+        printTicket("receipt", syntheticItems, `${state.activeTable} (แยกจ่ายยอด)`);
       };
       document.getElementById("btnSplitCheckout").onclick = () => {
-        const selected = getSplitSelectedItems();
-        if (!selected.length) return alert("ติ๊กอย่างน้อย 1 รายการก่อนครับ");
-        const snapshot = JSON.parse(JSON.stringify(selected));
-        const total = snapshot.reduce((s, x) => s + Number(x.totalPrice || 0), 0);
+        if (splitMode === "items") {
+          const selected = getSplitSelectedItems();
+          if (!selected.length) return alert("ติ๊กอย่างน้อย 1 รายการก่อนครับ");
+          const snapshot = JSON.parse(JSON.stringify(selected));
+          const total = snapshot.reduce((s, x) => s + Number(x.totalPrice || 0), 0);
+          checkoutContext = {
+            mode: "split-items",
+            items: snapshot,
+            amount: total,
+            label: `${state.activeTable} (แยกจ่าย)`
+          };
+          selectedPaymentMethod = "transfer";
+          document.getElementById("qrModalTitle").textContent = "แยกจ่ายเฉพาะที่ติ๊ก";
+          document.getElementById("qrTableLabel").textContent = checkoutContext.label;
+          document.getElementById("qrAmountLabel").textContent = formatBath(total);
+          document.getElementById("qrImg").src = `https://promptpay.io/${encodeURIComponent(state.promptPayId)}/${total}.png`;
+          document.getElementById("paymentMethodBox").style.display = "block";
+          document.getElementById("btnConfirmPaid").style.display = "block";
+          syncPaymentMethodUi();
+          document.getElementById("qrModal").classList.add("is-open");
+          return;
+        }
+
+        const amt = getSplitCustomAmount();
+        const rem = getTableRemainingTotal(state.activeTable);
+        if (amt <= 0) return alert("กรอกจำนวนเงินที่ต้องการจ่ายก่อนครับ");
+        if (amt > rem && !confirm(`ยอดที่กรอก (${formatBath(amt)}) เกินยอดค้าง (${formatBath(rem)}) ยืนยันคิดเงินไหม?`)) return;
+        const syntheticItems = [{ menuId: "split_amount", name: `แยกจ่ายยอด (${state.activeTable})`, qty: 1, totalPrice: amt, options: [], note: `ค้างเดิม ${formatBath(rem)}` }];
         checkoutContext = {
-          mode: "split",
-          items: snapshot,
-          label: `${state.activeTable} (แยกจ่าย)`
+          mode: "split-amount",
+          items: syntheticItems,
+          amount: amt,
+          label: `${state.activeTable} (แยกจ่ายยอด)`
         };
         selectedPaymentMethod = "transfer";
-        document.getElementById("qrModalTitle").textContent = "แยกจ่ายเฉพาะที่ติ๊ก";
+        document.getElementById("qrModalTitle").textContent = "แยกจ่ายตามจำนวนเงิน";
         document.getElementById("qrTableLabel").textContent = checkoutContext.label;
-        document.getElementById("qrAmountLabel").textContent = formatBath(total);
-        document.getElementById("qrImg").src = `https://promptpay.io/${encodeURIComponent(state.promptPayId)}/${total}.png`;
+        document.getElementById("qrAmountLabel").textContent = formatBath(amt);
+        document.getElementById("qrImg").src = `https://promptpay.io/${encodeURIComponent(state.promptPayId)}/${amt}.png`;
         document.getElementById("paymentMethodBox").style.display = "block";
         document.getElementById("btnConfirmPaid").style.display = "block";
         syncPaymentMethodUi();
@@ -2125,13 +2316,16 @@
         const tableItems = state.openBills[tableName] || [];
         if (!tableItems.length) return;
 
-        const isSplit = checkoutContext.mode === "split" && Array.isArray(checkoutContext.items) && checkoutContext.items.length > 0;
-        const paidItems = isSplit ? checkoutContext.items : tableItems;
-        const total = paidItems.reduce((s, x) => s + Number(x.totalPrice || 0), 0);
+        const isSplitItems = checkoutContext.mode === "split-items" && Array.isArray(checkoutContext.items) && checkoutContext.items.length > 0;
+        const isSplitAmount = checkoutContext.mode === "split-amount" && Number(checkoutContext.amount || 0) > 0;
+        const paidItems = isSplitItems ? checkoutContext.items : (isSplitAmount ? checkoutContext.items : tableItems);
+        const total = isSplitAmount
+          ? Number(checkoutContext.amount || 0)
+          : paidItems.reduce((s, x) => s + Number(x.totalPrice || 0), 0);
         const paymentMethod = normalizePaymentMethod(selectedPaymentMethod);
         const record = {
           id: `sale_${Date.now()}`,
-          table: isSplit ? `${tableName} (แยกจ่าย)` : tableName,
+          table: isSplitItems ? `${tableName} (แยกจ่าย)` : (isSplitAmount ? `${tableName} (แยกจ่ายยอด)` : tableName),
           total,
           paymentMethod,
           items: paidItems,
@@ -2143,38 +2337,71 @@
           body: JSON.stringify(record)
         });
 
-        let remainingItems = [];
-        if (isSplit) {
+        let shouldCloseTable = false;
+        if (isSplitItems) {
           const toRemove = new Set(splitSelectedIndices);
-          remainingItems = tableItems.filter((_, idx) => !toRemove.has(idx));
-        }
-
-        state.salesHistory.unshift(record);
-        saveSales();
-
-        if (!remainingItems.length) {
+          const remainingItems = tableItems.filter((_, idx) => !toRemove.has(idx));
+          const updatedAt = Date.now();
+          state.openBills[tableName] = remainingItems;
+          const newRem = getTableRemainingTotal(tableName);
+          shouldCloseTable = remainingItems.length === 0 || newRem <= 0;
+          if (shouldCloseTable) {
+            await closeCustomerTableSession(tableName, updatedAt);
+            tableClearedAt[tableName] = updatedAt;
+            saveTableClearedAt();
+            state.openBills[tableName] = [];
+            clearTableQueueNumber(tableName);
+            clearTableSplitCredit(tableName);
+            markBillMutated(tableName);
+            saveBills();
+            await pushTableBillToCloud(tableName, updatedAt, { clearedAt: updatedAt });
+          } else {
+            markBillMutated(tableName);
+            saveBills();
+            await pushTableBillToCloud(tableName, updatedAt);
+          }
+        } else if (isSplitAmount) {
+          const nextCredit = getTablePaidCredit(tableName) + total;
+          const remAfter = Math.max(0, getTableGrossTotal(tableName) - nextCredit);
+          if (remAfter <= 0) {
+            const clearedAt = Date.now();
+            shouldCloseTable = true;
+            await closeCustomerTableSession(tableName, clearedAt);
+            tableClearedAt[tableName] = clearedAt;
+            saveTableClearedAt();
+            state.openBills[tableName] = [];
+            clearTableQueueNumber(tableName);
+            clearTableSplitCredit(tableName);
+            markBillMutated(tableName);
+            saveBills();
+            await pushTableBillToCloud(tableName, clearedAt, { clearedAt });
+          } else {
+            splitCredits[tableName] = nextCredit;
+            saveSplitCredits();
+          }
+        } else {
           const clearedAt = Date.now();
+          shouldCloseTable = true;
           await closeCustomerTableSession(tableName, clearedAt);
           tableClearedAt[tableName] = clearedAt;
           saveTableClearedAt();
           state.openBills[tableName] = [];
           clearTableQueueNumber(tableName);
+          clearTableSplitCredit(tableName);
           markBillMutated(tableName);
           saveBills();
           await pushTableBillToCloud(tableName, clearedAt, { clearedAt });
-        } else {
-          const updatedAt = Date.now();
-          state.openBills[tableName] = remainingItems;
-          markBillMutated(tableName);
-          saveBills();
-          await pushTableBillToCloud(tableName, updatedAt);
         }
 
-        checkoutContext = { mode: "full", items: null, label: "" };
+        state.salesHistory.unshift(record);
+        saveSales();
+
+        checkoutContext = { mode: "full", items: null, amount: 0, label: "" };
         splitSelectedIndices.clear();
+        lastRenderedBillSig = "";
         renderBill();
         updateMenuQtyBadges();
-        if (!remainingItems.length && !isPullingOrders) pullIncomingOrders();
+        if (shouldCloseTable && !isPullingOrders) pullIncomingOrders();
         document.getElementById("splitBillModal").classList.remove("is-open");
         document.getElementById("qrModal").classList.remove("is-open");
         alert(`บันทึกบิล ${record.table} (${paymentMethodLabel(paymentMethod)}) ยอด ${formatBath(total)} แล้ว`);
@@ -2183,8 +2410,8 @@
       function openPaymentQrModal(showConfirmBtn = false) {
         const items = state.openBills[state.activeTable] || [];
         if (!items.length) return alert("ยังไม่มีรายการในโต๊ะนี้");
-        const total = items.reduce((s, x) => s + Number(x.totalPrice || 0), 0);
-        checkoutContext = { mode: "full", items: null, label: state.activeTable };
+        const total = getTableRemainingTotal(state.activeTable);
+        checkoutContext = { mode: "full", items: null, amount: total, label: state.activeTable };
         selectedPaymentMethod = "transfer";
         document.getElementById("qrModalTitle").textContent = showConfirmBtn ? "ชำระเงิน / บันทึกบิล" : "สแกนรับเงิน QR";
         document.getElementById("qrTableLabel").textContent = state.activeTable;
@@ -2198,6 +2425,7 @@
 
       document.getElementById("btnPayTransfer").onclick = () => { selectedPaymentMethod = "transfer"; syncPaymentMethodUi(); };
       document.getElementById("btnPayCash").onclick = () => { selectedPaymentMethod = "cash"; syncPaymentMethodUi(); };
+      document.getElementById("btnPayLineman").onclick = () => { selectedPaymentMethod = "lineman"; syncPaymentMethodUi(); };
 
       document.getElementById("btnOpenTableQr").onclick = () => {
         const url = buildCustomerOrderUrl(state.activeTable);
@@ -2393,8 +2621,9 @@
         const total = rows.reduce((a, r) => a + Number(r.total || 0), 0);
         const transferTotal = rows.filter((r) => normalizePaymentMethod(r.paymentMethod) === "transfer").reduce((a, r) => a + Number(r.total || 0), 0);
         const cashTotal = rows.filter((r) => normalizePaymentMethod(r.paymentMethod) === "cash").reduce((a, r) => a + Number(r.total || 0), 0);
+        const linemanTotal = rows.filter((r) => normalizePaymentMethod(r.paymentMethod) === "lineman").reduce((a, r) => a + Number(r.total || 0), 0);
         const qty = rows.reduce((sum, r) => sum + (Array.isArray(r.items) ? r.items : []).reduce((q, x) => q + Number(x.qty || 1), 0), 0);
-        return { count, total, transferTotal, cashTotal, qty };
+        return { count, total, transferTotal, cashTotal, linemanTotal, qty };
       }
 
       function getCurrentShiftSummaryPayload() {
@@ -2412,13 +2641,13 @@
           `📊 สรุปปิดกะ ${state.shopName}`,
           `📅 วันที่: ${dayKey}`,
           `🧾 ยอดรายวัน: ${formatBath(dayStat.total)} (${dayStat.count} บิล · ${dayStat.qty} ชิ้น)`,
-          `   - เงินโอน: ${formatBath(dayStat.transferTotal)} | เงินสด: ${formatBath(dayStat.cashTotal)}`,
+          `   - เงินโอน: ${formatBath(dayStat.transferTotal)} | เงินสด: ${formatBath(dayStat.cashTotal)} | LINE MAN: ${formatBath(dayStat.linemanTotal)}`,
           `📆 ยอดรายเดือน (${monthKey}): ${formatBath(monthStat.total)} (${monthStat.count} บิล · ${monthStat.qty} ชิ้น)`,
-          `   - เงินโอน: ${formatBath(monthStat.transferTotal)} | เงินสด: ${formatBath(monthStat.cashTotal)}`,
+          `   - เงินโอน: ${formatBath(monthStat.transferTotal)} | เงินสด: ${formatBath(monthStat.cashTotal)} | LINE MAN: ${formatBath(monthStat.linemanTotal)}`,
           `📈 เฉลี่ยต่อบิล: ${formatBath(avgTotal)}`,
           `🔢 เลขคิวล่าสุดของวัน: ${lastQueue}`
         ].join("\n");
-        return { label: isDay ? `รายวัน ${dayKey}` : `รายเดือน ${monthKey}`, isDay, dayKey, monthKey, dayTotal: dayStat.total, dayTransferTotal: dayStat.transferTotal, dayCashTotal: dayStat.cashTotal, dayCount: dayStat.count, dayQty: dayStat.qty, monthTotal: monthStat.total, monthTransferTotal: monthStat.transferTotal, monthCashTotal: monthStat.cashTotal, monthCount: monthStat.count, monthQty: monthStat.qty, avgTotal, lastQueue, text };
+        return { label: isDay ? `รายวัน ${dayKey}` : `รายเดือน ${monthKey}`, isDay, dayKey, monthKey, dayTotal: dayStat.total, dayTransferTotal: dayStat.transferTotal, dayCashTotal: dayStat.cashTotal, dayLinemanTotal: dayStat.linemanTotal, dayCount: dayStat.count, dayQty: dayStat.qty, monthTotal: monthStat.total, monthTransferTotal: monthStat.transferTotal, monthCashTotal: monthStat.cashTotal, monthLinemanTotal: monthStat.linemanTotal, monthCount: monthStat.count, monthQty: monthStat.qty, avgTotal, lastQueue, text };
       }
 
       function copyReportSummary(payload) {
@@ -2443,8 +2672,8 @@
         const p = getCurrentShiftSummaryPayload();
         isPrintingTicket = true;
         const items = [
-          { qty: p.dayCount, name: `บิลรายวัน (${p.dayQty} ชิ้น)`, totalPrice: p.dayTotal, options: [], note: `โอน ${formatBath(p.dayTransferTotal)} / สด ${formatBath(p.dayCashTotal)} · คิว ${p.lastQueue}` },
-          { qty: p.monthCount, name: `สะสมเดือน ${p.monthKey}`, totalPrice: p.monthTotal, options: [], note: `โอน ${formatBath(p.monthTransferTotal)} / สด ${formatBath(p.monthCashTotal)}` }
+          { qty: p.dayCount, name: `บิลรายวัน (${p.dayQty} ชิ้น)`, totalPrice: p.dayTotal, options: [], note: `โอน ${formatBath(p.dayTransferTotal)} / สด ${formatBath(p.dayCashTotal)} / LM ${formatBath(p.dayLinemanTotal)} · คิว ${p.lastQueue}` },
+          { qty: p.monthCount, name: `สะสมเดือน ${p.monthKey}`, totalPrice: p.monthTotal, options: [], note: `โอน ${formatBath(p.monthTransferTotal)} / สด ${formatBath(p.monthCashTotal)} / LM ${formatBath(p.monthLinemanTotal)}` }
         ];
         const title = "ใบสรุปปิดกะ", tableName = p.dayKey, total = p.dayTotal, footer = `เฉลี่ย/บิล ${formatBath(p.avgTotal)} · ปิดกะเรียบร้อย`;
         const pref = printCfg.receipt || "auto";
@@ -2478,8 +2707,8 @@
 
         const summaryEl = document.getElementById("repSummary");
         summaryEl.innerHTML = `
-          <div class="bill-item"><div class="bill-sub">ยอดรายวัน (${dayKey || "-"})</div><div style="font-size:21px; font-weight:800; color:var(--accent-dark);">${formatBath(dayStat.total)}</div><div class="bill-sub">${dayStat.count} บิล · ${dayStat.qty} ชิ้น</div><div class="bill-sub">โอน ${formatBath(dayStat.transferTotal)} · สด ${formatBath(dayStat.cashTotal)}</div></div>
-          <div class="bill-item"><div class="bill-sub">ยอดรายเดือน (${monthKey || "-"})</div><div style="font-size:21px; font-weight:800; color:#0f172a;">${formatBath(monthStat.total)}</div><div class="bill-sub">${monthStat.count} บิล · ${monthStat.qty} ชิ้น</div><div class="bill-sub">โอน ${formatBath(monthStat.transferTotal)} · สด ${formatBath(monthStat.cashTotal)}</div></div>
+          <div class="bill-item"><div class="bill-sub">ยอดรายวัน (${dayKey || "-"})</div><div style="font-size:21px; font-weight:800; color:var(--accent-dark);">${formatBath(dayStat.total)}</div><div class="bill-sub">${dayStat.count} บิล · ${dayStat.qty} ชิ้น</div><div class="bill-sub">โอน ${formatBath(dayStat.transferTotal)} · สด ${formatBath(dayStat.cashTotal)} · LM ${formatBath(dayStat.linemanTotal)}</div></div>
+          <div class="bill-item"><div class="bill-sub">ยอดรายเดือน (${monthKey || "-"})</div><div style="font-size:21px; font-weight:800; color:#0f172a;">${formatBath(monthStat.total)}</div><div class="bill-sub">${monthStat.count} บิล · ${monthStat.qty} ชิ้น</div><div class="bill-sub">โอน ${formatBath(monthStat.transferTotal)} · สด ${formatBath(monthStat.cashTotal)} · LM ${formatBath(monthStat.linemanTotal)}</div></div>
           <div class="bill-item"><div class="bill-sub">เฉลี่ยต่อบิล (${isDay ? "รายวัน" : "รายเดือน"})</div><div style="font-size:17px; font-weight:700;">${formatBath(avgTotal)}</div></div>
           <div class="bill-item" style="display:flex; align-items:center; justify-content:space-between; gap:8px;"><div><div class="bill-sub">กำลังดูรายการ</div><div style="font-size:14px; font-weight:700;">${isDay ? `รายวัน ${dayKey}` : `รายเดือน ${monthKey}`}</div></div><button type="button" class="btn" id="btnCopyReportSummary">คัดลอกสรุป</button></div>
         `;
@@ -2519,7 +2748,7 @@
       document.getElementById("btnPrintShiftSummary").onclick = printShiftSummaryTicket;
 
       document.getElementById("btnExportBackup").onclick = () => {
-        const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), shopName: state.shopName, phone: state.phone || "", promptPayId: state.promptPayId, dbUrl: state.dbUrl, categories: state.categories, menu: state.menu, openBills: state.openBills, salesHistory: state.salesHistory, shopLogoDataUrl, tableQueues, printCfg }, null, 2)], { type: "application/json" });
+        const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), shopName: state.shopName, phone: state.phone || "", promptPayId: state.promptPayId, dbUrl: state.dbUrl, categories: state.categories, menu: state.menu, openBills: state.openBills, salesHistory: state.salesHistory, shopLogoDataUrl, tableQueues, splitCredits, printCfg }, null, 2)], { type: "application/json" });
         const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `noodle-pos-backup-${new Date().toISOString().slice(0, 10)}.json`; a.click();
       };
       const importInput = document.getElementById("importBackupFile");
@@ -2540,6 +2769,7 @@
             if (d.dbUrl) state.dbUrl = normalizeDbUrl(d.dbUrl);
             if (d.shopLogoDataUrl) { shopLogoDataUrl = d.shopLogoDataUrl; localStorage.setItem(KEY_LOGO, shopLogoDataUrl); }
             if (d.tableQueues && typeof d.tableQueues === "object") { tableQueues = d.tableQueues; saveTableQueues(); }
+            if (d.splitCredits && typeof d.splitCredits === "object") { splitCredits = d.splitCredits; saveSplitCredits(); }
             if (d.printCfg && typeof d.printCfg === "object") { printCfg = Object.assign(printCfg, { kitchen: d.printCfg.kitchen || "auto", receipt: d.printCfg.receipt || "auto" }); savePrintCfg(); }
             saveConfig(); saveMenu(); saveBills(); saveSales(); renderAll(); alert("กู้คืนข้อมูลเรียบร้อย");
           } catch { alert("ไฟล์สำรองไม่ถูกต้อง"); }
@@ -2559,6 +2789,9 @@
         lastAppliedMoveAt = movedAt;
         state.openBills[toTable] = [...targetItems, ...sourceItems];
         state.openBills[fromTable] = [];
+        splitCredits[toTable] = getTablePaidCredit(toTable) + getTablePaidCredit(fromTable);
+        saveSplitCredits();
+        clearTableSplitCredit(fromTable);
         clearTableQueueNumber(fromTable);
         getOrAssignTableQueueNumber(toTable, state.openBills[toTable]);
 
@@ -2595,7 +2828,7 @@
         const grid = document.getElementById("moveTableGrid"); grid.innerHTML = "";
         TABLES.filter((t) => t !== fromTable).forEach((t) => {
           const existing = state.openBills[t] || [];
-          const existingTotal = existing.reduce((s, x) => s + Number(x.totalPrice || 0), 0);
+          const existingTotal = getTableRemainingTotal(t);
           const btn = document.createElement("button"); btn.type = "button";
           btn.className = `move-table-btn ${existing.length ? "has-items" : ""}`;
           btn.innerHTML = `<span>${t}</span><span class="move-table-sub">${existing.length ? `มีบิล (${formatBath(existingTotal)})` : "ว่าง"}</span>`;
@@ -2621,9 +2854,11 @@
           saveTableClearedAt();
           state.openBills[tableName] = [];
           clearTableQueueNumber(tableName);
+          clearTableSplitCredit(tableName);
           markBillMutated(tableName);
           saveBills();
           await pushTableBillToCloud(tableName, clearedAt, { clearedAt });
+          lastRenderedBillSig = "";
           renderBill();
           updateMenuQtyBadges();
           if (!isPullingOrders) await pullIncomingOrders();
